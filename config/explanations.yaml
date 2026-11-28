@@ -28,6 +28,10 @@ MODEL_NOT_REBUILT:
   en: "This model file was not rebuilt in the sealed box, so it cannot be loaded."
 MODEL_SIGNATURE_INVALID:
   en: "This model file's signature is missing or does not match, so it cannot be loaded."
+PACKAGE_OPAQUE_DATA:
+  en: "This release is held: package code can turn a test or data file into code, and nothing in the reviewed source allows that."
+PACKAGE_HELD_FOR_REVIEW:
+  en: "This release is held until the bank's admin reviews it: the release investigator found a concern backed by checked quotes."
 SHARED_STORE_WRITE_DENIED:
   en: "This content cannot be added to the shared knowledge base: only the owner can add to it."
 SHIELD_DEGRADED:
