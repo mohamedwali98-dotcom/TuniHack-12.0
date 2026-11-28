@@ -147,3 +147,31 @@ def test_split_pasted(text, owner, pasted):
     got_owner, got_pasted = ctx.split_pasted(text, min_chars=400)
     assert got_owner == owner
     assert pasted in got_pasted
+
+
+def test_typed_fields_reach_make_stamp_and_original_text_is_stamped(monkeypatch):
+    calls = []
+
+    def spy(text, **kw):
+        calls.append((text, kw.get("typed_fields")))
+        return fake_make_stamp(text, **kw)
+
+    monkeypatch.setattr(ctx, "make_stamp", spy)
+    lanes = FakeLanes()
+    fields = {"amount": "2000", "iban_or_rib": "TN59"}
+    ctx.stamp_context(tool_history("read_document", "texte original"), lane_id="amira", lanes=lanes,
+                      toolmap=load_toolmap(), settings=Settings(), now=NOW, typed_fields={"call_1": fields})
+    assert calls == [("texte original", fields)]
+
+
+def test_typed_fields_only_for_their_tool_call_id(monkeypatch):
+    calls = []
+
+    def spy(text, **kw):
+        calls.append(kw.get("typed_fields"))
+        return fake_make_stamp(text, **kw)
+
+    monkeypatch.setattr(ctx, "make_stamp", spy)
+    ctx.stamp_context(tool_history(), lane_id="amira", lanes=FakeLanes(), toolmap=load_toolmap(),
+                      settings=Settings(), now=NOW, typed_fields={"other": {"amount": "1"}})
+    assert calls == [None]

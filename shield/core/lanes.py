@@ -66,6 +66,7 @@ class LaneManager:
         self._lanes: dict[str, Lane] = {}
         self._stamps: dict[str, list[Stamp]] = {}
         self._seen: dict[str, set[str]] = {}
+        self._owner_words: dict[str, str] = {}  # memory only: never in the snapshot, events or logs
         self._windows: dict[str, dict[str, datetime]] = {}
 
     @property
@@ -180,6 +181,18 @@ class LaneManager:
             if h not in lane.owner_value_hashes:
                 lane.owner_value_hashes.append(h)
         self._save(lane_id)
+
+    def set_owner_words(self, lane_id: str, text: str) -> None:
+        """The customer's own sentences of the newest owner message (pasted blocks removed).
+
+        Held in memory only for the agent engine: never written to the snapshot, an event or a log.
+        Each new owner message replaces the previous words.
+        """
+        self._owner_words[lane_id] = text
+
+    def owner_words(self, lane_id: str) -> str:
+        """The owner's words of this lane's newest owner message, or "" when there are none."""
+        return self._owner_words.get(lane_id, "")
 
     def record(self, lane_id: str, decision: Decision, call: ToolCall, now: datetime | None = None) -> Lane:
         """After every decision: count tool calls and money (ALLOW of moves_money), bump the mandate's

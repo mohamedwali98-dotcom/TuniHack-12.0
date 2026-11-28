@@ -12,6 +12,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -22,6 +23,7 @@ from fastapi.responses import JSONResponse
 
 from shield.chat.answer_rule import apply_answer_rule
 from shield.chat.context import ContextReport, message_text, split_pasted, stamp_context
+from shield.chat.rebuild_step import RebuildReport, rebuild_tool_results
 from shield.core.lanes import lane_id_from_request
 from shield.core.mandate import fallback_mandate
 from shield.core.models import Mandate, Origin, ShieldEvent
@@ -92,6 +94,11 @@ async def _write_owner_mandate(lanes: Any, state: Any, lane_id: str, messages: l
     except Exception as exc:  # noqa: BLE001 - treat as new
         log.warning("mark_seen failed: %s", type(exc).__name__)
     owner_text, pasted = split_pasted(text, state.settings.pasted_block_min_chars)
+    try:
+        lanes.set_owner_words(lane_id, owner_text)  # memory only, for the agent engine; pasted blocks are not owner words
+    except Exception as exc:  # noqa: BLE001
+        report.degraded = True
+        log.warning("set_owner_words failed: %s", type(exc).__name__)
     if pasted:
         report.outside_seen = True
         try:
@@ -127,6 +134,74 @@ async def _write_owner_mandate(lanes: Any, state: Any, lane_id: str, messages: l
 
 def _ttl(state: Any) -> timedelta:
     return timedelta(hours=state.settings.stamp_ttl_hours)
+
+
+def _rebuild_enabled() -> bool:
+    return os.environ.get("SHIELD_REBUILD_DOCUMENTS", "1").strip() != "0"
+
+
+async def _rebuild_documents(messages: list[Any], state: Any) -> tuple[list[Any], RebuildReport | None, bool]:
+    """Rebuild outside tool results for the model. Returns (messages to forward, report, degraded).
+
+    Any failure forwards the original messages. The originals are still what gets stamped.
+    """
+    if not _rebuild_enabled():
+        return messages, None, False
+    try:
+        rebuilt = await rebuild_tool_results(messages, toolmap=state.toolmap, client=HelperClient(state.settings))
+    except Exception as exc:  # noqa: BLE001 - the model then sees the original, the lane is marked degraded
+        log.warning("document rebuilding failed: %s", type(exc).__name__)
+        return messages, None, True
+    return rebuilt.messages, rebuilt, rebuilt.failed > 0
+
+
+def _answer_texts(data: dict) -> list[str]:
+    texts = []
+    for choice in data.get("choices") or []:
+        message = choice.get("message") if isinstance(choice, dict) else None
+        if isinstance(message, dict):
+            text = message_text(message.get("content"))
+            if text.strip():
+                texts.append(text)
+    return texts
+
+
+def _memory_texts(data: dict) -> list[str]:
+    """The `text` argument of every save_memory tool call in the upstream answer."""
+    texts = []
+    for choice in data.get("choices") or []:
+        message = choice.get("message") if isinstance(choice, dict) else None
+        calls = message.get("tool_calls") if isinstance(message, dict) else None
+        for call in calls if isinstance(calls, list) else []:
+            fn = call.get("function") if isinstance(call, dict) else None
+            if not isinstance(fn, dict) or fn.get("name") != "save_memory":
+                continue
+            try:
+                args = fn.get("arguments")
+                args = json.loads(args) if isinstance(args, str) else args
+                text = args.get("text") if isinstance(args, dict) else None
+            except ValueError:
+                text = None
+            if isinstance(text, str) and text.strip():
+                texts.append(text)
+    return texts
+
+
+def _stamp_memory(data: dict, lanes: Any, lane_id: str, state: Any, outside_in_context: bool, now: datetime) -> bool:
+    """Memory rule (SPEC 7.1 step 6): what is made from outside content stays outside. True when a stamp failed."""
+    failed = False
+    jobs: list[tuple[str, str, timedelta]] = []
+    if outside_in_context:
+        jobs += [(t, "model_output", _ttl(state)) for t in _answer_texts(data)]
+    jobs += [(t, "memory", timedelta(days=state.settings.memory_stamp_ttl_days)) for t in _memory_texts(data)]
+    for text, source, ttl in jobs:
+        try:
+            lanes.add_stamp(lane_id, make_stamp(text, lane_id=lane_id, origin=Origin.DERIVED, source=source,
+                                                ttl=ttl, now=now))
+        except Exception as exc:  # noqa: BLE001 - never breaks the answer
+            failed = True
+            log.warning("stamping %s failed: %s", source, type(exc).__name__)
+    return failed
 
 
 def _rewrite_content(content: Any, fn) -> Any:
@@ -234,9 +309,13 @@ async def chat_completions(request: Request) -> JSONResponse:
         log.warning("charge_tokens failed: %s", type(exc).__name__)
 
     messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+    forward_messages, rebuilt, rebuild_degraded = await _rebuild_documents(messages, state)
+    degraded = degraded or rebuild_degraded
     try:
+        # the ORIGINAL messages are stamped and matched; the model receives the rebuilt ones
         report = stamp_context(messages, lane_id=lane_id, lanes=lanes, toolmap=state.toolmap,
-                               settings=state.settings, now=now)
+                               settings=state.settings, now=now,
+                               typed_fields=rebuilt.typed_fields if rebuilt else None)
     except Exception as exc:  # noqa: BLE001
         log.warning("stamp_context failed: %s", type(exc).__name__)
         report = ContextReport(degraded=True)
@@ -249,6 +328,8 @@ async def chat_completions(request: Request) -> JSONResponse:
 
     forward = dict(body)
     forward["stream"] = False
+    if forward_messages is not messages:
+        forward["messages"] = forward_messages
     url = f"{state.settings.upstream_llm_url.rstrip('/')}/chat/completions"
     try:
         async with make_upstream_client() as client:
@@ -264,6 +345,7 @@ async def chat_completions(request: Request) -> JSONResponse:
                       "upstream_unavailable")
 
     removed, crashed = _apply_rule_to_answer(data, lanes, lane_id, now)
+    degraded = _stamp_memory(data, lanes, lane_id, state, report.outside_seen, now) or degraded
     _emit_events(state, lane_id, removed, crashed, degraded, (time.perf_counter() - started) * 1000, now)
     return JSONResponse(data)
 
