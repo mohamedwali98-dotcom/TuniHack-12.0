@@ -26,6 +26,7 @@ class ReasonCode(str, Enum):
     PACKAGE_OPAQUE_DATA = "PACKAGE_OPAQUE_DATA"
     PACKAGE_HELD_FOR_REVIEW = "PACKAGE_HELD_FOR_REVIEW"
     SHARED_STORE_WRITE_DENIED = "SHARED_STORE_WRITE_DENIED"
+    ANSWER_OTHER_CUSTOMER = "ANSWER_OTHER_CUSTOMER"
     SHIELD_DEGRADED = "SHIELD_DEGRADED"
     OK_OWNER_AUTHORISED = "OK_OWNER_AUTHORISED"
 
@@ -47,6 +48,7 @@ MEANING: dict[ReasonCode, str] = {
     ReasonCode.PACKAGE_OPAQUE_DATA: "package release held: a test or data file hides code that package code can run, or test data is read outside the tests",
     ReasonCode.PACKAGE_HELD_FOR_REVIEW: "package release held for admin review: the release investigator added caution, backed by verified quotes",
     ReasonCode.SHARED_STORE_WRITE_DENIED: "non-owner content may not enter a shared store",
+    ReasonCode.ANSWER_OTHER_CUSTOMER: "an answer value belongs to another customer of the bank; only that customer may see it",
     ReasonCode.SHIELD_DEGRADED: "a shield component failed; fail mode applied",
     ReasonCode.OK_OWNER_AUTHORISED: "allowed: every sensitive value traced to the owner/mandate/trusted tool",
 }
