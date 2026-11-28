@@ -2,7 +2,9 @@
 
 An IBAN/RIB, phone number, email or link may stay in an answer only if it traces to the
 system, the owner or a trusted tool. Any other value is replaced by a marker and one plain
-sentence says why. Amounts are not covered (known limit). Pure module: no I/O, no network.
+sentence says why. Confidentiality (menu R3): a value that belongs to another customer
+(`foreign_value_hashes`, from shield/chat/directory.py) is removed whatever its origin, unless this
+lane's customer wrote it themself. Amounts are not covered (known limit). Pure module: no I/O, no network.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from shield.core.models import Mandate, Origin, Stamp
+from shield.core.normalise import normalise_value, value_hash
 from shield.core.origin import trace_origin
 from shield.core.reason_codes import ReasonCode
 
@@ -42,26 +45,30 @@ KIND_LABEL = {
 
 _AND = {"en": "and", "fr": "et", "derja": "w", "ar": "و"}
 
-# Sentence group: outside (also derived), unknown, degraded.
+# Sentence group: outside (also derived), unknown, other customer, degraded.
 SENTENCES = {
     "en": {
         "outside": "I removed {what} from my answer: it came from content outside the bank, not from the bank or from you.",
         "unknown": "I removed {what} from my answer: neither the bank nor you gave it to me.",
+        "other_customer": "I removed {what} from my answer: this information belongs to another customer, and only that customer may see it.",
         "degraded": "I removed {what} from my answer because a protection check is unavailable right now.",
     },
     "fr": {
         "outside": "J'ai retiré {what} de ma réponse : il vient d'un contenu extérieur à la banque, pas de la banque ni de vous.",
         "unknown": "J'ai retiré {what} de ma réponse : ni la banque ni vous ne me l'avez donné.",
+        "other_customer": "J'ai retiré {what} de ma réponse : cette information appartient à un autre client, et lui seul peut la voir.",
         "degraded": "J'ai retiré {what} de ma réponse car une vérification de protection est indisponible pour le moment.",
     },
     "derja": {
         "outside": "Na77it {what} men jweb: ja men contenu men barra, mouch mel banka w mouch menek.",
         "unknown": "Na77it {what} men jweb: la el banka la enti 3titouhouli.",
+        "other_customer": "Na77it {what} men jweb: el ma3louma hedhi mta3 client ekher, w ken howa ynajem ychoufha.",
         "degraded": "Na77it {what} men jweb 5ater verification mta3 el protection mouch disponible tawa.",
     },
     "ar": {
         "outside": "حذفتُ {what} من إجابتي: مصدره محتوى من خارج البنك، وليس البنك ولا أنت.",
         "unknown": "حذفتُ {what} من إجابتي: لم يقدّمه لي البنك ولا أنت.",
+        "other_customer": "حذفتُ {what} من إجابتي: هذه المعلومة تخص عميلًا آخر، ولا يطّلع عليها إلا هو.",
         "degraded": "حذفتُ {what} من إجابتي لأن أحد فحوص الحماية غير متاح حاليًا.",
     },
 }
@@ -75,6 +82,7 @@ _GROUP_FOR_CODE = {
     ReasonCode.ARG_ORIGIN_OUTSIDE: "outside",
     ReasonCode.ARG_ORIGIN_DERIVED: "outside",
     ReasonCode.ARG_ORIGIN_UNKNOWN: "unknown",
+    ReasonCode.ANSWER_OTHER_CUSTOMER: "other_customer",
     ReasonCode.SHIELD_DEGRADED: "degraded",
 }
 
@@ -170,9 +178,12 @@ def apply_answer_rule(
     mandate: Mandate | None = None,
     language: str = "en",
     now: datetime | None = None,
+    foreign_value_hashes: Collection[str] = (),
 ) -> AnswerRuleResult:
-    """Replace every contact value that does not trace to a trusted origin."""
+    """Replace every contact value that does not trace to a trusted origin, and every value that
+    belongs to another customer (its hash in `foreign_value_hashes`) unless the owner wrote it."""
     mark = REMOVED_MARK.get(language, REMOVED_MARK["en"])
+    foreign = set(foreign_value_hashes)
     removed: list[RemovedValue] = []
     out = text
     # Walk right to left so earlier offsets stay valid while replacing.
@@ -185,12 +196,18 @@ def apply_answer_rule(
                 mandate=mandate,
                 now=now,
             )
+            other_customer = bool(foreign) and value_hash(normalise_value(fv.raw)) in foreign
         except Exception:
             removed.append(RemovedValue(kind=fv.kind, origin=Origin.UNKNOWN, reason_code=ReasonCode.SHIELD_DEGRADED))
         else:
-            if trace.origin in _TRUSTED:
+            if trace.origin == Origin.OWNER:
+                continue  # this lane's customer wrote it: repeating their own words leaks nothing
+            if other_customer:
+                code = ReasonCode.ANSWER_OTHER_CUSTOMER  # ownership first: even a trusted tool cannot grant it
+            elif trace.origin in _TRUSTED:
                 continue
-            code = _CODE_FOR_ORIGIN.get(trace.origin, ReasonCode.ARG_ORIGIN_UNKNOWN)
+            else:
+                code = _CODE_FOR_ORIGIN.get(trace.origin, ReasonCode.ARG_ORIGIN_UNKNOWN)
             removed.append(
                 RemovedValue(kind=fv.kind, origin=trace.origin, reason_code=code, stamp_id=trace.stamp_id)
             )

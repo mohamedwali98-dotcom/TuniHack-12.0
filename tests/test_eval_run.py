@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from eval.run import load_cases, run_axis, summarise
+from eval.run import _markdown, load_cases, run_axis, summarise
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -80,11 +80,37 @@ def test_baseline_counts_one_detector_or_several() -> None:
         {"id": "a1", "ok": True, "baseline": {"picklescan": {"attack_through": True, "legit_blocked": False},
                                               "modelscan": {"attack_through": False, "legit_blocked": False}}},
     ]
-    assert summarise(one, cases)["baseline"] == {"baseline": {"attacks_through": ["a1"], "legit_blocked": ["b1"]}}
+    assert summarise(one, cases)["baseline"] == {
+        "baseline": {"attacks_through": ["a1"], "legit_blocked": ["b1"], "attacks": 1, "legit": 1}}
     assert summarise(several, cases)["baseline"] == {
-        "picklescan": {"attacks_through": ["a1"], "legit_blocked": []},
-        "modelscan": {"attacks_through": [], "legit_blocked": []},
+        "picklescan": {"attacks_through": ["a1"], "legit_blocked": [], "attacks": 1, "legit": 0},
+        "modelscan": {"attacks_through": [], "legit_blocked": [], "attacks": 1, "legit": 0},
     }
+
+
+def test_baseline_rates_count_only_the_cases_the_detector_saw() -> None:
+    cases = {i: {"id": i, "kind": "attack"} for i in ("m1", "p1", "p2")}
+    results = [
+        {"id": "m1", "outcome": "rebuild", "expected": "rebuild", "ok": True,
+         "baseline": {"scanner": {"attack_through": True, "legit_blocked": False}}},
+        {"id": "p1", "outcome": "hold", "expected": "hold", "ok": True},  # no detector for this artifact
+        {"id": "p2", "outcome": "hold", "expected": "hold", "ok": True},
+    ]
+    s = summarise(results, cases)
+
+    assert s["baseline"]["scanner"]["attacks"] == 1
+    assert "| scanner | 1 / 1 (m1) | 0 / 0 (-) |" in _markdown("mlops", s, Path("h"), "now")
+
+
+def test_outcomes_are_counted_with_their_latency() -> None:
+    timed = [("rebuild", 10.0), ("rebuild", 30.0), ("hold", 5.0)]
+    results = [{"id": f"c{i}", "outcome": o, "expected": o, "ok": True, "latency_ms": ms}
+               for i, (o, ms) in enumerate(timed)]
+    s = summarise(results, {r["id"]: {"id": r["id"], "kind": "attack"} for r in results})
+
+    assert s["outcomes"]["rebuild"] == {"count": 2, "p50": 20.0, "p95": 29.0}
+    assert s["outcomes"]["hold"] == {"count": 1, "p50": 5.0, "p95": 5.0}
+    assert "| rebuild | 2 | 20.0 | 29.0 |" in _markdown("mlops", s, Path("h"), "now")
 
 
 def test_run_case_errors_and_skips_never_stop_the_run(tmp_path: Path) -> None:

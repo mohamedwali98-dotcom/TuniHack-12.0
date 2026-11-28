@@ -84,6 +84,11 @@ SHARED_STORE_WRITE_DENIED:
   fr: "L’ajout à la base partagée requiert l’autorisation du responsable de cette base."
   derja: "Bech tzid el contenu lel base partagée, lazem el idhn mta3 elli mas2oul 3liha."
   ar: "تتطلب إضافة المحتوى إلى قاعدة المعرفة المشتركة إذن المسؤول عنها."
+ANSWER_OTHER_CUSTOMER:
+  en: "I removed this from my answer: it belongs to another customer, and only that customer may see it."
+  fr: "J’ai retiré cette information de ma réponse : elle appartient à un autre client, et lui seul peut la voir."
+  derja: "Na77it el ma3louma hedhi men jweb: mta3 client ekher, w ken howa ynajem ychoufha."
+  ar: "حذفتُ هذه المعلومة من إجابتي: تخص عميلًا آخر، ولا يطّلع عليها إلا هو."
 SHIELD_DEGRADED:
   en: "A protection component is unavailable, so this action is held until it is back."
   fr: "L’action reste en attente jusqu’au rétablissement du service de protection."

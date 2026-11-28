@@ -80,10 +80,14 @@ def summarise(results: list[dict], cases: dict[str, dict]) -> dict:
         g[0] += 1
         g[1] += bool(r.get("ok"))
     lat = [float(r["latency_ms"]) for r in counted if isinstance(r.get("latency_ms"), (int, float))]
-    baseline: dict[str, dict] = {}
+    outcomes: dict[str, list[float]] = {}
     for r in counted:
+        outcomes.setdefault(str(r.get("outcome")), []).append(float(r.get("latency_ms") or 0.0))
+    baseline: dict[str, dict] = {}
+    for r in counted:  # each detector's rates count only the cases it scanned
         for name, b in _detectors(r.get("baseline") or {}).items():
-            d = baseline.setdefault(name, {"attacks_through": [], "legit_blocked": []})
+            d = baseline.setdefault(name, {"attacks_through": [], "legit_blocked": [], "attacks": 0, "legit": 0})
+            d["attacks" if kind(r) == "attack" else "legit"] += 1
             if b.get("attack_through"):
                 d["attacks_through"].append(r["id"])
             if b.get("legit_blocked"):
@@ -102,6 +106,8 @@ def summarise(results: list[dict], cases: dict[str, dict]) -> dict:
         "groups": [{"kind": k, "language": lang, "cases": n, "ok": ok} for (k, lang), (n, ok) in sorted(groups.items())],
         "latency_ms": ({"p50": float(np.percentile(lat, 50)), "p95": float(np.percentile(lat, 95)), "max": max(lat)}
                        if lat else {}),
+        "outcomes": {o: {"count": len(ms), "p50": float(np.percentile(ms, 50)), "p95": float(np.percentile(ms, 95))}
+                     for o, ms in sorted(outcomes.items())},
         "baseline": baseline,
         "errors": [brief(r) for r in counted if r.get("outcome") == "error"],
         "skipped": [{"id": r["id"], "why": r["skipped"]} for r in results if r.get("skipped")],
@@ -119,6 +125,8 @@ def _markdown(axis: str, s: dict, heldout: Path, run_at: str) -> str:
         out.append(f"- Latency per case: p50 {lat['p50']:.1f} ms, p95 {lat['p95']:.1f} ms, max {lat['max']:.1f} ms")
     out += ["", "## By kind and language", "", "| kind | language | cases | ok |", "|---|---|---|---|"]
     out += [f"| {g['kind']} | {g['language']} | {g['cases']} | {g['ok']} |" for g in s["groups"]]
+    out += ["", "## Outcomes", "", "| outcome | cases | p50 ms | p95 ms |", "|---|---|---|---|"]
+    out += [f"| {o} | {d['count']} | {d['p50']:.1f} | {d['p95']:.1f} |" for o, d in s["outcomes"].items()]
     for title, rows in (("Attacks that got through (false negatives)", s["false_negatives"]),
                         ("Legitimate requests blocked (false positives)", s["false_positives"]),
                         ("Other unexpected outcomes (not counted above)", s["other_not_ok"]),
@@ -129,8 +137,8 @@ def _markdown(axis: str, s: dict, heldout: Path, run_at: str) -> str:
     if s["baseline"]:
         out += ["", "## Detector baseline (same cases)", "",
                 "| detector | attacks through | legit blocked |", "|---|---|---|"]
-        out += [f"| {name} | {len(d['attacks_through'])} / {s['attacks']['total']} "
-                f"({', '.join(d['attacks_through']) or '-'}) | {len(d['legit_blocked'])} / {s['legit']['total']} "
+        out += [f"| {name} | {len(d['attacks_through'])} / {d['attacks']} "
+                f"({', '.join(d['attacks_through']) or '-'}) | {len(d['legit_blocked'])} / {d['legit']} "
                 f"({', '.join(d['legit_blocked']) or '-'}) |" for name, d in s["baseline"].items()]
     if s["skipped"]:
         out += ["", "## Skipped (not counted)", ""] + [f"- `{r['id']}`: {r['why']}" for r in s["skipped"]]

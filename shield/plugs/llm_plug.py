@@ -15,6 +15,7 @@ import logging
 import os
 import time
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any
 
 import httpx
@@ -23,6 +24,7 @@ from fastapi.responses import JSONResponse
 
 from shield.chat.answer_rule import apply_answer_rule
 from shield.chat.context import ContextReport, message_text, split_pasted, stamp_context
+from shield.chat.directory import CustomerDirectory, load_directory
 from shield.chat.rebuild_step import RebuildReport, rebuild_tool_results
 from shield.core.lanes import lane_id_from_request
 from shield.core.mandate import fallback_mandate
@@ -155,6 +157,27 @@ async def _rebuild_documents(messages: list[Any], state: Any) -> tuple[list[Any]
     return rebuilt.messages, rebuilt, rebuilt.failed > 0
 
 
+@lru_cache(maxsize=4)
+def _directory_at(path: str, mtime_ns: int) -> CustomerDirectory:
+    return load_directory(path)  # cached per file version: an edited file is read again
+
+
+def _foreign_hashes(lane_id: str) -> tuple[frozenset[str], bool]:
+    """Other customers' value hashes for this lane (menu R3). Returns (hashes, degraded).
+
+    SHIELD_CUSTOMER_DIRECTORY unset: the check is off. Set but unreadable: the answer still goes
+    out under the origin rule alone, and the lane is marked degraded.
+    """
+    path = os.environ.get("SHIELD_CUSTOMER_DIRECTORY", "").strip()
+    if not path:
+        return frozenset(), False
+    try:
+        return _directory_at(path, os.stat(path).st_mtime_ns).foreign_for(lane_id), False
+    except Exception as exc:  # noqa: BLE001 - never breaks the answer
+        log.warning("customer directory unavailable: %s", type(exc).__name__)
+        return frozenset(), True
+
+
 def _answer_texts(data: dict) -> list[str]:
     texts = []
     for choice in data.get("choices") or []:
@@ -215,7 +238,8 @@ def _rewrite_content(content: Any, fn) -> Any:
     return content
 
 
-def _apply_rule_to_answer(data: dict, lanes: Any, lane_id: str, now: datetime) -> tuple[list[Any], list[str]]:
+def _apply_rule_to_answer(data: dict, lanes: Any, lane_id: str, now: datetime,
+                          foreign: frozenset[str] = frozenset()) -> tuple[list[Any], list[str]]:
     """Rewrite the assistant text of every choice. Returns (removed values, rule-crash notes)."""
     removed: list[Any] = []
     crashed: list[str] = []
@@ -235,7 +259,7 @@ def _apply_rule_to_answer(data: dict, lanes: Any, lane_id: str, now: datetime) -
     def rewrite(text: str) -> str:
         try:
             result = apply_answer_rule(text, owner_value_hashes=hashes, stamps=stamps, mandate=mandate,
-                                       language=language, now=now)
+                                       language=language, now=now, foreign_value_hashes=foreign)
         except Exception as exc:  # noqa: BLE001
             log.warning("answer rule crashed: %s", type(exc).__name__)
             crashed.append(type(exc).__name__)
@@ -262,11 +286,14 @@ def _emit_events(state: Any, lane_id: str, removed: list[Any], crashed: list[str
             origins[r.kind if r.kind not in origins else f"{r.kind}#{i + 1}"] = r.origin.value
         if crashed and ReasonCode.SHIELD_DEGRADED.value not in codes:
             codes.append(ReasonCode.SHIELD_DEGRADED.value)
-        if removed:
-            kinds = ", ".join(sorted({r.kind for r in removed}))
-            explanation = f"Removed from the answer (not traced to the bank or the owner): {kinds}."
-        else:
-            explanation = _RULE_DOWN["en"]
+        other = sorted({r.kind for r in removed if r.reason_code == ReasonCode.ANSWER_OTHER_CUSTOMER})
+        rest = sorted({r.kind for r in removed if r.reason_code != ReasonCode.ANSWER_OTHER_CUSTOMER})
+        parts = []
+        if rest:
+            parts.append(f"Removed from the answer (not traced to the bank or the owner): {', '.join(rest)}.")
+        if other:
+            parts.append(f"Removed from the answer (belongs to another customer): {', '.join(other)}.")
+        explanation = " ".join(parts) or _RULE_DOWN["en"]
         _schedule(ShieldEvent(kind="decision", lane_id=lane_id, at=now, payload={
             "axis": "rag", "verdict": "refuse", "reason_codes": codes, "value_origins": origins,
             "explanation": explanation, "latency_ms": round(latency_ms, 1)}), url)
@@ -348,7 +375,9 @@ async def chat_completions(request: Request) -> JSONResponse:
         return _error(502, "The model service is not answering right now. Please try again in a moment.",
                       "upstream_unavailable")
 
-    removed, crashed = _apply_rule_to_answer(data, lanes, lane_id, now)
+    foreign, directory_degraded = _foreign_hashes(lane_id)
+    degraded = degraded or directory_degraded
+    removed, crashed = _apply_rule_to_answer(data, lanes, lane_id, now, foreign)
     degraded = _stamp_memory(data, lanes, lane_id, state, report.outside_seen, now) or degraded
     _emit_events(state, lane_id, removed, crashed, degraded, (time.perf_counter() - started) * 1000, now)
     return JSONResponse(data)
