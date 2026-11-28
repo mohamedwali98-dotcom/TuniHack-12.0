@@ -59,6 +59,16 @@ MODEL_SIGNATURE_INVALID:
   fr: "Le chargement nécessite une signature valide pour ce fichier de modèle."
   derja: "Bech yet7ammel el modèle, lazem el fichier ykoun 3andou signature s7i7a."
   ar: "يتطلب تحميل ملف النموذج توقيعًا صالحًا."
+PACKAGE_OPAQUE_DATA:
+  en: "This release is held: package code can turn a test or data file into code, and nothing in the reviewed source allows that."
+  fr: "La publication reste en attente car le code source vérifié n’autorise pas l’exécution de code provenant d’un fichier de test ou de données."
+  derja: "El release testanna khater el code source elli tthabbet ma ya3tich el idhn bech code men fichier test walla données yetnaffedh."
+  ar: "يبقى الإصدار معلقًا لأن المصدر المراجع لا يجيز تنفيذ شيفرة من ملف اختبار أو بيانات."
+PACKAGE_HELD_FOR_REVIEW:
+  en: "This release is held until the bank's admin reviews it: the release investigator found a concern backed by checked quotes."
+  fr: "La publication reste en attente jusqu’à ce que l’administrateur de la banque examine les éléments vérifiés."
+  derja: "El release testanna lin el admin mta3 el banque yraja3 el adella elli tthabtet."
+  ar: "يبقى الإصدار معلقًا حتى يراجع مسؤول البنك الأدلة التي جرى التحقق منها."
 SHARED_STORE_WRITE_DENIED:
   en: "This content cannot be added to the shared knowledge base: only the owner can add to it."
   fr: "L’ajout à la base partagée requiert l’autorisation du responsable de cette base."
