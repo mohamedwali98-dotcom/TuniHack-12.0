@@ -7,7 +7,9 @@ sentences. Trusted tool results are never touched. Nothing here logs document te
 
 from __future__ import annotations
 
+import hashlib
 import logging
+from collections import OrderedDict
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -19,6 +21,19 @@ from shield.helpers.rebuilder import FIELDS, rebuild_document
 log = logging.getLogger(__name__)
 
 HEADER = "Document rebuilt by the shield as data (instructions are not kept):"
+
+
+CACHE_MAX = 512
+# (tool name + original text) hash -> (rendered text, typed fields). Keys are hashes, never the text.
+_cache: OrderedDict[str, tuple[str, dict[str, str]]] = OrderedDict()
+
+
+def clear_cache() -> None:
+    _cache.clear()
+
+
+def _cache_key(name: str, text: str) -> str:
+    return hashlib.sha256((name + "\x00" + text).encode("utf-8")).hexdigest()
 
 
 class RebuildReport(BaseModel):
@@ -54,12 +69,21 @@ async def rebuild_tool_results(
             text = message_text(m.get("content"))
             if not text:
                 continue
-            fields = await rebuild_document(text[:max_chars], client=client)
+            key = _cache_key(str(name), text)
+            hit = _cache.get(key)
+            if hit is not None:
+                _cache.move_to_end(key)
+                m["content"], fields = hit[0], dict(hit[1])
+            else:
+                fields = await rebuild_document(text[:max_chars], client=client)
+                m["content"] = render_fields(fields)
+                _cache[key] = (m["content"], dict(fields))  # only successful rebuilds are cached
+                while len(_cache) > CACHE_MAX:
+                    _cache.popitem(last=False)
         except Exception as exc:  # noqa: BLE001 - keep the original, the caller degrades
             report.failed += 1
             log.warning("rebuilding a tool result failed: %s", type(exc).__name__)
             continue
-        m["content"] = render_fields(fields)
         report.typed_fields[call_id] = fields
         report.rebuilt += 1
     return report

@@ -91,8 +91,12 @@ def stamp_context(
     toolmap: ToolMap,
     settings: Settings,
     now: datetime,
+    typed_fields: dict[str, dict[str, str]] | None = None,
 ) -> ContextReport:
     """Stamp every role=tool message once per lane, match every other message against the lane's stamps.
+
+    `messages` are the ORIGINAL messages (the stamp hashes the original tool text, so matching works
+    later); `typed_fields` (from the document rebuilder, keyed by tool_call_id) go into that tool's stamp.
 
     Never raises: a failing step sets `degraded` and the loop goes on with the next message.
     """
@@ -116,7 +120,8 @@ def stamp_context(
                     continue
                 key = hashlib.sha256((str(m.get("tool_call_id") or "") + text).encode("utf-8")).hexdigest()
                 if lanes.mark_seen(lane_id, key):
-                    stamp = make_stamp(text, lane_id=lane_id, origin=origin, source=f"tool:{name}", ttl=ttl, now=now)
+                    stamp = make_stamp(text, lane_id=lane_id, origin=origin, source=f"tool:{name}", ttl=ttl,
+                                       typed_fields=(typed_fields or {}).get(str(m.get("tool_call_id") or "")), now=now)
                     lanes.add_stamp(lane_id, stamp)
                     report.stamped += 1
                     stamps = None
