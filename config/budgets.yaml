@@ -1,0 +1,7 @@
+# Per-lane budgets (SPEC §6.6). Every lane gets `default`; `lanes` overrides by lane id.
+# Window: tokens and tool calls per minute, money per day (TND).
+default:
+  tokens_per_min: 20000
+  money_per_day: 2000
+  tool_calls_per_min: 30
+lanes: {}

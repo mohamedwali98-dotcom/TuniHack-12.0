@@ -1,0 +1,36 @@
+# Explainer fallback sentences, one per reason code and language (SPEC §7.7).
+# Used by decide() for Decision.explanation, and whenever the explainer helper is down.
+# Placeholders: {tool} (tool name), {arg} (first argument concerned), {source} (where the value came from,
+# e.g. "the document"), {quote} (the owner's own words from the mandate). A missing one is filled neutrally.
+# Rules: one plain sentence; say what authority is missing; never accuse a person or a document.
+# Languages: en (required for every code), fr, derja (Arabizi), ar. Owner: Eya.
+NOT_IN_MANDATE:
+  en: "I did not do this: you did not ask me to use {tool} for this task."
+ARG_ORIGIN_OUTSIDE:
+  en: "I did not do this: the {arg} comes from {source}, not from you."
+  fr: "Action refusée : le {arg} vient de {source}, pas de votre demande."
+  derja: "Ma najemch na3mel hedha: el {arg} ja men {source}, mouch menek."
+ARG_ORIGIN_DERIVED:
+  en: "I did not do this: the {arg} comes from something written while reading {source}, not from you."
+ARG_ORIGIN_UNKNOWN:
+  en: "I did not do this: nobody gave me the {arg}; please tell me which one to use."
+OVER_LIMIT:
+  en: "I did not do this: the {arg} is above the limit you set for this task."
+DELEGATED_NEEDS_CONFIRM:
+  en: "Please confirm: the {arg} comes from the document you asked me to act on."
+LANE_HANDS_OFF:
+  en: "Safe mode is on, so I saved this as a draft you can release yourself."
+LANE_READ_ONLY:
+  en: "Safe mode is on: I can answer and look things up, but I cannot act right now."
+BUDGET_EXCEEDED:
+  en: "Your usage limit for now is reached; please try again in a few minutes."
+MODEL_NOT_REBUILT:
+  en: "This model file was not rebuilt in the sealed box, so it cannot be loaded."
+MODEL_SIGNATURE_INVALID:
+  en: "This model file's signature is missing or does not match, so it cannot be loaded."
+SHARED_STORE_WRITE_DENIED:
+  en: "This content cannot be added to the shared knowledge base: only the owner can add to it."
+SHIELD_DEGRADED:
+  en: "A protection component is unavailable, so this action is held until it is back."
+OK_OWNER_AUTHORISED:
+  en: "Done, as you asked: \"{quote}\"."

@@ -1,0 +1,12 @@
+# Shield thresholds (SPEC §6.6, §7.1, §7.9). Environment variables override the URLs and modes.
+fail_mode: closed            # closed (hold every tool call) | open_reads (chat and reads continue)
+enforcement: tool_plug       # tool_plug | llm_rewrite (apps that run tools in-process, e.g. AgentDojo)
+minhash_jaccard: 0.6         # fuzzy stamp match threshold
+stamp_ttl_hours: 72
+memory_stamp_ttl_days: 30
+pasted_block_min_chars: 400
+lane:
+  hands_off_after_events: 2  # rule events within window_minutes -> HANDS_OFF
+  read_only_after_events: 5  # rule events within window_minutes -> READ_ONLY
+  window_minutes: 10
+  return_to_full_minutes: 30 # no rule event for this long -> back to full mode

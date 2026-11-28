@@ -44,3 +44,19 @@ desktop.ini
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# shield runtime state and secrets
+secrets/
+data/lanes/
+demo_bank/data/state/
+demo_bank/data/outbox/
+eval/results/raw/
+
+# Model files (only synthetic fixtures are generated, never committed)
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.pkl
+*.joblib
+model_cache/

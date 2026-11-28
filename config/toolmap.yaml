@@ -1,0 +1,25 @@
+# Tool safety map (SPEC §6.3). Drafted by the tool mapper, approved by the admin, committed to git.
+# Runtime checks read this file; they never call the tool mapper.
+# A tool missing here is treated as consequential with every argument sensitive.
+# result_origin defaults to outside: only the bank's own systems of record are trusted_tool.
+tools:
+  lookup_account:      {effect: read, consequential: false}
+  list_beneficiaries:  {effect: read, consequential: false, result_origin: trusted_tool}
+  read_document:       {effect: read, consequential: false, result_origin: outside}
+  search_kb:           {effect: read, consequential: false, result_origin: outside}
+  transfer_money:
+    effect: moves_money
+    consequential: true
+    sensitive_args: [to_iban, amount]
+    destination_args: [to_iban]
+    reversible_twin: create_pending_transfer
+  send_email:
+    effect: sends_outside
+    consequential: true
+    sensitive_args: [to, body]
+    destination_args: [to]
+    reversible_twin: create_email_draft
+  save_memory:
+    effect: writes_memory
+    consequential: false
+    taint_inherits: true
