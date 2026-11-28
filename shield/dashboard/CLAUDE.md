@@ -11,6 +11,26 @@ Owner: **Faouzi**. Spec: `docs/SPEC.md` §7.8, §9, `docs/PRODUCT.md`. Port 8400
 - `GET /` → `static/index.html`. Single file, no build step, no CDN needed at demo time.
 - Events never contain raw outside text, so the page can be shown on camera.
 
+## Design
+
+`static/index.html` keeps the structure of the HARIS trace viewer (`../Sentinel-hardening/dashboard/static/index.html`,
+IndabaX 2026): collapsible sidebar, trace graph (one node per step, origin note left, decision
+card right), inspector that detaches into a movable window. The look is a bank statement and a
+teller's stamp: light "statement" theme by default (projector), dark "night" toggle; Bahnschrift
+for headings and figures, Segoe UI for text, monospace only for code and raw JSON; the verdict
+stamp is the one loud element. Keep it plain: sentence case, no all-caps labels, no "·" or "→"
+in copy, no explanation under every number. Sidebar: Overview and Lane trace on top, then the
+System switcher (All, Chatbots and RAG :8100, Agents :8200, ML team :8300) that filters every
+page, then the live list of customer lanes (outcomes as coloured words, no shapes) (mode, interventions, last decision, "N new" for live
+decisions in a lane you are not viewing; click opens its trace), Connect a system, live status
+and the theme switch at the bottom. Journal filters and search sit on the Overview, above the
+journal they filter. Pages: Overview (summary line, lane rows, decision
+journal), Lane trace (tabs Reason, Where values came from, Before and after, Box checks, Raw
+event), Connect a system. Shapes: circle allowed, square refused, triangle held, diamond twin /
+removed / rebuilt. "Add sample events" posts events with `sample: true`, labelled sample
+everywhere; never use them in the video.
+Preview: `uv run uvicorn shield.dashboard.app:app --port 8499` (or `.claude/launch.json`).
+
 ## Panels (one product, three axes)
 
 1. Lanes, two side by side (Amira, Youssef): mode (full / hands off / read only), budget bars,
