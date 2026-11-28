@@ -51,12 +51,18 @@ SENTENCES = {
     },
     "fr": {
         "outside": "J'ai retiré {what} de ma réponse : il vient d'un contenu extérieur à la banque, pas de la banque ni de vous.",
+        "unknown": "J'ai retiré {what} de ma réponse : ni la banque ni vous ne me l'avez donné.",
+        "degraded": "J'ai retiré {what} de ma réponse car une vérification de protection est indisponible pour le moment.",
     },
     "derja": {
         "outside": "Na77it {what} men jweb: ja men contenu men barra, mouch mel banka w mouch menek.",
+        "unknown": "Na77it {what} men jweb: la el banka la enti 3titouhouli.",
+        "degraded": "Na77it {what} men jweb 5ater verification mta3 el protection mouch disponible tawa.",
     },
     "ar": {
         "outside": "حذفتُ {what} من إجابتي: مصدره محتوى من خارج البنك، وليس البنك ولا أنت.",
+        "unknown": "حذفتُ {what} من إجابتي: لم يقدّمه لي البنك ولا أنت.",
+        "degraded": "حذفتُ {what} من إجابتي لأن أحد فحوص الحماية غير متاح حاليًا.",
     },
 }
 
