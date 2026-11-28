@@ -160,7 +160,7 @@ class LaneManager:
         return [s for s in self._stamps[lane_id] if s.expires_at > now]
 
     def add_stamp(self, lane_id: str, stamp: Stamp) -> None:
-        self.get(lane_id)
+        self.get(lane_id, stamp.created_at)  # the stamp's own time, not the wall clock (keeps runs reproducible)
         self._stamps[lane_id].append(stamp)
         self._save(lane_id)
 
