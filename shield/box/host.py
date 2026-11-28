@@ -88,6 +88,7 @@ def run_box(data: bytes, out_dir: Path, *, source_name: str = "model.bin", image
             timeout: int = 300) -> BoxResult:
     """Rebuild model bytes in the sealed box into out_dir. Never raises for a bad model: ok=False instead."""
     start = time.monotonic()
+    out_dir = out_dir.resolve()  # docker -v needs an absolute host path
     out_dir.mkdir(parents=True, exist_ok=True)
     os.chmod(out_dir, 0o777)  # the box writes as uid 65534 (matters on Linux hosts)
     src_sha = hashlib.sha256(data).hexdigest()

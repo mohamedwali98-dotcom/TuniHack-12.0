@@ -93,6 +93,13 @@ def test_manifest_matches_what_the_host_measured(fixtures: dict[str, bytes], tmp
 
 
 @needs_box
+def test_relative_out_dir_works(fixtures: dict[str, bytes], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)  # the model plug's default cache dir is relative ("model_cache")
+    result = run_box(fixtures["clean"], Path("model_cache") / "entry")
+    assert result.ok, result.error
+
+
+@needs_box
 def test_broken_pickle_is_not_rebuilt_and_host_stays_clean(fixtures: dict[str, bytes], tmp_path: Path) -> None:
     result = run_box(fixtures["broken"], tmp_path / "out")
 
