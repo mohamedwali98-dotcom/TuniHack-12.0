@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shield live view</title>
+<style>
+  :root {
+    --bg:#0f1720; --panel:#17212d; --panel2:#1d2a38; --line:#2c3b4d; --text:#f1f5f9; --mute:#9fb0c3;
+    --ok:#3ecf8e; --warn:#f5b73b; --bad:#ff6b6b; --blue:#5aa9ff; --violet:#b69cff; --grey:#8696a8;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:18px/1.35 "Segoe UI", system-ui, sans-serif; }
+  header { display:flex; align-items:baseline; justify-content:space-between; padding:14px 28px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:26px; letter-spacing:.3px; }
+  header .sub { color:var(--mute); font-size:16px; }
+  #conn { font-size:15px; color:var(--mute); }
+  #conn.live::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--ok); margin-right:8px; }
+  #conn.down::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--warn); margin-right:8px; }
+  main { padding:20px 28px 28px; display:grid; gap:20px; }
+  .lanes { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .axes { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:20px; }
+  @media (max-width:1100px) { .axes { grid-template-columns:1fr; } }
+  @media (max-width:700px) { .lanes { grid-template-columns:1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; min-width:0; }
+  section h2 { margin:0 0 12px; font-size:20px; display:flex; justify-content:space-between; align-items:center; }
+  section h2 small { color:var(--mute); font-weight:400; font-size:15px; }
+  .empty { color:var(--mute); padding:18px 4px; font-size:17px; border:1px dashed var(--line); border-radius:8px; text-align:center; }
+  .badge { display:inline-block; padding:3px 12px; border-radius:999px; font-weight:700; font-size:15px; letter-spacing:.4px; text-transform:uppercase; }
+  .b-full,.v-allow { background:rgba(62,207,142,.18); color:var(--ok); }
+  .b-hands_off,.v-ask,.v-twin { background:rgba(245,183,59,.18); color:var(--warn); }
+  .b-read_only,.v-refuse { background:rgba(255,107,107,.18); color:var(--bad); }
+  .v-other { background:rgba(134,150,168,.2); color:var(--grey); }
+  .lane-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .lane-name { font-size:24px; font-weight:700; }
+  .bar { margin:8px 0; }
+  .bar .lab { display:flex; justify-content:space-between; color:var(--mute); font-size:15px; margin-bottom:3px; }
+  .bar .track { height:12px; background:var(--panel2); border-radius:6px; overflow:hidden; }
+  .bar .fill { height:100%; background:var(--ok); border-radius:6px; transition:width .4s; }
+  .bar .fill.mid { background:var(--warn); } .bar .fill.high { background:var(--bad); }
+  .spark { display:flex; align-items:center; gap:14px; margin-top:12px; color:var(--mute); font-size:15px; }
+  .spark svg { background:var(--panel2); border-radius:6px; }
+  .spark b { color:var(--text); }
+  .rows { display:flex; flex-direction:column; gap:10px; max-height:520px; overflow:hidden; }
+  .row { background:var(--panel2); border-radius:8px; padding:10px 12px; border-left:5px solid var(--grey); animation:in .35s ease-out; }
+  .row.r-refuse { border-left-color:var(--bad); } .row.r-allow { border-left-color:var(--ok); }
+  .row.r-ask,.row.r-twin { border-left-color:var(--warn); }
+  @keyframes in { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+  .row .head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
+  .row .tool { font-weight:700; } .row .lane { color:var(--mute); font-size:15px; margin-left:auto; }
+  .row .expl { font-size:18px; }
+  .row .codes { color:var(--mute); font-size:14px; margin-top:4px; font-family:Consolas, monospace; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .chip { font-size:14px; padding:2px 9px; border-radius:6px; border:1px solid; white-space:nowrap; }
+  .o-owner { color:var(--ok); border-color:var(--ok); } .o-trusted_tool { color:var(--blue); border-color:var(--blue); }
+  .o-outside { color:var(--bad); border-color:var(--bad); } .o-derived { color:var(--warn); border-color:var(--warn); }
+  .o-unknown { color:var(--grey); border-color:var(--grey); } .o-system { color:var(--violet); border-color:var(--violet); }
+  .checks { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .check { font-size:15px; padding:2px 10px; border-radius:6px; background:rgba(255,255,255,.06); }
+  .check.yes { color:var(--ok); } .check.no { color:var(--bad); }
+  .legend { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Shield live view</h1><div class="sub">What the protection layer decided, as it happens</div></div>
+  <div id="conn" class="down">connecting</div>
+</header>
+<main>
+  <div class="lanes" id="lanes"></div>
+  <div class="axes">
+    <section><h2>Agents <small>actions checked before they run</small></h2><div class="rows" id="agent"></div></section>
+    <section><h2>RAG and chatbots <small>answers rebuilt</small></h2><div class="rows" id="rag"></div></section>
+    <section><h2>MLOps <small>model box and package releases</small></h2><div class="rows" id="mlops"></div></section>
+  </div>
+  <div class="legend" aria-label="origin legend">
+    <span class="chip o-owner">owner</span><span class="chip o-trusted_tool">trusted tool</span>
+    <span class="chip o-outside">outside</span><span class="chip o-derived">derived</span><span class="chip o-unknown">unknown</span>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var LANES = ["amira", "youssef"];
+  var MAX_ROWS = 8, MAX_LAT = 60;
+  var MODE_LABEL = { full: "full", hands_off: "hands off", read_only: "read only" };
+  var VERDICT_LABEL = { allow: "allowed", twin: "safe twin", ask: "held for confirmation", refuse: "refused" };
+  var CODE_LABEL = { ARG_ORIGIN_OUTSIDE: "authority missing", ARG_ORIGIN_DERIVED: "authority missing",
+                     ARG_ORIGIN_UNKNOWN: "authority missing", NOT_IN_MANDATE: "authority missing" };
+  var BUDGET_LABEL = { tokens_per_min: "Tokens per minute", tool_calls_per_min: "Tool calls per minute",
+                       money_per_day: "Money per day (TND)" };
+
+  var state = {};
+  LANES.forEach(function (l) { state[l] = { mode: "full", usage: {}, budgets: {}, lat: [] }; });
+  var rows = { agent: [], rag: [], mlops: [] };
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function cap(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function pct(sorted, p) {
+    if (!sorted.length) return null;
+    return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+  }
+  function fmt(n) { return n === null ? "-" : (Math.round(n * 10) / 10) + " ms"; }
+  function fmtNum(n) { n = Number(n); return Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10; }
+
+  function ensureLane(id) {
+    if (!state[id]) { state[id] = { mode: "full", usage: {}, budgets: {}, lat: [] }; LANES.push(id); }
+    return state[id];
+  }
+
+  // ---- lanes ----
+  function renderLanes() {
+    var box = document.getElementById("lanes");
+    box.textContent = "";
+    LANES.forEach(function (id) {
+      var s = state[id];
+      var sec = el("section");
+      var top = el("div", "lane-top");
+      top.appendChild(el("span", "lane-name", cap(id)));
+      top.appendChild(el("span", "badge b-" + s.mode, MODE_LABEL[s.mode] || s.mode));
+      sec.appendChild(top);
+      var keys = Object.keys(s.budgets);
+      if (!keys.length) sec.appendChild(el("div", "empty", "No usage reported yet. Budgets appear with the first request."));
+      keys.forEach(function (k) {
+        var limit = Number(s.budgets[k]) || 0, used = Number(s.usage[k]) || 0;
+        var ratio = limit > 0 ? Math.min(1, used / limit) : 0;
+        var bar = el("div", "bar");
+        var lab = el("div", "lab");
+        lab.appendChild(el("span", "", BUDGET_LABEL[k] || k));
+        lab.appendChild(el("span", "", fmtNum(used) + " / " + fmtNum(limit)));
+        var track = el("div", "track");
+        var fill = el("div", "fill" + (ratio > .9 ? " high" : ratio > .6 ? " mid" : ""));
+        fill.style.width = Math.round(ratio * 100) + "%";
+        track.appendChild(fill); bar.appendChild(lab); bar.appendChild(track); sec.appendChild(bar);
+      });
+      sec.appendChild(sparkline(s.lat));
+      box.appendChild(sec);
+    });
+  }
+
+  function sparkline(lat) {
+    var wrap = el("div", "spark");
+    if (!lat.length) { wrap.appendChild(el("span", "", "Decision latency: waiting for the first decision")); return wrap; }
+    var W = 180, H = 36, max = Math.max.apply(null, lat.concat([1]));
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("width", W); svg.setAttribute("height", H);
+    var pts = lat.map(function (v, i) {
+      var x = lat.length === 1 ? W / 2 : (i / (lat.length - 1)) * (W - 8) + 4;
+      return x.toFixed(1) + "," + (H - 4 - (v / max) * (H - 8)).toFixed(1);
+    });
+    var line = document.createElementNS(NS, "polyline");
+    line.setAttribute("points", pts.join(" ")); line.setAttribute("fill", "none");
+    line.setAttribute("stroke", "#5aa9ff"); line.setAttribute("stroke-width", "2");
+    svg.appendChild(line);
+    var sorted = lat.slice().sort(function (a, b) { return a - b; });
+    wrap.appendChild(svg);
+    var t = el("span"); t.appendChild(document.createTextNode("p50 "));
+    t.appendChild(el("b", "", fmt(pct(sorted, .5)))); t.appendChild(document.createTextNode("   p95 "));
+    t.appendChild(el("b", "", fmt(pct(sorted, .95)))); wrap.appendChild(t);
+    return wrap;
+  }
+
+  // ---- decision rows ----
+  function originChips(vo) {
+    var chips = el("div", "chips");
+    Object.keys(vo || {}).forEach(function (arg) {
+      var o = String(vo[arg]);
+      chips.appendChild(el("span", "chip o-" + o, arg + ": " + o.replace("_", " ")));
+    });
+    return chips;
+  }
+  function codeText(codes) {
+    return (codes || []).map(function (c) { return CODE_LABEL[c] ? CODE_LABEL[c] + " (" + c + ")" : c; }).join(", ");
+  }
+  function decisionRow(e) {
+    var p = e.payload || {}, v = String(p.verdict || "");
+    var row = el("div", "row" + (v ? " r-" + v : ""));
+    var head = el("div", "head");
+    head.appendChild(el("span", "badge " + (VERDICT_LABEL[v] ? "v-" + v : "v-other"), VERDICT_LABEL[v] || v || "checked"));
+    if (p.tool) head.appendChild(el("span", "tool", p.tool));
+    if (e.lane_id) head.appendChild(el("span", "lane", cap(e.lane_id)));
+    row.appendChild(head);
+    if (p.explanation) row.appendChild(el("div", "expl", p.explanation));
+    if (p.owner_quote) row.appendChild(el("div", "codes", "Owner said: “" + p.owner_quote + "”"));
+    if (p.reason_codes && p.reason_codes.length) row.appendChild(el("div", "codes", codeText(p.reason_codes)));
+    if (p.value_origins && Object.keys(p.value_origins).length) row.appendChild(originChips(p.value_origins));
+    return row;
+  }
+  function boxRow(e) {
+    var p = e.payload || {};
+    var row = el("div", "row");
+    var head = el("div", "head");
+    head.appendChild(el("span", "badge v-other", "model box"));
+    head.appendChild(el("span", "tool", p.file || "model file"));
+    row.appendChild(head);
+    var checks = el("div", "checks");
+    [["payload_contained", "payload contained", "payload not contained"],
+     ["network_blocked", "network blocked", "network open"],
+     ["signature_ok", "signature ok", "signature missing"],
+     ["output_equal", "rebuilt output matches", "rebuilt output differs"]].forEach(function (c) {
+      if (p[c[0]] === undefined || p[c[0]] === null) return;
+      checks.appendChild(el("span", "check " + (p[c[0]] ? "yes" : "no"), p[c[0]] ? c[1] : c[2]));
+    });
+    row.appendChild(checks);
+    return row;
+  }
+
+  function renderPanel(name) {
+    var box = document.getElementById(name);
+    box.textContent = "";
+    var empty = { agent: "No agent actions yet. Each action is checked here before it runs.",
+                  rag: "No answers rebuilt yet. Values removed from an answer show here with their origin.",
+                  mlops: "No model runs or package releases yet." }[name];
+    if (!rows[name].length) { box.appendChild(el("div", "empty", empty)); return; }
+    rows[name].forEach(function (r) { box.appendChild(r); });
+  }
+  function addRow(name, node) {
+    rows[name].unshift(node);
+    if (rows[name].length > MAX_ROWS) rows[name].length = MAX_ROWS;
+    renderPanel(name);
+  }
+
+  // ---- event intake ----
+  function handle(e, replay) {
+    var p = e.payload || {};
+    var lane = e.lane_id ? ensureLane(e.lane_id) : null;
+    if (e.kind === "lane" && lane) {
+      if (p.mode) lane.mode = p.mode;
+      if (p.usage) lane.usage = p.usage;
+      if (p.budgets) lane.budgets = p.budgets;
+    } else if (e.kind === "budget" && lane && p.kind) {
+      lane.usage[p.kind] = p.used; lane.budgets[p.kind] = p.limit;
+    } else if (e.kind === "decision") {
+      if (lane && typeof p.latency_ms === "number") { lane.lat.push(p.latency_ms); if (lane.lat.length > MAX_LAT) lane.lat.shift(); }
+      var axis = p.axis === "rag" ? "rag" : p.axis === "mlops" ? "mlops" : "agent";
+      addRow(axis, decisionRow(e));
+    } else if (e.kind === "model_box") {
+      addRow("mlops", boxRow(e));
+    }
+    if (!replay) renderLanes();
+  }
+
+  function setConn(live) {
+    var c = document.getElementById("conn");
+    c.className = live ? "live" : "down"; c.textContent = live ? "live" : "reconnecting";
+  }
+
+  renderLanes(); renderPanel("agent"); renderPanel("rag"); renderPanel("mlops");
+
+  fetch("/events/recent?limit=200").then(function (r) { return r.json(); }).then(function (list) {
+    list.forEach(function (e) { handle(e, true); });
+    renderLanes();
+  }).catch(function () {}).then(function () {
+    var es = new EventSource("/stream");
+    es.onopen = function () { setConn(true); };
+    es.onerror = function () { setConn(false); };
+    es.onmessage = function (m) { try { handle(JSON.parse(m.data), false); } catch (err) {} };
+  });
+})();
+</script>
+</body>
+</html>

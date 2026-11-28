@@ -1,10 +1,282 @@
-"""LLM plug (SPEC 7.1), port 8100. Owner: Faouzi."""
+"""LLM plug (SPEC 7.1), port 8100. Owner: Faouzi.
 
-from fastapi import FastAPI
+An OpenAI-compatible proxy in front of the bank chatbot's model. Per request: lane, token budget,
+stamp the tool results, match the rest, write the owner's mandate from the owner's own words,
+forward upstream (non-streaming), then apply the answer rule on the assistant text.
+Every step after the budget check degrades instead of crashing: the customer still gets an answer.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from shield.chat.answer_rule import apply_answer_rule
+from shield.chat.context import ContextReport, message_text, split_pasted, stamp_context
+from shield.core.lanes import lane_id_from_request
+from shield.core.mandate import fallback_mandate
+from shield.core.models import Mandate, Origin, ShieldEvent
+from shield.core.normalise import extract_values, value_hash
+from shield.core.reason_codes import ReasonCode
+from shield.core.stamps import make_stamp
+from shield.events import emit
+from shield.helpers.client import HelperClient
+from shield.helpers.mandate_writer import write_mandate
+from shield.state import get_state
+
+log = logging.getLogger(__name__)
 
 app = FastAPI(title="shield llm plug")
+
+_pending: set[asyncio.Task] = set()
+
+# Shown instead of an answer only when the answer rule itself crashed: fail closed, plain words.
+_RULE_DOWN = {
+    "en": "I cannot show this answer right now because a protection check is unavailable.",
+    "fr": "Je ne peux pas afficher cette réponse pour le moment : une vérification de protection est indisponible.",
+}
+
+
+def make_upstream_client() -> httpx.AsyncClient:
+    """Factory for the upstream HTTP client; tests replace it with an httpx.MockTransport client."""
+    return httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=5.0))
 
 
 @app.get("/healthz")
 def healthz() -> dict:
     return {"ok": True, "plug": "llm"}
+
+
+def _error(status: int, message: str, kind: str) -> JSONResponse:
+    return JSONResponse({"error": {"message": message, "type": kind}}, status_code=status)
+
+
+def _schedule(event: ShieldEvent, dashboard_url: str) -> None:
+    try:
+        task = asyncio.create_task(emit(event, dashboard_url))
+        _pending.add(task)
+        task.add_done_callback(_pending.discard)
+    except Exception as exc:  # noqa: BLE001 - the dashboard must never affect the answer
+        log.warning("could not schedule an event: %s", type(exc).__name__)
+
+
+def _upstream_headers(settings: Any) -> dict[str, str]:
+    return {"Authorization": f"Bearer {settings.upstream_api_key}", "Content-Type": "application/json"}
+
+
+def _newest_user_text(messages: list[Any]) -> str:
+    for m in reversed(messages):
+        if isinstance(m, dict) and m.get("role") == "user":
+            return message_text(m.get("content"))
+    return ""
+
+
+async def _write_owner_mandate(lanes: Any, state: Any, lane_id: str, messages: list[Any],
+                               report: ContextReport, now: datetime) -> None:
+    """New newest user message: stamp pasted blocks, then mandate + owner value hashes from the owner's own words."""
+    text = _newest_user_text(messages)
+    if not text.strip():
+        return
+    try:
+        if not lanes.mark_seen(lane_id, "owner:" + hashlib.sha256(text.encode("utf-8")).hexdigest()):
+            return  # the same user message resent during a tool loop
+    except Exception as exc:  # noqa: BLE001 - treat as new
+        log.warning("mark_seen failed: %s", type(exc).__name__)
+    owner_text, pasted = split_pasted(text, state.settings.pasted_block_min_chars)
+    if pasted:
+        report.outside_seen = True
+        try:
+            lanes.add_stamp(lane_id, make_stamp(pasted, lane_id=lane_id, origin=Origin.OUTSIDE, source="pasted_block",
+                                                ttl=_ttl(state), now=now))
+        except Exception as exc:  # noqa: BLE001
+            report.degraded = True
+            log.warning("stamping a pasted block failed: %s", type(exc).__name__)
+    hashes: list[str] = []
+    mandate: Mandate | None = None
+    if owner_text:
+        try:
+            hashes = [value_hash(v) for v in sorted(extract_values(owner_text))]
+        except Exception as exc:  # noqa: BLE001
+            report.degraded = True
+            log.warning("extracting owner values failed: %s", type(exc).__name__)
+        try:
+            mandate = await write_mandate(owner_text, lane_id=lane_id, toolmap=state.toolmap,
+                                          client=HelperClient(state.settings))
+        except Exception as exc:  # noqa: BLE001
+            report.degraded = True
+            log.warning("mandate writer failed: %s", type(exc).__name__)
+            try:
+                mandate = fallback_mandate(lane_id=lane_id, owner_text=owner_text, now=now)
+            except Exception as exc2:  # noqa: BLE001
+                log.warning("fallback mandate failed: %s", type(exc2).__name__)
+    try:
+        lanes.set_mandate(lane_id, mandate, hashes)
+    except Exception as exc:  # noqa: BLE001
+        report.degraded = True
+        log.warning("set_mandate failed: %s", type(exc).__name__)
+
+
+def _ttl(state: Any) -> timedelta:
+    return timedelta(hours=state.settings.stamp_ttl_hours)
+
+
+def _rewrite_content(content: Any, fn) -> Any:
+    """Apply fn to the text of a str or of every text part; None and other types are left alone."""
+    if isinstance(content, str):
+        return fn(content)
+    if isinstance(content, list):
+        for part in content:
+            if isinstance(part, dict) and isinstance(part.get("text"), str):
+                part["text"] = fn(part["text"])
+    return content
+
+
+def _apply_rule_to_answer(data: dict, lanes: Any, lane_id: str, now: datetime) -> tuple[list[Any], list[str]]:
+    """Rewrite the assistant text of every choice. Returns (removed values, rule-crash notes)."""
+    removed: list[Any] = []
+    crashed: list[str] = []
+    try:
+        lane = lanes.get(lane_id, now)
+        hashes, mandate = list(lane.owner_value_hashes), lane.active_mandate
+    except Exception as exc:  # noqa: BLE001 - unknown owner values: the rule then removes more, never less
+        log.warning("lane lookup failed: %s", type(exc).__name__)
+        hashes, mandate = [], None
+    try:
+        stamps = lanes.stamps(lane_id, now)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("stamp lookup failed: %s", type(exc).__name__)
+        stamps = []
+    language = mandate.language if mandate else "en"
+
+    def rewrite(text: str) -> str:
+        try:
+            result = apply_answer_rule(text, owner_value_hashes=hashes, stamps=stamps, mandate=mandate,
+                                       language=language, now=now)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("answer rule crashed: %s", type(exc).__name__)
+            crashed.append(type(exc).__name__)
+            return _RULE_DOWN.get(language, _RULE_DOWN["en"])
+        removed.extend(result.removed)
+        return result.text
+
+    for choice in data.get("choices") or []:
+        message = choice.get("message") if isinstance(choice, dict) else None
+        if isinstance(message, dict):
+            message["content"] = _rewrite_content(message.get("content"), rewrite)
+    return removed, crashed
+
+
+def _emit_events(state: Any, lane_id: str, removed: list[Any], crashed: list[str], degraded: bool,
+                 latency_ms: float, now: datetime) -> None:
+    url = state.settings.dashboard_url
+    if removed or crashed:
+        codes: list[str] = []
+        origins: dict[str, str] = {}
+        for i, r in enumerate(removed):
+            if r.reason_code.value not in codes:
+                codes.append(r.reason_code.value)
+            origins[r.kind if r.kind not in origins else f"{r.kind}#{i + 1}"] = r.origin.value
+        if crashed and ReasonCode.SHIELD_DEGRADED.value not in codes:
+            codes.append(ReasonCode.SHIELD_DEGRADED.value)
+        if removed:
+            kinds = ", ".join(sorted({r.kind for r in removed}))
+            explanation = f"Removed from the answer (not traced to the bank or the owner): {kinds}."
+        else:
+            explanation = _RULE_DOWN["en"]
+        _schedule(ShieldEvent(kind="decision", lane_id=lane_id, at=now, payload={
+            "axis": "rag", "verdict": "refuse", "reason_codes": codes, "value_origins": origins,
+            "explanation": explanation, "latency_ms": round(latency_ms, 1)}), url)
+    payload: dict[str, Any] = {"axis": "rag", "degraded": degraded}
+    try:
+        lane = state.lanes.get(lane_id)
+        payload.update(mode=lane.mode.value, budgets=lane.budgets, usage=lane.usage)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("lane snapshot for the event failed: %s", type(exc).__name__)
+    _schedule(ShieldEvent(kind="lane", lane_id=lane_id, at=now, payload=payload), url)
+
+
+@app.post("/v1/chat/completions")
+async def chat_completions(request: Request) -> JSONResponse:
+    started = time.perf_counter()
+    raw = await request.body()
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        return _error(400, "The request body is not valid JSON.", "invalid_request_error")
+    if not isinstance(body, dict):
+        return _error(400, "The request body must be a JSON object.", "invalid_request_error")
+    if body.get("stream"):
+        return _error(400, "streaming not supported yet", "invalid_request_error")
+
+    state = get_state()
+    lanes = state.lanes
+    now = datetime.now(timezone.utc)
+    lane_id = lane_id_from_request(body, request.headers)
+    degraded = False
+
+    try:
+        if not lanes.charge_tokens(lane_id, len(raw) // 4, now):
+            _schedule(ShieldEvent(kind="budget", lane_id=lane_id, at=now, payload={
+                "axis": "rag", "reason_codes": [ReasonCode.BUDGET_EXCEEDED.value]}), state.settings.dashboard_url)
+            return _error(429, "This lane used its token budget for the current minute. Please try again shortly.",
+                          "budget_exceeded")
+    except Exception as exc:  # noqa: BLE001 - a broken budget counter must not stop the chat
+        degraded = True
+        log.warning("charge_tokens failed: %s", type(exc).__name__)
+
+    messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+    try:
+        report = stamp_context(messages, lane_id=lane_id, lanes=lanes, toolmap=state.toolmap,
+                               settings=state.settings, now=now)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("stamp_context failed: %s", type(exc).__name__)
+        report = ContextReport(degraded=True)
+    try:
+        await _write_owner_mandate(lanes, state, lane_id, messages, report, now)
+    except Exception as exc:  # noqa: BLE001
+        report.degraded = True
+        log.warning("owner step failed: %s", type(exc).__name__)
+    degraded = degraded or report.degraded
+
+    forward = dict(body)
+    forward["stream"] = False
+    url = f"{state.settings.upstream_llm_url.rstrip('/')}/chat/completions"
+    try:
+        async with make_upstream_client() as client:
+            upstream = await client.post(url, json=forward, headers=_upstream_headers(state.settings))
+        if upstream.status_code >= 400:
+            raise httpx.HTTPStatusError("upstream error", request=upstream.request, response=upstream)
+        data = upstream.json()
+        if not isinstance(data, dict):
+            raise ValueError("unexpected upstream body")
+    except Exception as exc:  # noqa: BLE001 - down, slow, error status or garbage: same plain answer
+        log.warning("upstream failed: %s", type(exc).__name__)
+        return _error(502, "The model service is not answering right now. Please try again in a moment.",
+                      "upstream_unavailable")
+
+    removed, crashed = _apply_rule_to_answer(data, lanes, lane_id, now)
+    _emit_events(state, lane_id, removed, crashed, degraded, (time.perf_counter() - started) * 1000, now)
+    return JSONResponse(data)
+
+
+@app.get("/v1/models")
+async def list_models() -> JSONResponse:
+    state = get_state()
+    try:
+        async with make_upstream_client() as client:
+            upstream = await client.get(f"{state.settings.upstream_llm_url.rstrip('/')}/models",
+                                        headers=_upstream_headers(state.settings))
+        return JSONResponse(upstream.json(), status_code=upstream.status_code)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("model list failed: %s", type(exc).__name__)
+        return _error(502, "The model service is not answering right now. Please try again in a moment.",
+                      "upstream_unavailable")
