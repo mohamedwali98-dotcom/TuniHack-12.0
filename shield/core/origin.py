@@ -37,6 +37,9 @@ def _trace_normalised(
         if s.origin == Origin.TRUSTED_TOOL:
             return OriginTrace(origin=Origin.TRUSTED_TOOL, stamp_id=s.stamp_id)
     # 3. Outside or derived content holds it: it stays outside; name the stamp and typed field.
+    # Several stamps may hold it (the tool plug's plain one, the rebuilder's typed one): prefer the typed
+    # one, so a value the owner delegated can reach ASK; otherwise the first.
+    first: OriginTrace | None = None
     for s in live:
         if s.origin in (Origin.OUTSIDE, Origin.DERIVED):
             field = None
@@ -44,7 +47,12 @@ def _trace_normalised(
                 if normalise_value(held) == norm:
                     field = name
                     break
-            return OriginTrace(origin=s.origin, stamp_id=s.stamp_id, typed_field=field)
+            found = OriginTrace(origin=s.origin, stamp_id=s.stamp_id, typed_field=field)
+            if field is not None:
+                return found
+            first = first or found
+    if first is not None:
+        return first
     # 4. Nobody vouches for it.
     return OriginTrace(origin=Origin.UNKNOWN)
 
