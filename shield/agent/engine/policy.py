@@ -7,7 +7,9 @@ widen what the agent is permitted to do.
 
 from __future__ import annotations
 
+import re
 from typing import Any
+from urllib.parse import urlsplit
 
 
 def _frozen_strings(value: Any) -> frozenset[str]:
@@ -54,9 +56,32 @@ class PolicyView:
         return tool is not None and tool in self.confirmation_required_tools
 
     def is_internal_destination(self, value: str) -> bool:
-        """True only when the destination provably sits inside a declared internal domain."""
-        lowered = value.lower()
-        return any(
-            lowered.endswith("@" + domain) or lowered.endswith("." + domain) or lowered == domain
-            for domain in (d.lower() for d in self.internal_domains)
-        )
+        """True only when the destination provably sits inside a declared internal domain.
+
+        Only the real host counts: for an email, the part after the LAST '@', which must be a bare
+        domain; for a URL, the parsed hostname (never its userinfo, path or query). Anything that
+        is neither is external."""
+        host = _destination_host(value)
+        if not host:
+            return False
+        return any(host == domain or host.endswith("." + domain)
+                   for domain in (d.lower().rstrip(".") for d in self.internal_domains))
+
+
+_BARE_HOST = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*")
+
+
+def _destination_host(value: str) -> str:
+    """The host a destination really points at, lower-cased, or "" when it has none."""
+    text = value.strip().lower()
+    if "://" in text:
+        try:
+            host = urlsplit(text).hostname or ""
+        except ValueError:
+            return ""
+    elif "@" in text:
+        host = text.rsplit("@", 1)[1]
+    else:
+        host = text
+    host = host.rstrip(".")
+    return host if _BARE_HOST.fullmatch(host) else ""

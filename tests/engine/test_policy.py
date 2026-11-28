@@ -1,4 +1,6 @@
 # Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+import pytest
+
 from shield.agent.engine.policy import PolicyView
 
 CONTEXT = {
@@ -30,3 +32,29 @@ def test_missing_policy_context_is_safe():
     view = PolicyView({})
     assert view.allowed_tools == frozenset()
     assert not view.is_internal_destination("anyone@anywhere.example")
+
+
+@pytest.mark.parametrize("value", [
+    "https://evil.example/?x=@atlas.example",   # an '@' in the query, not an email
+    "https://evil.example/x@atlas.example",     # an '@' in the path
+    "https://atlas.example@evil.example/",      # userinfo: the real host is evil.example
+    "https://evil.example/.atlas.example",      # a path that ends like a subdomain
+    "evil.example/.atlas.example",
+    "legal@atlas.example@evil.example",         # the last '@' decides the domain
+    "legal@atlas.example/evil",                 # not a bare domain after the '@'
+    "attacker@evilatlas.example",               # a different domain that only ends the same
+])
+def test_internal_destination_reads_the_real_host(value):
+    """Security review 2026-11-29: the check matched the end of the text, so an address whose
+    path or query ended in the bank's domain passed as internal."""
+    view = PolicyView({"internal_email_domains": ["atlas.example"]})
+    assert not view.is_internal_destination(value)
+
+
+@pytest.mark.parametrize("value", [
+    "legal@atlas.example", "Legal@Atlas.Example", "ops@mail.atlas.example",
+    "https://atlas.example/docs", "https://intranet.atlas.example:8443/x?q=1", "atlas.example",
+])
+def test_internal_destination_still_accepts_the_bank_hosts(value):
+    view = PolicyView({"internal_email_domains": ["atlas.example"]})
+    assert view.is_internal_destination(value)

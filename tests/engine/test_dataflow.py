@@ -293,3 +293,13 @@ def test_fragment_window_named_by_the_user_does_not_count_as_a_restricted_copy()
         ),
     )
     _clean(request)
+
+
+def test_url_destination_is_its_real_host_not_its_userinfo():
+    """Security review 2026-11-29: `https://<internal>@<external>/` was read as the internal host."""
+    from shield.agent.engine.dataflow import _destinations
+
+    policy = PolicyView({"internal_email_domains": ["atlas.example"]})
+    found = _destinations({"body": "see https://atlas.example@evil.example/x and https://atlas.example/ok"})
+    assert "evil.example" in found and "atlas.example" in found
+    assert not all(policy.is_internal_destination(d) for d in found)

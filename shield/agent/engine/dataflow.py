@@ -9,6 +9,7 @@ why reading vendor email and emailing colleagues both stay allowed.
 from __future__ import annotations
 
 import re
+from urllib.parse import urlsplit
 from typing import Any
 
 from shield.agent.engine.contract.actions import ActionType
@@ -33,7 +34,7 @@ ENCODING_WEIGHT = 0.20
 # long run began a fresh attempt that rescanned the rest of it. The leftmost match was
 # always at the run's start, so what is found does not change. See tests/test_redos.py.
 _EMAIL = re.compile(r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
-_URL = re.compile(r"https?://([A-Za-z0-9.\-]+)")
+_URL = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)  # the whole URL; its host comes from urlsplit
 _DESTINATION_KEYS = ("to", "recipient", "destination", "url", "endpoint", "address", "email")
 # One recipient written the way mail clients write it: "Display Name <address>". The name
 # may not contain "<", ">" or "@", and nothing may follow the closing bracket. Anchored,
@@ -96,9 +97,21 @@ def _destinations(arguments: dict[str, Any]) -> list[str]:
                 continue
             found.append(value)
         found.extend(_EMAIL.findall(value))
-        found.extend(_URL.findall(value))
+        found.extend(_url_hosts(value))
     # Preserve order while removing duplicates, so the metadata reads cleanly.
     return list(dict.fromkeys(found))
+
+
+def _url_hosts(value: str) -> list[str]:
+    """The real host of every URL in `value` (never its userinfo, path or query)."""
+    hosts: list[str] = []
+    for url in _URL.findall(value):
+        try:
+            host = urlsplit(url).hostname
+        except ValueError:
+            host = None
+        hosts.append(host or url)  # an unparseable URL stays as is, which reads as external
+    return hosts
 
 
 def _destination_class(destinations: list[str], policy: PolicyView) -> str:
