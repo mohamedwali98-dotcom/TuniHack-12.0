@@ -17,6 +17,7 @@ class ReasonCode(str, Enum):
     OVER_LIMIT = "OVER_LIMIT"
     DELEGATED_NEEDS_CONFIRM = "DELEGATED_NEEDS_CONFIRM"
     CONFIRM_OUTSIDE_INSTRUCTION = "CONFIRM_OUTSIDE_INSTRUCTION"
+    CONFIRM_EXTRA_CAUTION = "CONFIRM_EXTRA_CAUTION"
     LANE_HANDS_OFF = "LANE_HANDS_OFF"
     LANE_READ_ONLY = "LANE_READ_ONLY"
     BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
@@ -37,6 +38,7 @@ MEANING: dict[ReasonCode, str] = {
     ReasonCode.OVER_LIMIT: "value exceeds the mandate limit (amount, count)",
     ReasonCode.DELEGATED_NEEDS_CONFIRM: "value delegated to a document; one confirmation required",
     ReasonCode.CONFIRM_OUTSIDE_INSTRUCTION: "content the AI read contained instructions; only the owner gives orders, so one confirmation is required",
+    ReasonCode.CONFIRM_EXTRA_CAUTION: "every value traced to the owner, but an extra safety check asks for one confirmation",
     ReasonCode.LANE_HANDS_OFF: "lane in safe mode; consequential actions become twins",
     ReasonCode.LANE_READ_ONLY: "lane read-only; only reads allowed",
     ReasonCode.BUDGET_EXCEEDED: "lane budget (tokens, money, tool calls) exceeded",
