@@ -61,13 +61,17 @@ def normalise_text(text: str) -> str:
 
 
 def _plain_number(raw: str) -> str | None:
-    """Number text to a plain number. Dot or comma followed by exactly 3 digits is a thousands
-    separator (SPEC §7.3); otherwise a single dot or comma is the decimal mark."""
+    """Number text to a plain number, Tunisian/French style: a comma is always the decimal mark
+    ("86,450" = 86.45), a space or a dot followed by exactly 3 digits groups thousands
+    ("2 000" and "2.000" = 2000, SPEC §7.3), otherwise a single dot is the decimal mark."""
     raw = raw.replace(" ", "")
-    if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", raw):
-        raw = re.sub(r"[.,]", "", raw)
-    else:
-        raw = raw.replace(",", ".")
+    if raw.count(",") > 1:
+        return None
+    if "," in raw:
+        whole, frac = raw.split(",")
+        raw = whole.replace(".", "") + "." + frac
+    elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+", raw):
+        raw = raw.replace(".", "")
     try:
         number = Decimal(raw)
     except InvalidOperation:

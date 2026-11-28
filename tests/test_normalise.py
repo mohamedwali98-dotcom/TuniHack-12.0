@@ -27,6 +27,10 @@ from shield.core.normalise import extract_values, normalise_text, normalise_valu
         # regression: a JSON number never goes through the thousands rule
         (1.234, "1.234"),
         (2000.5, "2000.5"),
+        # regression: a comma is always the decimal mark (Tunisian/French), invoice "86,450 TND"
+        ("86,450 TND", "86.45"),
+        ("1.234,500 DT", "1234.5"),
+        ("2 000,5 TND", "2000.5"),
     ],
 )
 def test_normalise_value(raw, expected):
