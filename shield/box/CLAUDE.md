@@ -19,17 +19,19 @@ throwaway filesystem.
   manifest with Ed25519 (`cryptography`), key at `secrets/shield_signing_key` (git-ignored;
   generate on first run), verify on load → `MODEL_SIGNATURE_INVALID` if it fails.
 
-## The box command (exact flags from the spec)
+## The box command (spec flags; the model arrives on stdin)
 
 ```
-docker run --rm --network none --read-only --tmpfs /tmp:rw,size=64m \
+docker run --rm -i --network none --read-only --tmpfs /tmp:rw,size=64m \
   --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 \
   --memory 6g --cpus 2 --user 65534:65534 \
-  -v <in>:/in:ro -v <out>:/out:rw shield-box python /box/rebuild.py /in/<file> /out
+  -v <out>:/out:rw shield-box python /box/rebuild.py /out      < model bytes
 ```
 
-Call it from Python with `subprocess.run([...], check=True, timeout=300)` (a list of args, no shell),
-so it works on Windows and Linux.
+`shield/box/host.py:run_box(data, out_dir)` runs it (argument list, no shell, timeout 300 s) and
+re-measures the output. The input goes on stdin instead of `-v <in>:/in:ro` because Windows Defender
+deletes trapped pickles from the host disk, and the untrusted file should never touch it anyway.
+Build the image once: `docker build -t shield-box shield/box`.
 
 ## Demo fixture (harmless)
 

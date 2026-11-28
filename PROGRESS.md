@@ -17,7 +17,7 @@ Update your own line when you finish a task or hit a blocker. Newest decisions o
 |---|---|---|---|---|
 | Faouzi | RAG and chatbots + LLM ops + dashboard | Done on `faouzi/rag-axis`: LLM plug (stamping, budgets, answer rule), LaneManager, helper client, demo agent, dashboard v1, RAG eval adapter, scene script. Live run waits on Hedi's stamps/origin/normalise, Eya's data, an Ollama model | R7 pasted-block rule (done); dashboard UI polish in progress | 03:00 RAG scene through the plug |
 | Hedi | Agents + agent ops | H0 tools server, H1 normalise | | 22:00 `decide()` PDF case passes |
-| Wali | MLOps + shared ops | W1 compose + CI | | 22:00 CI green |
+| Wali | MLOps + shared ops | Core W1–W5 done on `wali/mlops-core`: Dockerfile + compose (`tools`, `gpu` profiles), CI workflow, sealed box (`shield-box`), model plug (HF mirror, rebuild, Ed25519 signing), MLOps scene, `eval/run.py`, `eval/axes/mlops.py` with picklescan/ModelScan baseline. Eya: model recipe keys are in `eval/CLAUDE.md`. Not done: `eval/latency.py`, `eval/bulkhead.py` (wait for `decide()`; Faouzi/Hedi can take them), team Ollama address | M1 package gate + M2 investigator (on `wali/supply-test-files`) | 03:00 MLOps scene on the dashboard |
 | Eya | Blind test set, then agent tasks with Hedi | E1 data, E3 held-out set | | 00:30 held-out set committed (post the hash here) |
 
 ## Blockers / known issues
