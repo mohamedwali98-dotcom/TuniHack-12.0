@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 from typing import Any
 
@@ -22,7 +23,10 @@ class HelperClient:
     def __init__(self, settings: Settings, http_client: httpx.AsyncClient | None = None) -> None:
         self.settings = settings
         self._client = openai.AsyncOpenAI(
-            base_url=settings.helper_llm_url, api_key="ollama", timeout=10, http_client=http_client
+            base_url=settings.helper_llm_url,
+            api_key=os.environ.get("HELPER_API_KEY") or "ollama",  # hosted helper (e.g. Groq); Ollama ignores it
+            timeout=10,
+            http_client=http_client,
         )
 
     async def json_call(self, system: str, user: str, schema: dict[str, Any] | None = None) -> dict[str, Any]:
