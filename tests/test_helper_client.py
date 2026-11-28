@@ -12,6 +12,7 @@ def _client(content):
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen["body"] = json.loads(request.content)
+        seen["auth"] = request.headers.get("authorization")
         return httpx.Response(200, json={
             "id": "x", "object": "chat.completion", "created": 0, "model": "m",
             "choices": [{"index": 0, "finish_reason": "stop",
@@ -27,6 +28,17 @@ async def test_json_call_parses_object():
     assert await c.json_call("sys", "usr") == {"a": 1}
     assert seen["body"]["temperature"] == 0
     assert seen["body"]["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize("env_key, expected", [("gsk_test", "Bearer gsk_test"), (None, "Bearer ollama")])
+async def test_json_call_sends_helper_api_key(monkeypatch, env_key, expected):
+    if env_key is None:
+        monkeypatch.delenv("HELPER_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("HELPER_API_KEY", env_key)
+    c, seen = _client('{"a": 1}')
+    await c.json_call("sys", "usr")
+    assert seen["auth"] == expected
 
 
 @pytest.mark.parametrize("content", ["[1, 2]", "not json", '"str"', None])

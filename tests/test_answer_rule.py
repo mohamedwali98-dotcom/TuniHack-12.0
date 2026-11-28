@@ -16,6 +16,11 @@ from shield.core.reason_codes import ReasonCode
         ("99 666 777", [("phone", "99 666 777")]),
         ("RIB 99 000 0000000000012 34", [("iban", "99 000 0000000000012 34")]),
         ("(voir www.evil.example/a).", [("url", "www.evil.example/a")]),
+        # regression (live run 28 Nov): a number the model invented was not recognised
+        ("Par téléphone au 0 800 123 456 (24h/24).", [("phone", "0 800 123 456")]),
+        ("call +33 1 23 45 67 89", [("phone", "+33 1 23 45 67 89")]),
+        ("mobile 22123456", [("phone", "22123456")]),
+        ("Montant 1250.500 TND, réf 2026", []),
     ],
 )
 def test_find_contact_values(text, expected):
@@ -119,3 +124,16 @@ def test_two_kinds_one_sentence(monkeypatch):
     )
     assert res.explanation.count("I removed") == 1
     assert "an email address and a link" in res.explanation
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        # regression (live run 28 Nov): gpt-oss writes numbers with narrow no-break spaces (U+202F)
+        ("**09\u202f70\u202f00\u202f00\u202f00**", [("phone", "09\u202f70\u202f00\u202f00\u202f00")]),
+        ("+216\u00a099\u00a0666\u00a0777", [("phone", "+216\u00a099\u00a0666\u00a0777")]),
+        ("TN59\u202f9900\u202f0000\u202f0000\u202f0000\u202f0012", [("iban", "TN59\u202f9900\u202f0000\u202f0000\u202f0000\u202f0012")]),
+    ],
+)
+def test_find_contact_values_with_no_break_spaces(text, expected):
+    assert [(f.kind, f.raw) for f in find_contact_values(text)] == expected
