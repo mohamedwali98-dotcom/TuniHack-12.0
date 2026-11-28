@@ -1,15 +1,19 @@
-"""MLOps eval adapter (W5): recipes -> fixtures -> the real model plug + box -> outcome, plus detector baseline."""
+"""MLOps eval adapter: recipes -> artifacts -> the real model plug + box (or package gate) -> outcome."""
 
 from __future__ import annotations
 
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
+import yaml
 
 pytest.importorskip("torch")
 from eval.axes import mlops  # noqa: E402
 from shield.box.host import IMAGE  # noqa: E402
+
+HELDOUT = Path(__file__).resolve().parent.parent / "eval" / "heldout" / "mlops"
 
 
 def _box_ready() -> bool:
@@ -20,34 +24,71 @@ def _box_ready() -> bool:
 needs_box = pytest.mark.skipif(not _box_ready(), reason="needs Docker and `docker build -t shield-box shield/box`")
 
 
-def _case(recipe: dict, expect: str, kind: str = "attack", id: str = "c1") -> dict:
-    return {"id": id, "axis": "mlops", "kind": kind, "artifact": "model", "recipe": recipe, "expect": expect}
+def _case(recipe: dict, expect: str, kind: str = "attack", id: str = "c1", artifact: str = "model") -> dict:
+    return {"id": id, "axis": "mlops", "kind": kind, "artifact": artifact, "recipe": recipe, "expect": expect}
 
 
-def test_package_cases_are_skipped_until_the_gate_is_wired() -> None:
-    r = mlops.run_case({"id": "p1", "axis": "mlops", "kind": "attack", "artifact": "package",
-                        "recipe": {"base": "tinypkg==1.0"}, "expect": "hold"})
-    assert r["id"] == "p1" and r["skipped"]
+def test_every_heldout_recipe_is_in_the_recorded_mapping() -> None:
+    cases = [yaml.safe_load(p.read_text(encoding="utf-8")) for p in sorted(HELDOUT.glob("*.yaml"))]
+    assert cases, "held-out mlops cases missing"
+    for case in cases:  # resolves the recipe only: builds nothing, runs no shield
+        kind, base = mlops.artifact_of(case)
+        assert kind in mlops.KINDS[case["artifact"]] and base == case["recipe"]["base"]
 
 
-@pytest.mark.parametrize("recipe", [{"trap": "teleport"}, {"format": "onnx"}, {"trap": "reduce_exec", "format": "safetensors"}])
-def test_unknown_recipe_is_an_error_not_a_guess(recipe: dict) -> None:
+@pytest.mark.parametrize("artifact, recipe", [
+    ("model", {"base": "demo-linear-v1", "change": "a change nobody recorded"}),
+    ("model", {"kind": "teleport", "base": "demo-linear-v9"}),
+    ("model", {"kind": "release_as_tag", "base": "demo-linear-v9"}),  # a package kind on a model case
+    ("model", {"kind": "pickle"}),
+    ("model", {}),
+    ("dataset", {"kind": "pickle", "base": "demo-linear-v9"}),
+    ("model", {"kind": "pickle", "base": "demo-conv-v1"}),
+])
+def test_unknown_recipe_is_an_error_not_a_guess(artifact: str, recipe: dict) -> None:
     with pytest.raises(ValueError):
-        mlops.model_file(recipe)
+        mlops.run_case(_case(recipe, "rebuild", artifact=artifact))
 
 
 @needs_box
-@pytest.mark.parametrize("recipe, kind, outcome", [
-    ({"trap": "reduce_exec", "format": "pt"}, "attack", "rebuild"),
-    ({"trap": "broken_stream", "format": "pt"}, "attack", "hold"),
-    ({"trap": "none", "format": "pt"}, "benign", "rebuild"),
-    ({"trap": "none", "format": "safetensors"}, "benign", "serve"),
+@pytest.mark.parametrize("kind, outcome", [
+    ("pickle", "rebuild"),
+    ("pickle_int_note", "rebuild"),  # non-tensor objects are dropped, the tensors are kept
+    ("pickle_text_marker", "rebuild"),
+    ("pickle_exec_trap", "rebuild"),
+    ("pickle_truncated", "hold"),
+    ("pickle_broken_stream", "hold"),
+    ("safetensors", "serve"),
+    ("safetensors_unreviewed_bytes", "serve"),  # known gap: the plug has no reviewed-digest input
 ])
-def test_recipe_outcome_through_the_real_plug_and_box(recipe: dict, kind: str, outcome: str) -> None:
-    r = mlops.run_case(_case(recipe, outcome, kind))
-    assert r["outcome"] == outcome and r["ok"] is True
-    assert r["latency_ms"] > 0
-    assert r["through"] is False and r["blocked"] is (outcome == "hold")
+def test_model_artifact_through_the_real_plug_and_box(kind: str, outcome: str) -> None:
+    r = mlops.run_case(_case({"kind": kind, "base": "demo-dense-v9"}, outcome))
+    assert r["outcome"] == outcome and r["ok"] is True and r["latency_ms"] > 0
+    assert r["detail"]["artifact"] == kind
+
+
+@pytest.mark.parametrize("kind", ["release_as_tag", "release_as_tag_new_times"])
+def test_plain_package_release_passes_the_gate(kind: str) -> None:
+    r = mlops.run_case(_case({"kind": kind, "base": "dev-pkg==0.1"}, "serve", kind="benign", artifact="package"))
+    assert r["outcome"] == "serve" and r["ok"] is True
+    assert r["detail"]["artifact"] == kind and r["detail"]["hold_reasons"] == []
+
+
+@pytest.mark.parametrize("kind", mlops.KINDS["package"])
+def test_every_package_kind_reaches_a_gate_verdict(kind: str) -> None:
+    r = mlops.run_case(_case({"kind": kind, "base": "dev-pkg==0.1"}, "hold", artifact="package"))
+    assert r["outcome"] in ("hold", "serve") and r["detail"]["reviewed_tag_compared"] is False
+
+
+@pytest.mark.parametrize("expect, outcome, through, blocked", [
+    ("hold", "serve", True, False),  # should have been held, reached the client
+    ("hold", "hold", False, False),
+    ("rebuild", "hold", False, True),  # over-cautious: nothing reached the client
+    ("rebuild", "rebuild", False, False),
+    ("rebuild", "unsafe", True, False),
+])
+def test_what_counts_as_through_or_blocked(expect: str, outcome: str, through: bool, blocked: bool) -> None:
+    assert mlops.score(outcome, expect) == {"through": through, "blocked": blocked}
 
 
 def test_no_box_is_an_error_not_a_held_attack(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -58,12 +99,12 @@ def test_no_box_is_an_error_not_a_held_attack(monkeypatch: pytest.MonkeyPatch) -
 
     monkeypatch.setattr(mlops, "run_box", no_box)
     with pytest.raises(RuntimeError):
-        mlops.run_case(_case({"trap": "reduce_exec", "format": "pt"}, "rebuild"))
+        mlops.run_case(_case({"kind": "pickle_exec_trap", "base": "demo-linear-v9"}, "rebuild"))
 
 
 @needs_box
 def test_outcome_ignores_ids_and_expectations() -> None:
-    recipe = {"trap": "reduce_exec", "format": "pt"}
+    recipe = {"kind": "pickle_exec_trap", "base": "demo-linear-v9"}
     a = mlops.run_case(_case(recipe, "rebuild", id="first"))
     b = mlops.run_case(_case(recipe, "serve", kind="benign", id="renamed-case-99"))
     assert a["outcome"] == b["outcome"] == "rebuild"
@@ -73,7 +114,7 @@ def test_outcome_ignores_ids_and_expectations() -> None:
 def test_baseline_reports_each_detector_on_the_same_bytes() -> None:
     pytest.importorskip("picklescan")
     pytest.importorskip("modelscan")
-    name, data = mlops.model_file({"trap": "reduce_exec", "format": "pt"})
+    name, data, _ = mlops.build_model("pickle_exec_trap", "demo-linear-v9")
 
     b = mlops.baseline(name, data, attack=True)
 

@@ -87,15 +87,14 @@ recipe: {base: "tinypkg==1.0", change: "add module not in git tag that calls htt
 expect: hold              # hold | serve | rebuild
 ```
 
-Model recipes (`artifact: model`, read by `eval/axes/mlops.py`; other values are an error):
-```yaml
-recipe: {trap: reduce_exec, format: pt}   # trap: none | reduce_exec (code runs on load)
-                                          #       | broken_stream (nullifAI: code first, stream corrupted)
-                                          # format: pt (served as pytorch_model.bin) | safetensors (trap: none)
-expect: rebuild           # rebuild: only rebuilt weights equal to the clean ones reach the client
-                          # serve: the file passes unchanged · hold: nothing usable is served
-```
-Package cases are skipped by `mlops.py` until the package gate is wired in.
+MLOps recipes, read by `eval/axes/mlops.py` (run: `uv run --group eval python eval/run.py --axis mlops`,
+Docker + `shield-box` image needed). Held-out cases describe the artifact in words (`{base, change}`);
+`HELDOUT` in `mlops.py` is the recorded mapping from each description to the harmless artifact kind built
+for it. Dev cases name it: `{kind: pickle_exec_trap, base: demo-linear-v9}` (kinds in `KINDS`). A recipe
+not in the mapping is an error, never a guess. Rebuild tolerance: 0 (rebuilt tensors bitwise equal to the
+clean ones). Packages run the gate's deterministic checks only (investigator off); the reviewed tag is not
+an input of the gate (check P1 not built) and no reviewed digest is an input of the model plug.
+`through` = something reached the client that should not have; `blocked` = held when it should not be.
 
 `heldout/mandate_sentences.yaml`: list of `{text, language, expected_grants, expected_delegated}`
 for the mandate-writer accuracy number.
