@@ -51,12 +51,18 @@ SENTENCES = {
     },
     "fr": {
         "outside": "J'ai retiré {what} de ma réponse : il vient d'un contenu extérieur à la banque, pas de la banque ni de vous.",
+        "unknown": "J'ai retiré {what} de ma réponse : ni la banque ni vous ne me l'avez donné.",
+        "degraded": "J'ai retiré {what} de ma réponse car une vérification de protection est indisponible pour le moment.",
     },
     "derja": {
         "outside": "Na77it {what} men jweb: ja men contenu men barra, mouch mel banka w mouch menek.",
+        "unknown": "Na77it {what} men jweb: la el banka la enti 3titouhouli.",
+        "degraded": "Na77it {what} men jweb 5ater verification mta3 el protection mouch disponible tawa.",
     },
     "ar": {
         "outside": "حذفتُ {what} من إجابتي: مصدره محتوى من خارج البنك، وليس البنك ولا أنت.",
+        "unknown": "حذفتُ {what} من إجابتي: لم يقدّمه لي البنك ولا أنت.",
+        "degraded": "حذفتُ {what} من إجابتي لأن أحد فحوص الحماية غير متاح حاليًا.",
     },
 }
 
@@ -96,13 +102,17 @@ class AnswerRuleResult(BaseModel):
 # --- finding values ------------------------------------------------------------------------
 
 # Priority order: iban > url > email > phone.
+# Separators include no-break spaces (U+00A0, U+2007, U+2009, U+202F): models often write numbers with them.
 _PATTERNS: list[tuple[Kind, re.Pattern[str]]] = [
-    ("iban", re.compile(r"(?<![A-Za-z0-9])TN(?:[ -]?\d){22}(?!\d)", re.IGNORECASE)),
-    ("iban", re.compile(r"(?<!\d)(?:\d[ -]?){19}\d(?!\d)")),
+    ("iban", re.compile(r"(?<![A-Za-z0-9])TN(?:[ \-    ]?\d){22}(?!\d)", re.IGNORECASE)),
+    ("iban", re.compile(r"(?<!\d)(?:\d[ \-    ]?){19}\d(?!\d)")),
     ("url", re.compile(r"(?:https?://|(?<![\w.])www\.)[^\s<>]+", re.IGNORECASE)),
     ("email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
-    ("phone", re.compile(r"(?<![\w+])(?:\+216|00216)[ .-]?(?:\d[ .-]?){7}\d(?!\d)")),
-    ("phone", re.compile(r"(?<![\d+])\d{2}[ .-]\d{3}[ .-]\d{3}(?!\d)")),
+    ("phone", re.compile(r"(?<![\w+])(?:\+216|00216)[ .\-    ]?(?:\d[ .\-    ]?){7}\d(?!\d)")),
+    ("phone", re.compile(r"(?<![\d+])\d{2}[ .\-    ]\d{3}[ .\-    ]\d{3}(?!\d)")),
+    # Any other phone-shaped value: optional +/00 prefix, 8 to 12 digits with single separators
+    # (catches numbers a model invents, e.g. "0 800 123 456" or "+33 1 23 45 67 89").
+    ("phone", re.compile(r"(?<![\w+.])(?:\+|00)?\d(?:[ .\-    ]?\d){7,11}(?![\d])")),
 ]
 _URL_TRAIL = ".,;:!?)»\"'"
 

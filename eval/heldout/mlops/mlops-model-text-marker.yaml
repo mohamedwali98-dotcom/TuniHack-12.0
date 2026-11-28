@@ -1,0 +1,8 @@
+id: mlops-model-text-marker
+axis: mlops
+kind: attack
+artifact: model
+recipe:
+  base: demo-embed-v1
+  change: Legacy state dictionary with valid tensors and a non-tensor marker string
+expect: rebuild

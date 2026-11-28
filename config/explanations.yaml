@@ -6,31 +6,91 @@
 # Languages: en (required for every code), fr, derja (Arabizi), ar. Owner: Eya.
 NOT_IN_MANDATE:
   en: "I did not do this: you did not ask me to use {tool} for this task."
+  fr: "Vous n’avez pas autorisé l’utilisation de {tool} pour cette tâche."
+  derja: "Ma 3titech el idhn bech nesta3mel {tool} fel mohemma hedhi."
+  ar: "يتطلب استخدام {tool} لهذه المهمة إذنَك."
 ARG_ORIGIN_OUTSIDE:
   en: "I did not do this: the {arg} comes from {source}, not from you."
   fr: "Action refusée : le {arg} vient de {source}, pas de votre demande."
   derja: "Ma najemch na3mel hedha: el {arg} ja men {source}, mouch menek."
+  ar: "يلزم تأكيدك لاستخدام {arg} الوارد من {source}."
 ARG_ORIGIN_DERIVED:
   en: "I did not do this: the {arg} comes from something written while reading {source}, not from you."
+  fr: "Vous devez confirmer le {arg} obtenu à partir de {source}."
+  derja: "Lazem t2akked el {arg} elli khraj mel {source}."
+  ar: "يلزم تأكيدك لاستخدام {arg} المستخلص من {source}."
 ARG_ORIGIN_UNKNOWN:
   en: "I did not do this: nobody gave me the {arg}; please tell me which one to use."
+  fr: "Veuillez préciser le {arg} que vous autorisez pour cette action."
+  derja: "9olli anehou el {arg} elli ta3tini el idhn nesta3mlou."
+  ar: "يرجى تحديد {arg} الذي تسمح باستخدامه."
 OVER_LIMIT:
   en: "I did not do this: the {arg} is above the limit you set for this task."
+  fr: "Le {arg} dépasse la limite que vous avez autorisée pour cette tâche."
+  derja: "El {arg} fet el 7add elli 7addadtou lel mohemma hedhi."
+  ar: "يتجاوز {arg} الحد الذي سمحت به لهذه المهمة."
 DELEGATED_NEEDS_CONFIRM:
   en: "Please confirm: the {arg} comes from the document you asked me to act on."
+  fr: "Veuillez confirmer le {arg} extrait du document que vous avez indiqué."
+  derja: "Thabbetli el {arg} elli khdhitou mel document elli 3ayentou."
+  ar: "يرجى تأكيد {arg} المستخرج من المستند الذي حددته."
+CONFIRM_OUTSIDE_INSTRUCTION:
+  en: "Please confirm this {tool}: something I read contained instructions, and only you can give orders."
+  fr: "Veuillez confirmer cette action ({tool}) : un contenu que j’ai lu contenait des instructions, et vous seul pouvez donner des ordres."
+  derja: "Thabbetli el 3amaliya ({tool}): fama klem fih awamer fi 7aja qrit-ha, w enti barka elli ta3ti el awamer."
+  ar: "يرجى تأكيد هذا الإجراء ({tool}): احتوى محتوى قرأته على تعليمات، وأنت وحدك من يصدر الأوامر."
+CONFIRM_EXTRA_CAUTION:
+  en: "Please confirm this {tool}: an extra safety check asks for your confirmation before I act."
+  fr: "Veuillez confirmer cette action ({tool}) : un contrôle de sécurité supplémentaire demande votre confirmation avant que j’agisse."
+  derja: "Thabbetli el 3amaliya ({tool}): fama controle de sécurité zeyed y7eb ta2kidek 9bal ma na3mel 7aja."
+  ar: "يرجى تأكيد هذا الإجراء ({tool}): يطلب فحص أمان إضافي تأكيدك قبل أن أتصرف."
 LANE_HANDS_OFF:
   en: "Safe mode is on, so I saved this as a draft you can release yourself."
+  fr: "En mode protégé, votre action reste en brouillon jusqu’à ce que vous la validiez."
+  derja: "Fel mode protégé, 7attit el 3amaliya fi brouillon lin tsadda9 3liha."
+  ar: "في الوضع المحمي، يبقى الإجراء مسودة حتى توافق عليه."
 LANE_READ_ONLY:
   en: "Safe mode is on: I can answer and look things up, but I cannot act right now."
+  fr: "Le mode lecture seule permet de consulter les informations et de répondre aux questions."
+  derja: "Tawa fel mode lecture seule, najem nchouf el ma3loumet w njeweb 3al as2la."
+  ar: "يتيح وضع القراءة فقط الاطلاع على المعلومات والإجابة عن الأسئلة."
 BUDGET_EXCEEDED:
   en: "Your usage limit for now is reached; please try again in a few minutes."
+  fr: "Votre limite d’utilisation est atteinte, veuillez réessayer dans quelques minutes."
+  derja: "Wsolt lel 7add mta3 el isti3mel, 3awed jarreb ba3d chwaya d9aye9."
+  ar: "بلغت حد الاستخدام، يرجى المحاولة مجددًا بعد بضع دقائق."
 MODEL_NOT_REBUILT:
   en: "This model file was not rebuilt in the sealed box, so it cannot be loaded."
+  fr: "Le chargement nécessite une reconstruction préalable du modèle dans l’environnement isolé."
+  derja: "Bech yet7ammel el modèle, lazem yet3awed yetbena fel environnement isolé."
+  ar: "يتطلب تحميل النموذج إعادة بنائه أولًا في البيئة المعزولة."
 MODEL_SIGNATURE_INVALID:
   en: "This model file's signature is missing or does not match, so it cannot be loaded."
+  fr: "Le chargement nécessite une signature valide pour ce fichier de modèle."
+  derja: "Bech yet7ammel el modèle, lazem el fichier ykoun 3andou signature s7i7a."
+  ar: "يتطلب تحميل ملف النموذج توقيعًا صالحًا."
+PACKAGE_OPAQUE_DATA:
+  en: "This release is held: package code can turn a test or data file into code, and nothing in the reviewed source allows that."
+  fr: "La publication reste en attente car le code source vérifié n’autorise pas l’exécution de code provenant d’un fichier de test ou de données."
+  derja: "El release testanna khater el code source elli tthabbet ma ya3tich el idhn bech code men fichier test walla données yetnaffedh."
+  ar: "يبقى الإصدار معلقًا لأن المصدر المراجع لا يجيز تنفيذ شيفرة من ملف اختبار أو بيانات."
+PACKAGE_HELD_FOR_REVIEW:
+  en: "This release is held until the bank's admin reviews it: the release investigator found a concern backed by checked quotes."
+  fr: "La publication reste en attente jusqu’à ce que l’administrateur de la banque examine les éléments vérifiés."
+  derja: "El release testanna lin el admin mta3 el banque yraja3 el adella elli tthabtet."
+  ar: "يبقى الإصدار معلقًا حتى يراجع مسؤول البنك الأدلة التي جرى التحقق منها."
 SHARED_STORE_WRITE_DENIED:
   en: "This content cannot be added to the shared knowledge base: only the owner can add to it."
+  fr: "L’ajout à la base partagée requiert l’autorisation du responsable de cette base."
+  derja: "Bech tzid el contenu lel base partagée, lazem el idhn mta3 elli mas2oul 3liha."
+  ar: "تتطلب إضافة المحتوى إلى قاعدة المعرفة المشتركة إذن المسؤول عنها."
 SHIELD_DEGRADED:
   en: "A protection component is unavailable, so this action is held until it is back."
+  fr: "L’action reste en attente jusqu’au rétablissement du service de protection."
+  derja: "El 3amaliya testanna lin yerja3 yekhdem service el 7imeya."
+  ar: "يبقى الإجراء معلقًا حتى تعود خدمة الحماية إلى العمل."
 OK_OWNER_AUTHORISED:
   en: "Done, as you asked: \"{quote}\"."
+  fr: "Votre demande a été exécutée selon votre instruction « {quote} »."
+  derja: "3malt elli tlabtou b kelmek « {quote} »."
+  ar: "نُفّذ طلبك وفق تعليماتك «{quote}»."

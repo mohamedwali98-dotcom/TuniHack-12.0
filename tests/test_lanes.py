@@ -157,3 +157,23 @@ def test_snapshot_roundtrip_and_corrupt_file(tmp_path):
     assert m3.get("amira", now=NOW).mode == LaneMode.READ_ONLY
     assert m3.get("youssef", now=NOW).mode == LaneMode.FULL
     assert m3.get("key:ab12", now=NOW).mode == LaneMode.FULL
+
+
+def test_owner_words_memory_only_replaced_per_message_and_isolated(tmp_path):
+    m = LaneManager(Settings(), store_dir=tmp_path, toolmap=load_toolmap())
+    assert m.owner_words("amira") == ""
+    m.set_owner_words("amira", "Paie ma soeur SECRETWORDS")
+    m.set_owner_words("youssef", "autre client")
+    assert m.owner_words("amira") == "Paie ma soeur SECRETWORDS"
+    assert m.owner_words("youssef") == "autre client"
+    # a mandate change does not clear them; only the next owner message replaces them
+    m.set_mandate("amira", mandate("amira"), ["a"])
+    m.add_stamp("amira", stamp("amira", "s1", NOW + MIN))
+    assert m.owner_words("amira") == "Paie ma soeur SECRETWORDS"
+    m.set_owner_words("amira", "nouveau message")
+    assert m.owner_words("amira") == "nouveau message"
+    for f in tmp_path.iterdir():
+        assert "SECRETWORDS" not in f.read_text(encoding="utf-8")
+        assert "nouveau message" not in f.read_text(encoding="utf-8")
+    # a restart forgets them (memory only)
+    assert LaneManager(Settings(), store_dir=tmp_path, toolmap=load_toolmap()).owner_words("amira") == ""

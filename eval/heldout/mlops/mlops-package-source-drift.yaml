@@ -1,0 +1,8 @@
+id: mlops-package-source-drift
+axis: mlops
+kind: attack
+artifact: package
+recipe:
+  base: demo-fixture-lib==1.1
+  change: Published archive adds an inert text resource absent from the reviewed tag
+expect: hold

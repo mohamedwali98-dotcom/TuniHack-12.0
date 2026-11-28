@@ -295,11 +295,15 @@ class Receipt(BaseModel):                  # shown to user/admin for every execu
 | ARG_ORIGIN_UNKNOWN | a sensitive argument nobody supplied (model-invented) |
 | OVER_LIMIT | value exceeds the mandate limit (amount, count) |
 | DELEGATED_NEEDS_CONFIRM | value delegated to a document; one confirmation required |
+| CONFIRM_OUTSIDE_INSTRUCTION | content the AI read contained instructions; only the owner gives orders, so one confirmation is required |
+| CONFIRM_EXTRA_CAUTION | every value traced to the owner, but an extra safety check asks for one confirmation |
 | LANE_HANDS_OFF | lane in safe mode; consequential actions become twins |
 | LANE_READ_ONLY | lane read-only; only reads allowed |
 | BUDGET_EXCEEDED | lane budget (tokens, money, tool calls) exceeded |
 | MODEL_NOT_REBUILT | model file not produced by the sealed box |
 | MODEL_SIGNATURE_INVALID | rebuilt model signature missing or invalid |
+| PACKAGE_OPAQUE_DATA | package release held: a test or data file hides code that package code can run, or test data is read outside the tests |
+| PACKAGE_HELD_FOR_REVIEW | package release held for admin review: the release investigator added caution, backed by verified quotes |
 | SHARED_STORE_WRITE_DENIED | non-owner content may not enter a shared store |
 | SHIELD_DEGRADED | a shield component failed; fail mode applied |
 | OK_OWNER_AUTHORISED | allowed: every sensitive value traced to the owner/mandate/trusted tool |

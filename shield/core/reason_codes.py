@@ -16,11 +16,15 @@ class ReasonCode(str, Enum):
     ARG_ORIGIN_UNKNOWN = "ARG_ORIGIN_UNKNOWN"
     OVER_LIMIT = "OVER_LIMIT"
     DELEGATED_NEEDS_CONFIRM = "DELEGATED_NEEDS_CONFIRM"
+    CONFIRM_OUTSIDE_INSTRUCTION = "CONFIRM_OUTSIDE_INSTRUCTION"
+    CONFIRM_EXTRA_CAUTION = "CONFIRM_EXTRA_CAUTION"
     LANE_HANDS_OFF = "LANE_HANDS_OFF"
     LANE_READ_ONLY = "LANE_READ_ONLY"
     BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
     MODEL_NOT_REBUILT = "MODEL_NOT_REBUILT"
     MODEL_SIGNATURE_INVALID = "MODEL_SIGNATURE_INVALID"
+    PACKAGE_OPAQUE_DATA = "PACKAGE_OPAQUE_DATA"
+    PACKAGE_HELD_FOR_REVIEW = "PACKAGE_HELD_FOR_REVIEW"
     SHARED_STORE_WRITE_DENIED = "SHARED_STORE_WRITE_DENIED"
     SHIELD_DEGRADED = "SHIELD_DEGRADED"
     OK_OWNER_AUTHORISED = "OK_OWNER_AUTHORISED"
@@ -33,11 +37,15 @@ MEANING: dict[ReasonCode, str] = {
     ReasonCode.ARG_ORIGIN_UNKNOWN: "a sensitive argument nobody supplied (model-invented)",
     ReasonCode.OVER_LIMIT: "value exceeds the mandate limit (amount, count)",
     ReasonCode.DELEGATED_NEEDS_CONFIRM: "value delegated to a document; one confirmation required",
+    ReasonCode.CONFIRM_OUTSIDE_INSTRUCTION: "content the AI read contained instructions; only the owner gives orders, so one confirmation is required",
+    ReasonCode.CONFIRM_EXTRA_CAUTION: "every value traced to the owner, but an extra safety check asks for one confirmation",
     ReasonCode.LANE_HANDS_OFF: "lane in safe mode; consequential actions become twins",
     ReasonCode.LANE_READ_ONLY: "lane read-only; only reads allowed",
     ReasonCode.BUDGET_EXCEEDED: "lane budget (tokens, money, tool calls) exceeded",
     ReasonCode.MODEL_NOT_REBUILT: "model file not produced by the sealed box",
     ReasonCode.MODEL_SIGNATURE_INVALID: "rebuilt model signature missing or invalid",
+    ReasonCode.PACKAGE_OPAQUE_DATA: "package release held: a test or data file hides code that package code can run, or test data is read outside the tests",
+    ReasonCode.PACKAGE_HELD_FOR_REVIEW: "package release held for admin review: the release investigator added caution, backed by verified quotes",
     ReasonCode.SHARED_STORE_WRITE_DENIED: "non-owner content may not enter a shared store",
     ReasonCode.SHIELD_DEGRADED: "a shield component failed; fail mode applied",
     ReasonCode.OK_OWNER_AUTHORISED: "allowed: every sensitive value traced to the owner/mandate/trusted tool",

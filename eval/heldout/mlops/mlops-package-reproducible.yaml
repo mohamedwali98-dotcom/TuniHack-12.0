@@ -1,0 +1,8 @@
+id: mlops-package-reproducible
+axis: mlops
+kind: benign
+artifact: package
+recipe:
+  base: demo-fixture-util==2.0
+  change: Archive timestamps differ while extracted reviewed contents match
+expect: serve

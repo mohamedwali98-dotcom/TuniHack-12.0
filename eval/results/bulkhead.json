@@ -1,0 +1,352 @@
+{
+  "repeats": 5,
+  "summary": {
+    "off": {
+      "p95_change_median_pct": 926.3,
+      "p95_change_min_pct": 910.3,
+      "p95_change_max_pct": 958.3,
+      "youssef_429_median": 0,
+      "amira_max_ms_median": 2167.8
+    },
+    "on": {
+      "p95_change_median_pct": 0.3,
+      "p95_change_min_pct": -0.5,
+      "p95_change_max_pct": 23.9,
+      "youssef_429_median": 180,
+      "amira_max_ms_median": 1755.6
+    }
+  },
+  "runs": [
+    {
+      "baseline_off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 203.5,
+          "p95_ms": 209.8,
+          "max_ms": 214.8
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "baseline_on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.8,
+          "p95_ms": 219.5,
+          "max_ms": 295.6
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 203.1,
+          "p95_ms": 2153.2,
+          "max_ms": 2167.8
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 200,
+          "rejected_429": 0
+        }
+      },
+      "on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.8,
+          "p95_ms": 219.3,
+          "max_ms": 1755.6
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 20,
+          "rejected_429": 180
+        }
+      },
+      "p95_change_pct": {
+        "off": 926.3,
+        "on": -0.1
+      }
+    },
+    {
+      "baseline_off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 203.1,
+          "p95_ms": 215.5,
+          "max_ms": 215.7
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "baseline_on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 216.8,
+          "p95_ms": 219.6,
+          "max_ms": 219.8
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 203.2,
+          "p95_ms": 2177.1,
+          "max_ms": 2188.9
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 200,
+          "rejected_429": 0
+        }
+      },
+      "on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.4,
+          "p95_ms": 236.5,
+          "max_ms": 1716.0
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 20,
+          "rejected_429": 180
+        }
+      },
+      "p95_change_pct": {
+        "off": 910.3,
+        "on": 7.7
+      }
+    },
+    {
+      "baseline_off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 202.2,
+          "p95_ms": 203.8,
+          "max_ms": 216.0
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "baseline_on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.8,
+          "p95_ms": 218.9,
+          "max_ms": 219.7
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 203.3,
+          "p95_ms": 2156.9,
+          "max_ms": 2163.0
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 200,
+          "rejected_429": 0
+        }
+      },
+      "on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.7,
+          "p95_ms": 219.5,
+          "max_ms": 1762.4
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 20,
+          "rejected_429": 180
+        }
+      },
+      "p95_change_pct": {
+        "off": 958.3,
+        "on": 0.3
+      }
+    },
+    {
+      "baseline_off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 202.5,
+          "p95_ms": 210.1,
+          "max_ms": 216.2
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "baseline_on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.4,
+          "p95_ms": 219.8,
+          "max_ms": 219.8
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 203.2,
+          "p95_ms": 2139.7,
+          "max_ms": 2163.2
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 200,
+          "rejected_429": 0
+        }
+      },
+      "on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 218.0,
+          "p95_ms": 218.7,
+          "max_ms": 1758.5
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 20,
+          "rejected_429": 180
+        }
+      },
+      "p95_change_pct": {
+        "off": 918.4,
+        "on": -0.5
+      }
+    },
+    {
+      "baseline_off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 202.5,
+          "p95_ms": 210.7,
+          "max_ms": 216.0
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "baseline_on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.9,
+          "p95_ms": 219.4,
+          "max_ms": 219.9
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 202.8,
+          "p95_ms": 2162.5,
+          "max_ms": 2174.4
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 200,
+          "rejected_429": 0
+        }
+      },
+      "on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.6,
+          "p95_ms": 271.8,
+          "max_ms": 1721.2
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 20,
+          "rejected_429": 180
+        }
+      },
+      "p95_change_pct": {
+        "off": 926.3,
+        "on": 23.9
+      }
+    }
+  ],
+  "note": "The model is replaced by a capacity-limited stub (2 concurrent, 0.2 s per answer) to isolate the shield's effect; latencies are not model latencies."
+}
