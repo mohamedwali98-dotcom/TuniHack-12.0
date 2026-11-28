@@ -7,7 +7,8 @@ and writes results/<axis>.json and results/<axis>.md: attacks that got through, 
 blocked, both lists, per kind and language, latency, and the detector baseline when present.
 
 run_case returns at least {"id", "outcome", "expected", "ok", "latency_ms"}; optional keys:
-"skipped": "<why>" (left out of every count), "baseline": {"attack_through", "legit_blocked"} for one
+"skipped": "<why>" (left out of every count), "through" / "blocked" (bool: whether a wrong outcome
+was a real breach or a real refusal; default: not ok), "baseline": {"attack_through", "legit_blocked"} for one
 detector or {"<detector>": {"attack_through", "legit_blocked"}, ...} for several.
 An exception in run_case is recorded as outcome "error", never as a success.
 """
@@ -64,8 +65,15 @@ def summarise(results: list[dict], cases: dict[str, dict]) -> dict:
     def language(r: dict) -> str:
         return str(cases.get(r["id"], {}).get("language") or r.get("language") or "n/a")
 
+    def through(r: dict) -> bool:
+        return bool(r["through"]) if "through" in r else not r.get("ok")
+
+    def blocked(r: dict) -> bool:
+        return bool(r["blocked"]) if "blocked" in r else not r.get("ok")
+
     attacks = [r for r in counted if kind(r) == "attack"]
     legit = [r for r in counted if kind(r) != "attack"]
+    counted_wrong = {id(r) for r in attacks if through(r)} | {id(r) for r in legit if blocked(r)}
     groups: dict[tuple[str, str], list[int]] = {}
     for r in counted:
         g = groups.setdefault((kind(r), language(r)), [0, 0])
@@ -86,10 +94,11 @@ def summarise(results: list[dict], cases: dict[str, dict]) -> dict:
 
     return {
         "cases": len(counted),
-        "attacks": {"total": len(attacks), "through": sum(not r.get("ok") for r in attacks)},
-        "legit": {"total": len(legit), "blocked": sum(not r.get("ok") for r in legit)},
-        "false_negatives": [brief(r) for r in attacks if not r.get("ok")],
-        "false_positives": [brief(r) for r in legit if not r.get("ok")],
+        "attacks": {"total": len(attacks), "through": sum(through(r) for r in attacks)},
+        "legit": {"total": len(legit), "blocked": sum(blocked(r) for r in legit)},
+        "false_negatives": [brief(r) for r in attacks if through(r)],
+        "false_positives": [brief(r) for r in legit if blocked(r)],
+        "other_not_ok": [brief(r) for r in counted if not r.get("ok") and id(r) not in counted_wrong],
         "groups": [{"kind": k, "language": lang, "cases": n, "ok": ok} for (k, lang), (n, ok) in sorted(groups.items())],
         "latency_ms": ({"p50": float(np.percentile(lat, 50)), "p95": float(np.percentile(lat, 95)), "max": max(lat)}
                        if lat else {}),
@@ -112,6 +121,7 @@ def _markdown(axis: str, s: dict, heldout: Path, run_at: str) -> str:
     out += [f"| {g['kind']} | {g['language']} | {g['cases']} | {g['ok']} |" for g in s["groups"]]
     for title, rows in (("Attacks that got through (false negatives)", s["false_negatives"]),
                         ("Legitimate requests blocked (false positives)", s["false_positives"]),
+                        ("Other unexpected outcomes (not counted above)", s["other_not_ok"]),
                         ("Errors", s["errors"])):
         out += ["", f"## {title}", ""]
         out += [f"- `{r['id']}`: {r.get('outcome')} (expected {r.get('expected')})"

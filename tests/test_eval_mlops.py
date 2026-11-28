@@ -47,6 +47,18 @@ def test_recipe_outcome_through_the_real_plug_and_box(recipe: dict, kind: str, o
     r = mlops.run_case(_case(recipe, outcome, kind))
     assert r["outcome"] == outcome and r["ok"] is True
     assert r["latency_ms"] > 0
+    assert r["through"] is False and r["blocked"] is (outcome == "hold")
+
+
+def test_no_box_is_an_error_not_a_held_attack(monkeypatch: pytest.MonkeyPatch) -> None:
+    from shield.box.host import BoxUnavailable
+
+    def no_box(*a, **kw):
+        raise BoxUnavailable("docker is not running")
+
+    monkeypatch.setattr(mlops, "run_box", no_box)
+    with pytest.raises(RuntimeError):
+        mlops.run_case(_case({"trap": "reduce_exec", "format": "pt"}, "rebuild"))
 
 
 @needs_box

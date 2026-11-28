@@ -1,20 +1,24 @@
 """Model plug (SPEC 7.6), port 8300. Owner: Wali.
 
 A Hugging Face mirror: the ML team sets HF_ENDPOINT=http://<shield>:8300 and nothing else changes.
-- safetensors / json / text / tokenizer files pass through (sha256 logged, served with it as ETag);
+- safetensors / json / text / tokenizer files pass through when their content is what their name says
+  (a .json parses, a .safetensors has a safetensors header, a shard index points only at .safetensors);
 - pickle-family files (.bin .pt .pth .pkl .ckpt .joblib) are never served: the sealed box rebuilds
-  them, the host signs the manifest, and the listing offers the rebuilt safetensors file instead;
+  them (one at a time), the host signs the manifest, and the listing offers the rebuilt safetensors;
 - anything else (code such as modeling_*.py, other formats) is not listed and not served;
 - every serve of a rebuilt file re-verifies the signature and the file hash (MODEL_SIGNATURE_INVALID).
-Fail closed: if the box or the upstream fails, nothing is served (SHIELD_DEGRADED).
+Fail closed: if Docker, the box or the upstream fails, nothing is served (SHIELD_DEGRADED).
+Large first pulls: the client's HEAD waits for download + rebuild, so set HF_HUB_ETAG_TIMEOUT=600.
 """
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import shutil
+import uuid
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -62,10 +66,11 @@ class HubUpstream:
         return r
 
     async def info(self, repo_id: str, revision: str) -> dict:
-        return (await self._get(f"/api/models/{repo_id}/revision/{quote(revision, safe='')}")).json()
+        return (await self._get(f"/api/models/{quote(repo_id, safe='/')}/revision/{quote(revision, safe='')}")).json()
 
     async def file(self, repo_id: str, revision: str, filename: str) -> bytes:
-        return (await self._get(f"/{repo_id}/resolve/{quote(revision, safe='')}/{filename}")).content
+        path = f"/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(filename, safe='/')}"
+        return (await self._get(path)).content
 
 
 def kind_of(filename: str) -> Literal["pass", "rebuild", "refuse"]:
@@ -93,6 +98,38 @@ def served_names(names: list[str]) -> list[str]:
     return out
 
 
+def _is_safetensors(data: bytes) -> bool:
+    if len(data) < 8:
+        return False
+    n = int.from_bytes(data[:8], "little")
+    if n <= 0 or 8 + n > len(data):
+        return False
+    try:
+        return isinstance(json.loads(data[8:8 + n]), dict)
+    except ValueError:
+        return False
+
+
+def content_ok(filename: str, data: bytes) -> bool:
+    """A pass-through file must be what its name says, so no loader is steered into unpickling."""
+    name = PurePosixPath(filename).name.lower()
+    if name.endswith(".safetensors"):
+        return _is_safetensors(data)
+    if name.endswith(".json"):
+        try:
+            doc = json.loads(data)
+        except ValueError:
+            return False
+        if name.endswith(".index.json"):  # loaders open each shard by its name: only exact .safetensors
+            wm = doc.get("weight_map") if isinstance(doc, dict) else None
+            return isinstance(wm, dict) and all(isinstance(v, str) and v.endswith(".safetensors") for v in wm.values())
+    return True
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
 def _schedule(event: ShieldEvent) -> None:
     try:
         asyncio.get_running_loop().create_task(emit(event))
@@ -111,6 +148,8 @@ class ModelPlug:
         self._on_event = on_event
         self._explanations = explanations
         self._locks: dict[str, asyncio.Lock] = {}
+        self._box_slots = asyncio.Semaphore(1)  # one sealed box at a time (each may use 2 CPUs, 6 GB)
+        self._sources: dict[tuple[str, str, str], str] = {}  # (repo, commit, file) -> source sha256
 
     @property
     def upstream(self) -> HubUpstream:
@@ -140,10 +179,11 @@ class ModelPlug:
 
     def _event(self, file: str, verdict: str, codes: list[ReasonCode], result: BoxResult | None,
                signature_ok: bool | None) -> None:
+        ran = True if result is not None else None  # unknown, not "false", when no box ran for this event
         self._on_event(ShieldEvent(kind="model_box", at=datetime.now(timezone.utc), payload={
             "axis": "mlops", "file": file[:200], "verdict": verdict, "reason_codes": [c.value for c in codes],
-            "payload_contained": result is not None,  # whatever the load ran, ran sealed in the box
-            "network_blocked": result is not None, "signature_ok": signature_ok, "output_equal": None,
+            "payload_contained": ran,  # whatever the load ran, ran sealed in the box
+            "network_blocked": ran, "signature_ok": signature_ok, "output_equal": None,
             "box_files_written": len(result.tmp_files_created) if result else 0,
             "box_seconds": round(result.seconds, 2) if result else None,
         }))
@@ -159,41 +199,59 @@ class ModelPlug:
         names = [s.get("rfilename", "") for s in info.get("siblings", []) if isinstance(s, dict)]
         kind = kind_of(filename)
         if kind == "pass" and filename in names:
-            data = await self.upstream.file(repo_id, revision, filename)
-            log.info("passed %s/%s sha256=%s", repo_id, filename, hashlib.sha256(data).hexdigest())
-            return _file(data, commit, head)
+            data = await self.upstream.file(repo_id, commit, filename)
+            if not await asyncio.to_thread(content_ok, filename, data):
+                return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT)
+            log.info("passed %s/%s sha256=%s", repo_id, filename, await asyncio.to_thread(_sha256, data))
+            return await _file(data, commit, head)
         source = next((n for n in names if kind_of(n) == "rebuild" and rebuilt_name(n) == filename), None)
         if kind == "pass" and source is not None:
-            return await self._rebuilt(repo_id, revision, commit, source, head)
+            return await self._rebuilt(repo_id, commit, source, head)
         if filename not in names:
             return JSONResponse({"error": "Entry not found"}, status_code=404)
         if kind == "rebuild":
             return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT, served_instead=rebuilt_name(filename))
         return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT)
 
-    async def _rebuilt(self, repo_id: str, revision: str, commit: str, source: str, head: bool) -> Response:
-        data = await self.upstream.file(repo_id, revision, source)
-        src_sha = hashlib.sha256(data).hexdigest()
-        entry = self._cache / src_sha
+    async def _rebuilt(self, repo_id: str, commit: str, source: str, head: bool) -> Response:
         file = f"{repo_id}/{source}"
-        async with self._locks.setdefault(src_sha, asyncio.Lock()):
-            if not (entry / "manifest.json").exists():
-                staging = self._cache / f".{src_sha}.staging"
-                shutil.rmtree(staging, ignore_errors=True)
-                result = await asyncio.to_thread(self._rebuild, data, staging, source_name=source)
-                if not result.ok or result.manifest is None:
-                    shutil.rmtree(staging, ignore_errors=True)
-                    self._event(file, "refused", [ReasonCode.MODEL_NOT_REBUILT], result, None)
-                    return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT)
-                signed = sign_manifest(result.manifest, self.key)
-                (staging / "manifest.json").write_text(signed.model_dump_json())
-                staging.rename(entry)
-                self._event(file, "rebuilt", [], result, verify_manifest(signed, self.key.public_key()))
-        served = self._verified(entry, src_sha)
+        key = (repo_id, commit, source)
+        src_sha = self._sources.get(key)
+        if src_sha is None or not (self._cache / src_sha / "manifest.json").exists():
+            data = await self.upstream.file(repo_id, commit, source)
+            src_sha = await asyncio.to_thread(_sha256, data)
+            refused = await self._rebuild_once(data, src_sha, file, source)
+            if refused is not None:
+                return refused
+            self._sources[key] = src_sha
+        served = await asyncio.to_thread(self._verified, self._cache / src_sha, src_sha)
         if served is None:
             self._event(file, "refused", [ReasonCode.MODEL_SIGNATURE_INVALID], None, False)
             return self.refuse(403, ReasonCode.MODEL_SIGNATURE_INVALID)
-        return _file(served, commit, head)
+        return await _file(served, commit, head)
+
+    async def _rebuild_once(self, data: bytes, src_sha: str, file: str, source: str) -> Response | None:
+        entry = self._cache / src_sha
+        async with self._locks.setdefault(src_sha, asyncio.Lock()):
+            if (entry / "manifest.json").exists():
+                return None
+            staging = self._cache / f".{src_sha}.{uuid.uuid4().hex[:8]}.staging"
+            async with self._box_slots:
+                result = await asyncio.to_thread(self._rebuild, data, staging, source_name=source)
+            if not result.ok or result.manifest is None:
+                shutil.rmtree(staging, ignore_errors=True)
+                self._event(file, "refused", [ReasonCode.MODEL_NOT_REBUILT], result, None)
+                return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT)
+            signed = sign_manifest(result.manifest, self.key)
+            (staging / "manifest.json").write_text(signed.model_dump_json())
+            try:
+                staging.rename(entry)
+            except OSError:
+                shutil.rmtree(staging, ignore_errors=True)
+                if not (entry / "manifest.json").exists():
+                    raise
+            self._event(file, "rebuilt", [], result, verify_manifest(signed, self.key.public_key()))
+        return None
 
     def _verified(self, entry: Path, src_sha: str) -> bytes | None:
         """The rebuilt bytes, only if the signed manifest covers exactly these bytes."""
@@ -203,12 +261,12 @@ class ModelPlug:
         except Exception:  # noqa: BLE001 - unreadable cache is an invalid signature, never a crash
             return None
         ok = (verify_manifest(m, self.key.public_key()) and m.source_sha256 == src_sha
-              and hashlib.sha256(out).hexdigest() == m.output_sha256)
+              and _sha256(out) == m.output_sha256)
         return out if ok else None
 
 
-def _file(data: bytes, commit: str, head: bool) -> Response:
-    headers = {"ETag": f'"{hashlib.sha256(data).hexdigest()}"', "X-Repo-Commit": commit,
+async def _file(data: bytes, commit: str, head: bool) -> Response:
+    headers = {"ETag": f'"{await asyncio.to_thread(_sha256, data)}"', "X-Repo-Commit": commit,
                "Content-Length": str(len(data))}
     return Response(b"" if head else data, media_type="application/octet-stream", headers=headers)
 

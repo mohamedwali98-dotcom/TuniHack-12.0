@@ -1,10 +1,10 @@
 """Runs INSIDE the sealed box only (image shield-box). Never import or run this on the host.
 
-    python /box/rebuild.py /out          (the model file's bytes arrive on stdin)
+    python /box/rebuild.py        model bytes on stdin -> one JSON line + safetensors bytes on stdout
 
-Loads the pickle (any payload runs here: no network, no secrets, throwaway /tmp), keeps only the
-tensors of the state dict, writes /out/model.safetensors and /out/manifest.json (BoxManifest
-fields minus signature). The host re-measures everything and trusts none of it.
+Loads the pickle (any payload runs here: no network, no secrets, no host mount, throwaway /tmp),
+keeps only the tensors of the state dict, and writes them back as safetensors. Anything the payload
+prints goes to /dev/null so it can't forge the frame on its own; the host re-measures everything.
 """
 
 from __future__ import annotations
@@ -17,11 +17,7 @@ import sys
 from datetime import datetime, timezone
 
 import torch
-from safetensors.torch import save_file
-
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+from safetensors.torch import save
 
 
 def _tensors_only(obj: object) -> dict[str, torch.Tensor]:
@@ -36,7 +32,9 @@ def _tensors_only(obj: object) -> dict[str, torch.Tensor]:
     }
 
 
-def main(out_dir: str) -> int:
+def main() -> int:
+    channel = os.fdopen(os.dup(1), "wb")  # our stdout to the host
+    os.dup2(os.open(os.devnull, os.O_WRONLY), 1)  # everyone else's stdout, payload included
     data = sys.stdin.buffer.read()
     before = set(os.listdir("/tmp"))
     obj = torch.load(io.BytesIO(data), map_location="cpu", weights_only=False)  # sealed: a payload runs here
@@ -46,21 +44,20 @@ def main(out_dir: str) -> int:
     if not tensors:
         print("no tensors found", file=sys.stderr)
         return 2
-    out = os.path.join(out_dir, "model.safetensors")
-    save_file(tensors, out)
-    manifest = {
-        "source_file": "stdin",
-        "source_sha256": _sha256(data),
-        "output_sha256": _sha256(open(out, "rb").read()),
-        "tensors": {k: list(v.shape) for k, v in tensors.items()},
-        "box_image_digest": os.environ.get("SHIELD_BOX_IMAGE_DIGEST", "unknown"),
-        "created_at": datetime.now(timezone.utc).isoformat(),
+    body = save(tensors)
+    meta = {
+        "tmp_files_created": created,  # evidence only: what the load wrote to /tmp
+        "manifest": {
+            "source_sha256": hashlib.sha256(data).hexdigest(),
+            "output_sha256": hashlib.sha256(body).hexdigest(),
+            "tensors": {k: list(v.shape) for k, v in tensors.items()},
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        },
     }
-    with open(os.path.join(out_dir, "manifest.json"), "w") as f:
-        json.dump(manifest, f)
-    print(json.dumps({"tmp_files_created": created}))  # evidence only: what the load wrote to /tmp
+    channel.write(json.dumps(meta).encode() + b"\n" + body)
+    channel.flush()
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main())

@@ -26,17 +26,17 @@ SEALING_FLAGS = [
 ]
 
 
-@pytest.mark.parametrize("flags", SEALING_FLAGS, ids=lambda f: f[0])
-def test_box_command_seals_the_container(tmp_path: Path, flags: list[str]) -> None:
-    cmd = box_command(tmp_path / "out")
+@pytest.mark.parametrize("flags", SEALING_FLAGS + [["--pull", "never"], ["--name", "shield-box-x"]], ids=lambda f: f[0])
+def test_box_command_seals_the_container(flags: list[str]) -> None:
+    cmd = box_command("shield-box-x")
     assert any(cmd[i : i + len(flags)] == flags for i in range(len(cmd))), cmd
 
 
-def test_box_command_feeds_the_model_on_stdin_and_mounts_only_out(tmp_path: Path) -> None:
-    cmd = box_command(tmp_path / "out")
+def test_box_command_uses_stdin_and_stdout_and_mounts_nothing() -> None:
+    cmd = box_command("shield-box-x")
     assert "-i" in cmd
-    assert [a for a in cmd if ":/" in a] == [f"{tmp_path / 'out'}:/out:rw"]  # no host input mount
-    assert cmd[-4:] == [IMAGE, "python", "/box/rebuild.py", "/out"]
+    assert "-v" not in cmd and "--mount" not in cmd and not any(":/" in a for a in cmd)
+    assert cmd[-3:] == [IMAGE, "python", "/box/rebuild.py"]
 
 
 def _box_ready() -> bool:
@@ -97,6 +97,47 @@ def test_relative_out_dir_works(fixtures: dict[str, bytes], tmp_path: Path, monk
     monkeypatch.chdir(tmp_path)  # the model plug's default cache dir is relative ("model_cache")
     result = run_box(fixtures["clean"], Path("model_cache") / "entry")
     assert result.ok, result.error
+
+
+class _Spin:
+    def __reduce__(self):  # a payload that never ends
+        return (exec, ("while True: pass",))
+
+
+def _box_containers() -> list[str]:
+    r = subprocess.run(["docker", "ps", "-aq", "--filter", f"ancestor={IMAGE}"], capture_output=True, text=True)
+    return r.stdout.split()
+
+
+@needs_box
+def test_endless_payload_is_killed_at_the_timeout(tmp_path: Path) -> None:
+    import pickle
+    import time
+
+    before = set(_box_containers())
+    result = run_box(pickle.dumps(_Spin(), protocol=2), tmp_path / "out", timeout=8)
+
+    assert not result.ok and result.error == "box timed out"
+    for _ in range(20):  # --rm removes the killed container shortly after
+        if set(_box_containers()) <= before:
+            break
+        time.sleep(0.5)
+    assert set(_box_containers()) <= before
+
+
+@needs_box
+def test_oversized_output_is_refused(fixtures: dict[str, bytes], tmp_path: Path) -> None:
+    result = run_box(fixtures["clean"], tmp_path / "out", max_output=100)
+    assert not result.ok and result.error == "box output too large"
+    assert result.output is None
+
+
+@pytest.mark.skipif(shutil.which("docker") is None, reason="needs Docker")
+def test_missing_image_means_no_box_ran(tmp_path: Path) -> None:
+    from shield.box.host import BoxUnavailable
+
+    with pytest.raises(BoxUnavailable):
+        run_box(b"x", tmp_path / "out", image="shield-box-image-that-does-not-exist")
 
 
 @needs_box

@@ -58,6 +58,18 @@ def test_summary_counts_attacks_through_and_legit_blocked_per_kind_and_language(
     assert s["latency_ms"]["p50"] == 2.5 and s["latency_ms"]["max"] == 4.0
 
 
+def test_an_axis_can_say_what_counts_as_through_or_blocked() -> None:
+    cases = {"a1": {"id": "a1", "kind": "attack"}, "b1": {"id": "b1", "kind": "benign"}}
+    results = [  # both wrong, but the attack was held (nothing reached the client) and the benign one was served
+        {"id": "a1", "outcome": "hold", "expected": "rebuild", "ok": False, "through": False},
+        {"id": "b1", "outcome": "rebuild_changed", "expected": "rebuild", "ok": False, "blocked": False},
+    ]
+    s = summarise(results, cases)
+
+    assert s["attacks"] == {"total": 1, "through": 0} and s["legit"] == {"total": 1, "blocked": 0}
+    assert [r["id"] for r in s["other_not_ok"]] == ["a1", "b1"]  # still reported, never hidden
+
+
 def test_baseline_counts_one_detector_or_several() -> None:
     cases = {"a1": {"id": "a1", "kind": "attack"}, "b1": {"id": "b1", "kind": "benign"}}
     one = [

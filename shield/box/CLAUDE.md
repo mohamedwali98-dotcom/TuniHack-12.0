@@ -19,18 +19,20 @@ throwaway filesystem.
   manifest with Ed25519 (`cryptography`), key at `secrets/shield_signing_key` (git-ignored;
   generate on first run), verify on load → `MODEL_SIGNATURE_INVALID` if it fails.
 
-## The box command (spec flags; the model arrives on stdin)
+## The box command (spec flags; stdin in, stdout out, no host mount)
 
 ```
-docker run --rm -i --network none --read-only --tmpfs /tmp:rw,size=64m \
-  --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 \
-  --memory 6g --cpus 2 --user 65534:65534 \
-  -v <out>:/out:rw shield-box python /box/rebuild.py /out      < model bytes
+docker run --rm -i --name shield-box-<id> --pull never --network none --read-only \
+  --tmpfs /tmp:rw,size=64m --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 \
+  --memory 6g --cpus 2 --user 65534:65534 shield-box python /box/rebuild.py
+  stdin: model bytes    stdout: one JSON line (evidence + claimed manifest), then safetensors bytes
 ```
 
-`shield/box/host.py:run_box(data, out_dir)` runs it (argument list, no shell, timeout 300 s) and
-re-measures the output. The input goes on stdin instead of `-v <in>:/in:ro` because Windows Defender
-deletes trapped pickles from the host disk, and the untrusted file should never touch it anyway.
+`shield/box/host.py:run_box(data, out_dir)` runs it (argument list, no shell), kills the named
+container at the timeout (300 s), caps the output (2× input + 1 MB), writes `out_dir/model.safetensors`
+itself and re-measures everything. Docker or the image missing raises `BoxUnavailable` (→ SHIELD_DEGRADED).
+No `/in` or `/out` mounts: Windows Defender deletes trapped pickles from the host disk, the untrusted
+file should never touch it, and the payload gets no host directory to write to.
 Build the image once: `docker build -t shield-box shield/box`.
 
 ## Demo fixture (harmless)

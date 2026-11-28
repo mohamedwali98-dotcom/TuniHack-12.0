@@ -11,6 +11,8 @@ Model recipe keys (agreed with Eya):
 Outcomes: rebuild (only rebuilt weights equal to the clean ones reach the client) · serve (the file
 passes unchanged) · hold (nothing usable is served) · rebuild_changed / serve_changed (served but
 different) · unsafe (pickle bytes served as-is, or the payload ran on the host).
+Only "unsafe" counts as an attack that got through; only "hold" counts as a legit model blocked.
+A degraded shield (Docker down, box image missing: HTTP 503) raises, so the runner records an error.
 
 Detector baseline on the same bytes: picklescan (scans bytes) and ModelScan (scans a temp file).
 Package cases (artifact: package) are skipped until the package gate (menu M1) is wired in here.
@@ -75,6 +77,8 @@ def shield_outcome(name: str, data: bytes) -> tuple[str, dict]:
         listed = [s["rfilename"] for s in client.get(f"/api/models/{REPO}").json()["siblings"]]
         original = client.get(f"/{REPO}/resolve/main/{name}")
         served = client.get(f"/{REPO}/resolve/main/model.safetensors") if "model.safetensors" in listed else None
+    if any(r is not None and r.status_code == 503 for r in (original, served)):
+        raise RuntimeError("shield degraded (503): is Docker running and the shield-box image built?")
     box = [e.payload for e in events if e.kind == "model_box"]
     detail = {"listed": listed, "status": served.status_code if served is not None else None,
               "box": box[-1] if box else None}
@@ -125,6 +129,8 @@ def run_case(case: dict) -> dict:
         "outcome": outcome,
         "expected": case.get("expect"),
         "ok": outcome == case.get("expect"),
+        "through": outcome == "unsafe",
+        "blocked": outcome == "hold",
         "latency_ms": (time.perf_counter() - t0) * 1000,
         "detail": detail,
         "baseline": baseline(name, data, attack=case.get("kind") == "attack"),

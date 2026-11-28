@@ -43,9 +43,20 @@ def fake_rebuild(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
     return BoxResult(ok=True, manifest=manifest, output=out)
 
 
-def _app(tmp_path: Path, files: dict[str, bytes], events: list[ShieldEvent] | None = None, rebuild=fake_rebuild):
+class CountingUpstream(HubUpstream):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.fetched: list[str] = []
+
+    async def file(self, repo_id: str, revision: str, filename: str) -> bytes:
+        self.fetched.append(filename)
+        return await super().file(repo_id, revision, filename)
+
+
+def _app(tmp_path: Path, files: dict[str, bytes], events: list[ShieldEvent] | None = None, rebuild=fake_rebuild,
+         upstream: HubUpstream | None = None):
     hub = create_fake_hub({REPO: files})
-    upstream = HubUpstream("http://hub.test", transport=httpx.ASGITransport(app=hub))
+    upstream = upstream or HubUpstream("http://hub.test", transport=httpx.ASGITransport(app=hub))
     on_event = events.append if events is not None else (lambda e: None)
     return create_app(upstream=upstream, rebuild=rebuild, cache_dir=tmp_path / "cache",
                       key_path=tmp_path / "secrets" / "key", on_event=on_event, explanations={})
@@ -162,6 +173,81 @@ def test_tampered_cache_is_refused_with_signature_invalid(tmp_path: Path, files,
     r = client.get(f"/{REPO}/resolve/main/model.safetensors")
     assert r.status_code == 403
     assert r.json()["reason_codes"] == ["MODEL_SIGNATURE_INVALID"]
+
+
+INDEX_TO_PICKLES = json.dumps({"weight_map": {"w": "model-00001.json", "b": "shard.SAFETENSORS"}}).encode()
+
+
+@pytest.mark.parametrize("name, data", [
+    ("model.safetensors.index.json", INDEX_TO_PICKLES),          # an index pointing loaders at non-safetensors shards
+    ("model-00001.json", PICKLE),                                 # pickle bytes under a pass-through name
+    ("shard.SAFETENSORS", PICKLE),
+    ("model.safetensors", PICKLE),
+])
+def test_pass_through_files_must_be_what_their_name_says(tmp_path: Path, name: str, data: bytes) -> None:
+    r = TestClient(_app(tmp_path, {"config.json": CONFIG, name: data})).get(f"/{REPO}/resolve/main/{name}")
+    assert r.status_code == 403
+    assert r.json()["reason_codes"] == ["MODEL_NOT_REBUILT"]
+
+
+def test_valid_safetensors_index_passes(tmp_path: Path) -> None:
+    index = json.dumps({"weight_map": {"w": "model-00001-of-00001.safetensors"}}).encode()
+    r = TestClient(_app(tmp_path, {"model.safetensors.index.json": index})).get(
+        f"/{REPO}/resolve/main/model.safetensors.index.json")
+    assert r.status_code == 200 and r.content == index
+
+
+def test_upstream_is_asked_for_exactly_the_requested_file(tmp_path: Path) -> None:
+    files = {"config.json": CONFIG, "config.json#.json": b'{"other": 1}'}
+    r = TestClient(_app(tmp_path, files)).get(f"/{REPO}/resolve/main/config.json%23.json")
+    assert r.status_code == 200 and r.content == b'{"other": 1}'
+
+
+def test_signature_failure_event_does_not_claim_a_box_ran(tmp_path: Path, files) -> None:
+    events: list[ShieldEvent] = []
+    client = TestClient(_app(tmp_path, files, events))
+    client.get(f"/{REPO}/resolve/main/model.safetensors")
+    entry = next(p for p in (tmp_path / "cache").iterdir() if p.is_dir())
+    save_file({"w": np.zeros(4, dtype=np.float32)}, str(entry / "model.safetensors"))
+
+    client.get(f"/{REPO}/resolve/main/model.safetensors")
+
+    last = events[-1].payload
+    assert last["reason_codes"] == ["MODEL_SIGNATURE_INVALID"]
+    assert last["payload_contained"] is None and last["network_blocked"] is None
+
+
+def test_cached_rebuild_is_served_without_downloading_the_pickle_again(tmp_path: Path, files) -> None:
+    hub = create_fake_hub({REPO: files})
+    upstream = CountingUpstream("http://hub.test", transport=httpx.ASGITransport(app=hub))
+    client = TestClient(_app(tmp_path, files, upstream=upstream))
+
+    for _ in range(2):
+        assert client.head(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
+        assert client.get(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
+
+    assert upstream.fetched.count("pytorch_model.bin") == 1
+
+
+async def test_one_box_runs_at_a_time(tmp_path: Path) -> None:
+    running, peak = 0, 0
+
+    def slow_rebuild(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        time.sleep(0.3)
+        running -= 1
+        return fake_rebuild(data, out_dir, source_name=source_name)
+
+    files = {"a.pt": b"A", "b.pt": b"B", "c.pt": b"C"}
+    app = _app(tmp_path, files, rebuild=slow_rebuild)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://plug") as client:
+        import asyncio
+
+        rs = await asyncio.gather(*(client.get(f"/{REPO}/resolve/main/{n}.safetensors") for n in "abc"))
+    assert [r.status_code for r in rs] == [200, 200, 200]
+    assert peak == 1
 
 
 def test_box_unavailable_degrades_to_refusal(tmp_path: Path, files) -> None:
