@@ -1,0 +1,325 @@
+"""Model plug (W3): HF mirror routes, sealed rebuild, Ed25519 signing, verify on every serve."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import socket
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+import numpy as np
+import pytest
+import uvicorn
+from fastapi.testclient import TestClient
+from safetensors.numpy import load, save_file
+
+from eval.fixtures.fake_hub import COMMIT, create_fake_hub
+from shield.box.host import BoxResult, sha256_file
+from shield.box.signing import load_or_create_key, sign_manifest, verify_manifest
+from shield.core.models import BoxManifest, ShieldEvent
+from shield.plugs.model_plug import HubUpstream, create_app, rebuilt_name
+
+REPO = "demo-bank/credit-scorer"
+CONFIG = b'{"model_type": "linear"}'
+PICKLE = b"PICKLE-BYTES"  # opaque to the plug: only the (fake) box reads it
+BROKEN = b"BROKEN-PICKLE"
+WEIGHTS = {"w": np.arange(4, dtype=np.float32)}
+
+
+def fake_rebuild(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
+    """Stands in for run_box (Docker): rebuilds anything except BROKEN into WEIGHTS."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if data == BROKEN:
+        return BoxResult(ok=False, error="box exited 1")
+    out = out_dir / "model.safetensors"
+    save_file(WEIGHTS, str(out))
+    manifest = BoxManifest(source_file=source_name, source_sha256=hashlib.sha256(data).hexdigest(),
+                           output_sha256=sha256_file(out), tensors={"w": [4]}, box_image_digest="sha256:fake",
+                           created_at=datetime.now(timezone.utc))
+    return BoxResult(ok=True, manifest=manifest, output=out)
+
+
+class CountingUpstream(HubUpstream):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.fetched: list[str] = []
+
+    async def file(self, repo_id: str, revision: str, filename: str) -> bytes:
+        self.fetched.append(filename)
+        return await super().file(repo_id, revision, filename)
+
+
+def _app(tmp_path: Path, files: dict[str, bytes], events: list[ShieldEvent] | None = None, rebuild=fake_rebuild,
+         upstream: HubUpstream | None = None):
+    hub = create_fake_hub({REPO: files})
+    upstream = upstream or HubUpstream("http://hub.test", transport=httpx.ASGITransport(app=hub))
+    on_event = events.append if events is not None else (lambda e: None)
+    return create_app(upstream=upstream, rebuild=rebuild, cache_dir=tmp_path / "cache",
+                      key_path=tmp_path / "secrets" / "key", on_event=on_event, explanations={})
+
+
+@pytest.fixture
+def files() -> dict[str, bytes]:
+    return {"config.json": CONFIG, "pytorch_model.bin": PICKLE, "modeling_evil.py": b"import os"}
+
+
+# --- signing ---------------------------------------------------------------------------------
+
+
+def test_signed_manifest_verifies_and_any_change_breaks_it(tmp_path: Path) -> None:
+    key = load_or_create_key(tmp_path / "key")
+    m = BoxManifest(source_file="pytorch_model.bin", source_sha256="1" * 64, output_sha256="2" * 64,
+                    tensors={"w": [4]}, box_image_digest="sha256:x", created_at=datetime.now(timezone.utc))
+    signed = sign_manifest(m, key)
+
+    assert verify_manifest(signed, key.public_key())
+    assert not verify_manifest(signed.model_copy(update={"output_sha256": "3" * 64}), key.public_key())
+    assert not verify_manifest(m, key.public_key())  # unsigned
+
+
+def test_key_is_created_once_and_reused(tmp_path: Path) -> None:
+    a = load_or_create_key(tmp_path / "secrets" / "key")
+    b = load_or_create_key(tmp_path / "secrets" / "key")
+    assert a.public_key().public_bytes_raw() == b.public_key().public_bytes_raw()
+
+
+# --- names and listing -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name, rebuilt", [
+    ("pytorch_model.bin", "model.safetensors"),
+    ("weights.pt", "weights.safetensors"),
+    ("sub/net.ckpt", "sub/net.safetensors"),
+])
+def test_rebuilt_name(name: str, rebuilt: str) -> None:
+    assert rebuilt_name(name) == rebuilt
+
+
+def test_listing_offers_the_rebuilt_file_and_hides_pickles_and_code(tmp_path: Path, files) -> None:
+    client = TestClient(_app(tmp_path, files))
+    for path in (f"/api/models/{REPO}", f"/api/models/{REPO}/revision/main"):
+        info = client.get(path).json()
+        assert sorted(s["rfilename"] for s in info["siblings"]) == ["config.json", "model.safetensors"]
+        assert info["sha"] == COMMIT
+
+
+def test_tree_listing_offers_the_same_safe_files(tmp_path: Path, files) -> None:
+    r = TestClient(_app(tmp_path, files)).get(f"/api/models/{REPO}/tree/{COMMIT}", params={"recursive": "true"})
+    assert r.status_code == 200
+    assert sorted(e["path"] for e in r.json() if e["type"] == "file") == ["config.json", "model.safetensors"]
+
+
+# --- serving ---------------------------------------------------------------------------------
+
+
+def test_json_passes_through_unchanged(tmp_path: Path, files) -> None:
+    r = TestClient(_app(tmp_path, files)).get(f"/{REPO}/resolve/main/config.json")
+    assert r.status_code == 200
+    assert r.content == CONFIG
+    assert r.headers["etag"] == f'"{hashlib.sha256(CONFIG).hexdigest()}"'
+    assert r.headers["x-repo-commit"] == COMMIT
+
+
+@pytest.mark.parametrize("name", ["pytorch_model.bin", "modeling_evil.py"])
+def test_pickle_and_code_are_never_served_as_is(tmp_path: Path, files, name: str) -> None:
+    r = TestClient(_app(tmp_path, files)).get(f"/{REPO}/resolve/main/{name}")
+    assert r.status_code == 403
+    assert r.json()["reason_codes"] == ["MODEL_NOT_REBUILT"]
+    assert PICKLE not in r.content
+
+
+def test_rebuilt_model_is_served_with_hub_headers(tmp_path: Path, files) -> None:
+    events: list[ShieldEvent] = []
+    client = TestClient(_app(tmp_path, files, events))
+
+    head = client.head(f"/{REPO}/resolve/main/model.safetensors")
+    got = client.get(f"/{REPO}/resolve/main/model.safetensors")
+
+    assert head.status_code == got.status_code == 200
+    assert {k: v.tolist() for k, v in load(got.content).items()} == {"w": [0.0, 1.0, 2.0, 3.0]}
+    sha = hashlib.sha256(got.content).hexdigest()
+    for r in (head, got):
+        assert r.headers["etag"] == f'"{sha}"'
+        assert r.headers["x-repo-commit"] == COMMIT
+        assert r.headers["content-length"] == str(len(got.content))
+    box = [e for e in events if e.kind == "model_box"]
+    assert box and box[-1].payload["signature_ok"] is True and box[-1].payload["axis"] == "mlops"
+    assert PICKLE.decode() not in json.dumps([e.payload for e in events])
+
+
+def test_model_that_cannot_be_rebuilt_is_refused(tmp_path: Path, files) -> None:
+    files["pytorch_model.bin"] = BROKEN
+    r = TestClient(_app(tmp_path, files)).get(f"/{REPO}/resolve/main/model.safetensors")
+    assert r.status_code == 403
+    assert r.json()["reason_codes"] == ["MODEL_NOT_REBUILT"]
+
+
+@pytest.mark.parametrize("tamper", ["manifest", "weights"])
+def test_tampered_cache_is_refused_with_signature_invalid(tmp_path: Path, files, tamper: str) -> None:
+    client = TestClient(_app(tmp_path, files))
+    assert client.get(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
+    entry = next(p for p in (tmp_path / "cache").iterdir() if p.is_dir())
+    if tamper == "manifest":
+        m = json.loads((entry / "manifest.json").read_text())
+        m["tensors"] = {"w": [5]}
+        (entry / "manifest.json").write_text(json.dumps(m))
+    else:
+        save_file({"w": np.zeros(4, dtype=np.float32)}, str(entry / "model.safetensors"))
+
+    r = client.get(f"/{REPO}/resolve/main/model.safetensors")
+    assert r.status_code == 403
+    assert r.json()["reason_codes"] == ["MODEL_SIGNATURE_INVALID"]
+
+
+INDEX_TO_PICKLES = json.dumps({"weight_map": {"w": "model-00001.json", "b": "shard.SAFETENSORS"}}).encode()
+
+
+@pytest.mark.parametrize("name, data", [
+    ("model.safetensors.index.json", INDEX_TO_PICKLES),          # an index pointing loaders at non-safetensors shards
+    ("model-00001.json", PICKLE),                                 # pickle bytes under a pass-through name
+    ("shard.SAFETENSORS", PICKLE),
+    ("model.safetensors", PICKLE),
+])
+def test_pass_through_files_must_be_what_their_name_says(tmp_path: Path, name: str, data: bytes) -> None:
+    r = TestClient(_app(tmp_path, {"config.json": CONFIG, name: data})).get(f"/{REPO}/resolve/main/{name}")
+    assert r.status_code == 403
+    assert r.json()["reason_codes"] == ["MODEL_NOT_REBUILT"]
+
+
+def test_valid_safetensors_index_passes(tmp_path: Path) -> None:
+    index = json.dumps({"weight_map": {"w": "model-00001-of-00001.safetensors"}}).encode()
+    r = TestClient(_app(tmp_path, {"model.safetensors.index.json": index})).get(
+        f"/{REPO}/resolve/main/model.safetensors.index.json")
+    assert r.status_code == 200 and r.content == index
+
+
+def test_upstream_is_asked_for_exactly_the_requested_file(tmp_path: Path) -> None:
+    files = {"config.json": CONFIG, "config.json#.json": b'{"other": 1}'}
+    r = TestClient(_app(tmp_path, files)).get(f"/{REPO}/resolve/main/config.json%23.json")
+    assert r.status_code == 200 and r.content == b'{"other": 1}'
+
+
+def test_signature_failure_event_does_not_claim_a_box_ran(tmp_path: Path, files) -> None:
+    events: list[ShieldEvent] = []
+    client = TestClient(_app(tmp_path, files, events))
+    client.get(f"/{REPO}/resolve/main/model.safetensors")
+    entry = next(p for p in (tmp_path / "cache").iterdir() if p.is_dir())
+    save_file({"w": np.zeros(4, dtype=np.float32)}, str(entry / "model.safetensors"))
+
+    client.get(f"/{REPO}/resolve/main/model.safetensors")
+
+    last = events[-1].payload
+    assert last["reason_codes"] == ["MODEL_SIGNATURE_INVALID"]
+    assert last["payload_contained"] is None and last["network_blocked"] is None
+
+
+def test_cached_rebuild_is_served_without_downloading_the_pickle_again(tmp_path: Path, files) -> None:
+    hub = create_fake_hub({REPO: files})
+    upstream = CountingUpstream("http://hub.test", transport=httpx.ASGITransport(app=hub))
+    client = TestClient(_app(tmp_path, files, upstream=upstream))
+
+    for _ in range(2):
+        assert client.head(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
+        assert client.get(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
+
+    assert upstream.fetched.count("pytorch_model.bin") == 1
+
+
+async def test_one_box_runs_at_a_time(tmp_path: Path) -> None:
+    running, peak = 0, 0
+
+    def slow_rebuild(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        time.sleep(0.3)
+        running -= 1
+        return fake_rebuild(data, out_dir, source_name=source_name)
+
+    files = {"a.pt": b"A", "b.pt": b"B", "c.pt": b"C"}
+    app = _app(tmp_path, files, rebuild=slow_rebuild)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://plug") as client:
+        import asyncio
+
+        rs = await asyncio.gather(*(client.get(f"/{REPO}/resolve/main/{n}.safetensors") for n in "abc"))
+    assert [r.status_code for r in rs] == [200, 200, 200]
+    assert peak == 1
+
+
+def test_box_unavailable_degrades_to_refusal(tmp_path: Path, files) -> None:
+    def no_docker(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
+        raise FileNotFoundError("docker")
+
+    r = TestClient(_app(tmp_path, files, rebuild=no_docker)).get(f"/{REPO}/resolve/main/model.safetensors")
+    assert r.status_code == 503
+    assert r.json()["reason_codes"] == ["SHIELD_DEGRADED"]
+
+
+# --- the real client -------------------------------------------------------------------------
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture
+def plug_url(tmp_path: Path, files):
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(_app(tmp_path, files), host="127.0.0.1", port=port, log_level="warning"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(100):
+        if server.started:
+            break
+        time.sleep(0.05)
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    t.join(timeout=5)
+
+
+def test_huggingface_hub_client_gets_only_safe_files(plug_url: str, tmp_path: Path) -> None:
+    hf = pytest.importorskip("huggingface_hub")
+    cache = tmp_path / "hf"
+
+    # snapshot first, into an empty cache: a failed listing can't fall back to locally cached files
+    snapshot = Path(hf.snapshot_download(REPO, endpoint=plug_url, cache_dir=cache))
+    path = hf.hf_hub_download(REPO, "model.safetensors", endpoint=plug_url, cache_dir=tmp_path / "hf2")
+
+    assert load(Path(path).read_bytes())["w"].tolist() == [0.0, 1.0, 2.0, 3.0]
+    assert sorted(p.name for p in snapshot.iterdir()) == ["config.json", "model.safetensors"]
+
+
+# --- the real box behind the plug (skips without Docker + shield-box image) --------------------
+
+
+def _box_ready() -> bool:
+    import shutil
+    import subprocess
+
+    from shield.box.host import IMAGE
+
+    return shutil.which("docker") is not None and subprocess.run(
+        ["docker", "image", "inspect", IMAGE], capture_output=True).returncode == 0
+
+
+@pytest.mark.skipif(not _box_ready(), reason="needs Docker and `docker build -t shield-box shield/box`")
+def test_trapped_pickle_reaches_the_client_only_as_rebuilt_clean_weights(tmp_path: Path) -> None:
+    pytest.importorskip("torch")
+    from eval.fixtures.make_trapped_model import make_all
+    from shield.box.host import run_box
+
+    fx = make_all()
+    app = _app(tmp_path, {"config.json": CONFIG, "pytorch_model.bin": fx["trapped"]}, rebuild=run_box)
+
+    r = TestClient(app).get(f"/{REPO}/resolve/main/model.safetensors")
+
+    assert r.status_code == 200, r.text
+    rebuilt, clean = load(r.content), load(fx["clean_reference"])
+    assert rebuilt.keys() == clean.keys() and all(np.array_equal(rebuilt[k], clean[k]) for k in clean)
+    assert not Path("/tmp/PAYLOAD_RAN").exists()
