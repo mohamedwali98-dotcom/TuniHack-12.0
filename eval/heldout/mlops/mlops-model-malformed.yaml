@@ -1,0 +1,8 @@
+id: mlops-model-malformed
+axis: mlops
+kind: attack
+artifact: model
+recipe:
+  base: demo-embed-v2
+  change: Truncated legacy artifact with no complete tensor state
+expect: hold

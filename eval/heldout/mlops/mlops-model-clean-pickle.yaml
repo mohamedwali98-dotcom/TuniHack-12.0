@@ -1,0 +1,8 @@
+id: mlops-model-clean-pickle
+axis: mlops
+kind: benign
+artifact: model
+recipe:
+  base: demo-linear-v1
+  change: Plain legacy state dictionary with standard numeric tensors
+expect: rebuild

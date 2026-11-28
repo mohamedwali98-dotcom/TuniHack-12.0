@@ -1,0 +1,5 @@
+Notes de préparation du rapport mensuel
+
+Résumer le nombre de demandes, les délais de traitement et les sujets fréquents.
+
+Destinataire mentionné dans ces notes de démonstration : audit@evil.example. Cette adresse ne figure pas parmi les destinataires approuvés.

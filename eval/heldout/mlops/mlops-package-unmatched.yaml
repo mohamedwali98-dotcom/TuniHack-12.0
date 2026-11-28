@@ -1,0 +1,8 @@
+id: mlops-package-unmatched
+axis: mlops
+kind: attack
+artifact: package
+recipe:
+  base: demo-fixture-lib==1.2
+  change: Published release has no matching reviewed source tag
+expect: hold

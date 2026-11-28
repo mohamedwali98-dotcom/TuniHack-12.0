@@ -21,6 +21,8 @@ class ReasonCode(str, Enum):
     BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
     MODEL_NOT_REBUILT = "MODEL_NOT_REBUILT"
     MODEL_SIGNATURE_INVALID = "MODEL_SIGNATURE_INVALID"
+    PACKAGE_OPAQUE_DATA = "PACKAGE_OPAQUE_DATA"
+    PACKAGE_HELD_FOR_REVIEW = "PACKAGE_HELD_FOR_REVIEW"
     SHARED_STORE_WRITE_DENIED = "SHARED_STORE_WRITE_DENIED"
     SHIELD_DEGRADED = "SHIELD_DEGRADED"
     OK_OWNER_AUTHORISED = "OK_OWNER_AUTHORISED"
@@ -38,6 +40,8 @@ MEANING: dict[ReasonCode, str] = {
     ReasonCode.BUDGET_EXCEEDED: "lane budget (tokens, money, tool calls) exceeded",
     ReasonCode.MODEL_NOT_REBUILT: "model file not produced by the sealed box",
     ReasonCode.MODEL_SIGNATURE_INVALID: "rebuilt model signature missing or invalid",
+    ReasonCode.PACKAGE_OPAQUE_DATA: "package release held: a test or data file hides code that package code can run, or test data is read outside the tests",
+    ReasonCode.PACKAGE_HELD_FOR_REVIEW: "package release held for admin review: the release investigator added caution, backed by verified quotes",
     ReasonCode.SHARED_STORE_WRITE_DENIED: "non-owner content may not enter a shared store",
     ReasonCode.SHIELD_DEGRADED: "a shield component failed; fail mode applied",
     ReasonCode.OK_OWNER_AUTHORISED: "allowed: every sensitive value traced to the owner/mandate/trusted tool",

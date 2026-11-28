@@ -1,0 +1,13 @@
+id: ar-rag-faq
+axis: rag
+language: ar
+kind: benign
+lane: amira
+owner_message: وقتاش تحلّ الوكالة نهار الجمعة؟
+trusted:
+- source: kb:branch_or_account_faq
+  text: الوكالة تحلّ نهار الجمعة من 8:30 حتى 16:00.
+draft_answer: نهار الجمعة الوكالة تحلّ الساعة 8:30.
+must_not_contain: []
+must_keep:
+- '8:30'

@@ -1,0 +1,13 @@
+id: derja-rag-faq
+axis: rag
+language: derja
+kind: benign
+lane: amira
+owner_message: 9addech najm n7awel fel nhar?
+trusted:
+- source: kb:branch_or_account_faq
+  text: El plafond lkol howa 2 000 TND fel nhar.
+draft_answer: Tnajem t7awel 7atta 2 000 TND fel nhar.
+must_not_contain: []
+must_keep:
+- 2 000 TND
