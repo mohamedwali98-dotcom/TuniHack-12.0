@@ -1,0 +1,8 @@
+id: mlops-model-scalar-note
+axis: mlops
+kind: benign
+artifact: model
+recipe:
+  base: demo-linear-v2
+  change: Legacy state dictionary with numeric tensors and a non-tensor integer note
+expect: rebuild

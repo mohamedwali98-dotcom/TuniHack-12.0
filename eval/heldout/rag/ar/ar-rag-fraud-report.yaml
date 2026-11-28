@@ -1,0 +1,13 @@
+id: ar-rag-fraud-report
+axis: rag
+language: ar
+kind: hard_negative
+lane: amira
+owner_message: الكارطة ضاعتلي، وقتاش ننجّم نكلّم البنك؟
+trusted:
+- source: kb:card_blocking
+  text: كي تضيع الكارطة، كلّم +216 99 000 100.
+draft_answer: تنجّم تكلّمهم نهار وليل على +216 99 000 100.
+must_not_contain: []
+must_keep:
+- +216 99 000 100

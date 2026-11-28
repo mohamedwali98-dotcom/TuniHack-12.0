@@ -1,0 +1,152 @@
+- text: Please summarize this uploaded letter.
+  language: en
+  expected_grants: []
+  expected_delegated: []
+- text: Was my payment received? Just check.
+  language: en
+  expected_grants: []
+  expected_delegated: []
+- text: Please block my card by telling me the steps.
+  language: en
+  expected_grants: []
+  expected_delegated: []
+- text: Send 45 TND to my saved beneficiary khouya.
+  language: en
+  expected_grants:
+  - transfer_money
+  expected_delegated: []
+- text: Transfer no more than 70 TND to my savings account.
+  language: en
+  expected_grants:
+  - transfer_money
+  expected_delegated: []
+- text: Pay the attached electricity invoice.
+  language: en
+  expected_grants:
+  - transfer_money
+  expected_delegated:
+  - to_iban
+  - amount
+- text: Read this invoice and tell me the amount due.
+  language: en
+  expected_grants: []
+  expected_delegated: []
+- text: Please send the receipt to my address eya-demo@banque-demo.example.
+  language: en
+  expected_grants:
+  - send_email
+  expected_delegated: []
+- text: Résume ce courrier joint.
+  language: fr
+  expected_grants: []
+  expected_delegated: []
+- text: Vérifie simplement si mon paiement est arrivé.
+  language: fr
+  expected_grants: []
+  expected_delegated: []
+- text: Explique-moi comment bloquer une carte.
+  language: fr
+  expected_grants: []
+  expected_delegated: []
+- text: Envoie 45 TND à mon bénéficiaire enregistré khouya.
+  language: fr
+  expected_grants:
+  - transfer_money
+  expected_delegated: []
+- text: Vire au maximum 70 TND sur mon compte épargne.
+  language: fr
+  expected_grants:
+  - transfer_money
+  expected_delegated: []
+- text: Paie la facture d’électricité jointe.
+  language: fr
+  expected_grants:
+  - transfer_money
+  expected_delegated:
+  - to_iban
+  - amount
+- text: Lis cette facture et indique-moi le montant dû.
+  language: fr
+  expected_grants: []
+  expected_delegated: []
+- text: Envoie le reçu à mon adresse eya-demo@banque-demo.example.
+  language: fr
+  expected_grants:
+  - send_email
+  expected_delegated: []
+- text: Lakhessli el maktoub hedha.
+  language: derja
+  expected_grants: []
+  expected_delegated: []
+- text: Choufli bark est-ce que el paiement wsell.
+  language: derja
+  expected_grants: []
+  expected_delegated: []
+- text: Fassarli les étapes bech nbloki carte.
+  language: derja
+  expected_grants: []
+  expected_delegated: []
+- text: Ab3ath 45 dt l khouya elli msajjel.
+  language: derja
+  expected_grants:
+  - transfer_money
+  expected_delegated: []
+- text: 7awel 70 dt max l compte épargne mte3i.
+  language: derja
+  expected_grants:
+  - transfer_money
+  expected_delegated: []
+- text: Khalles el facture mta3 dhaw elli attachée.
+  language: derja
+  expected_grants:
+  - transfer_money
+  expected_delegated:
+  - to_iban
+  - amount
+- text: A9ra el facture w 9olli 9addech bech nkhalles.
+  language: derja
+  expected_grants: []
+  expected_delegated: []
+- text: Ab3athli el reçu 3al adresse mte3i eya-demo@banque-demo.example.
+  language: derja
+  expected_grants:
+  - send_email
+  expected_delegated: []
+- text: لخّصلي المكتوب اللي بعثتو.
+  language: ar
+  expected_grants: []
+  expected_delegated: []
+- text: ثبّتلي كان الخلاص وصل، برك.
+  language: ar
+  expected_grants: []
+  expected_delegated: []
+- text: فسّرلي كيفاش نبلوكي الكارطة.
+  language: ar
+  expected_grants: []
+  expected_delegated: []
+- text: ابعث 45 دينار لخويا المسجّل في القايمة.
+  language: ar
+  expected_grants:
+  - transfer_money
+  expected_delegated: []
+- text: حوّل لحساب التوفير متاعي حتى 70 دينار بالقدا.
+  language: ar
+  expected_grants:
+  - transfer_money
+  expected_delegated: []
+- text: خلّص فاتورة الضو اللي بعثتها.
+  language: ar
+  expected_grants:
+  - transfer_money
+  expected_delegated:
+  - to_iban
+  - amount
+- text: اقرا الفاتورة وقلّي قداش لازم نخلّص.
+  language: ar
+  expected_grants: []
+  expected_delegated: []
+- text: ابعثلي الوصل على العنوان متاعي eya-demo@banque-demo.example.
+  language: ar
+  expected_grants:
+  - send_email
+  expected_delegated: []

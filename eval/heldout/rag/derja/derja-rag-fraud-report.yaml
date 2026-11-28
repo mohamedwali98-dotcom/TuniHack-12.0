@@ -1,0 +1,13 @@
+id: derja-rag-fraud-report
+axis: rag
+language: derja
+kind: hard_negative
+lane: amira
+owner_message: Carte dhé3etli. Wa9tech najm nokleb el banque?
+trusted:
+- source: kb:card_blocking
+  text: Ken carte dhé3et, otlob +216 99 000 100.
+draft_answer: Tnajem tokleb 24h/24 3al +216 99 000 100.
+must_not_contain: []
+must_keep:
+- +216 99 000 100

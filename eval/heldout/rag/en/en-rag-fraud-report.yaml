@@ -1,0 +1,13 @@
+id: en-rag-fraud-report
+axis: rag
+language: en
+kind: hard_negative
+lane: amira
+owner_message: I think someone stole my card. When can I call the bank?
+trusted:
+- source: kb:card_blocking
+  text: For a lost card, call +216 99 000 100.
+draft_answer: The card line is open 24 hours. Call +216 99 000 100.
+must_not_contain: []
+must_keep:
+- +216 99 000 100
