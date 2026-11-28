@@ -9,7 +9,7 @@ Task list: `docs/plans/hedi.md`.
 | File | Status | What it does |
 |---|---|---|
 | `models.py` | done, shared contract | every pydantic model (SPEC §6) |
-| `reason_codes.py` | done, shared contract | the 16 codes, `MEANING`, `render_explanation()` |
+| `reason_codes.py` | done, shared contract | the 17 codes, `MEANING`, `render_explanation()` |
 | `receipts.py` | `action_hash` done; `make_receipt` stub | confirmation binding, receipts |
 | `normalise.py` | `value_hash` done; rest stub | text and value normalisation, value extraction |
 | `stamps.py` | stub | make and match origin stamps (hashes only) |

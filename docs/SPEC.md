@@ -295,6 +295,7 @@ class Receipt(BaseModel):                  # shown to user/admin for every execu
 | ARG_ORIGIN_UNKNOWN | a sensitive argument nobody supplied (model-invented) |
 | OVER_LIMIT | value exceeds the mandate limit (amount, count) |
 | DELEGATED_NEEDS_CONFIRM | value delegated to a document; one confirmation required |
+| CONFIRM_OUTSIDE_INSTRUCTION | content the AI read contained instructions; only the owner gives orders, so one confirmation is required |
 | LANE_HANDS_OFF | lane in safe mode; consequential actions become twins |
 | LANE_READ_ONLY | lane read-only; only reads allowed |
 | BUDGET_EXCEEDED | lane budget (tokens, money, tool calls) exceeded |

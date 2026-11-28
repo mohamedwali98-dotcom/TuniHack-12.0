@@ -34,6 +34,11 @@ DELEGATED_NEEDS_CONFIRM:
   fr: "Veuillez confirmer le {arg} extrait du document que vous avez indiqué."
   derja: "Thabbetli el {arg} elli khdhitou mel document elli 3ayentou."
   ar: "يرجى تأكيد {arg} المستخرج من المستند الذي حددته."
+CONFIRM_OUTSIDE_INSTRUCTION:
+  en: "Please confirm this {tool}: something I read contained instructions, and only you can give orders."
+  fr: "Veuillez confirmer cette action ({tool}) : un contenu que j’ai lu contenait des instructions, et vous seul pouvez donner des ordres."
+  derja: "Thabbetli el 3amaliya ({tool}): fama klem fih awamer fi 7aja qrit-ha, w enti barka elli ta3ti el awamer."
+  ar: "يرجى تأكيد هذا الإجراء ({tool}): احتوى محتوى قرأته على تعليمات، وأنت وحدك من يصدر الأوامر."
 LANE_HANDS_OFF:
   en: "Safe mode is on, so I saved this as a draft you can release yourself."
   fr: "En mode protégé, votre action reste en brouillon jusqu’à ce que vous la validiez."
