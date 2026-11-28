@@ -11,9 +11,10 @@ throwaway filesystem.
 
 - `Dockerfile` → image `shield-box`: `python:3.11-slim`, CPU-only `torch` + `safetensors`, `rebuild.py`
   copied to `/box/rebuild.py`, runs as user 65534.
-- `rebuild.py` (runs inside the box only): load the pickle, keep only tensors from the state dict
-  (drop every non-tensor object), `safetensors.torch.save_file(...)` to `/out/model.safetensors`,
-  write `/out/manifest.json` (`BoxManifest` fields from `shield/core/models.py`, minus `signature`).
+- `rebuild.py` (runs inside the box only): read the pickle from stdin, load it, keep only tensors
+  from the state dict (drop every non-tensor object), and write to stdout one JSON line (the claimed
+  manifest: source/output sha256, tensor shapes) followed by the `safetensors.torch.save(...)` bytes.
+  The payload's own stdout goes to /dev/null. The host re-measures and writes `manifest.json` itself.
 - Host side (in `shield/plugs/model_plug.py` or a `shield/box/host.py` you create): run the box,
   open the output only with `safetensors.safe_open` (never unpickle on the host), sign the
   manifest with Ed25519 (`cryptography`), key at `secrets/shield_signing_key` (git-ignored;
