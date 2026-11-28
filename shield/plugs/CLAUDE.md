@@ -1,14 +1,14 @@
-# shield/plugs — the three plugs
+# shield/plugs — one plug per axis
 
 Each plug is a FastAPI app. All of them run in one process (`uv run python -m shield.main`) and
 share `shield.state.get_state()` (settings, toolmap, explanations, one `LaneManager`).
-The customer app changes only an address to use a plug. Spec: `docs/SPEC.md` §4, §7.1, §7.2, §7.6.
+The customer app changes only an address to use a plug. Spec: `docs/PRODUCT.md`, `docs/SPEC.md` §4, §7.1, §7.2, §7.6.
 
-| File | Owner | Port | Spec |
-|---|---|---|---|
-| `llm_plug.py` | Faouzi | 8100 | §7.1 |
-| `tool_plug.py` | Hedi | 8200 | §7.2 |
-| `model_plug.py` | Wali | 8300 | §7.6 |
+| File | Axis | Owner | Port | App-side switch |
+|---|---|---|---|---|
+| `llm_plug.py` | 1 RAG and chatbots | Faouzi | 8100 | `OPENAI_BASE_URL` |
+| `tool_plug.py` | 2 agents | Hedi | 8200 | `TOOLS_BASE_URL` |
+| `model_plug.py` | 3 MLOps | Wali | 8300 | `HF_ENDPOINT`, `PIP_INDEX_URL` |
 
 Keep `GET /healthz` returning `{"ok": true, "plug": "<name>"}` (tested in `tests/test_plugs_health.py`).
 
@@ -19,17 +19,19 @@ Keep `GET /healthz` returning `{"ok": true, "plug": "<name>"}` (tested in `tests
 - Never crash the customer app: catch per call, answer with `SHIELD_DEGRADED`, keep the text flowing.
 - After every decision: `state.lanes.record(lane_id, decision, call)` then
   `asyncio.create_task(emit(ShieldEvent(kind="decision", ...)))`. Event payloads carry verdicts,
-  reason codes, origins, latency, action hashes. Never raw outside text.
+  reason codes, origins, latency, action hashes and an `axis` key. Never raw outside text.
 - Budgets are per lane. Over budget answers only that lane (HTTP 429 with a plain reason).
 
 ## LLM plug (Faouzi) — `POST /v1/chat/completions`, `GET /v1/models`
 
 Per request (SPEC §7.1): resolve lane → `charge_tokens` (429 if over) → stamp every `role=tool`
-message with the tool's `result_origin` from the toolmap → `match_text` every other message
-against the lane's stamps → pasted-block rule on the newest user message (≥ 400 chars, `From:` /
-`Subject:` / `De :` headers, `>` quoted lines → stamp outside) → if the newest user message is new,
-`write_mandate()` on the owner's own sentences and `lanes.set_mandate(...)` with
-`value_hash` of each `extract_values(owner_text)` → forward upstream (`stream=false` first) →
+message (retrieval, documents) with the tool's `result_origin` from the toolmap → `match_text` every
+other message against the lane's stamps → pasted-block rule on the newest user message (≥ 400 chars,
+`From:` / `Subject:` / `De :` headers, `>` quoted lines → stamp outside) → if the newest user message
+is new, `write_mandate()` on the owner's own sentences and `lanes.set_mandate(...)` with `value_hash`
+of each `extract_values(owner_text)` → forward upstream (`stream=false` first) →
+**answer rule** on the assistant text: IBAN/RIB, phone, URL, email and amount values must trace to a
+trusted origin, otherwise they are removed and the explanation added (Faouzi's plan, C3) →
 for each `tool_call`: `decide()`. `SHIELD_ENFORCEMENT=tool_plug`: annotate only.
 `llm_rewrite`: drop refused calls and add the explanation as assistant text; rewrite twins.
 Memory rule: if any outside/derived match was in the context, stamp the assistant output DERIVED
@@ -45,11 +47,14 @@ ASK: keep the pending call keyed by `action_hash`, return
 `/confirm/{action_hash}` runs that exact pending call once, then `lanes.owner_confirmed(lane)`.
 Stamp every tool result with the toolmap's `result_origin` via `lanes.add_stamp` before returning it.
 
-## Model plug (Wali) — Hugging Face mirror
+## Model plug (Wali) — Hugging Face mirror + PyPI index
 
-`GET /api/models/{repo_id}`, `GET /api/models/{repo_id}/revision/{revision}`,
+Hugging Face: `GET /api/models/{repo_id}`, `GET /api/models/{repo_id}/revision/{revision}`,
 `HEAD|GET /{repo_id}/resolve/{revision}/{filename}`. Check exact paths and headers against the
 installed `huggingface_hub` (HEAD needs `ETag`, `X-Repo-Commit`, `Content-Length`; LFS files also
 `X-Linked-Etag`, `X-Linked-Size`). Safetensors/json/tokenizer files pass through after sha256;
 pickle-family files (`.bin .pt .pth .pkl .ckpt .joblib`) go through the sealed box
 (`shield/box/CLAUDE.md`) and the rebuilt, signed `model.safetensors` is served instead.
+
+PyPI (menu M1, optional): a simple index at `/simple/` (PEP 503) listing only releases the package
+gate admitted (`shield/supply/CLAUDE.md`). A held release is not listed; the last trusted one is.

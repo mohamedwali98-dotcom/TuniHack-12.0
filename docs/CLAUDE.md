@@ -1,34 +1,38 @@
-# docs — spec, plans, report
+# docs — product, spec, plans, research, report
 
 | Path | What | Owner |
 |---|---|---|
-| `SPEC.md` | full original spec, the reference | team (change by PR only) |
-| `superpowers/specs/` | design docs | Faouzi |
-| `superpowers/plans/` | implementation plans | Faouzi |
+| `PRODUCT.md` | what we build and why (v2: B2B finance, three axes, market, research links); overrides SPEC | team (change by PR) |
+| `SPEC.md` | full original spec, detailed reference for unchanged parts | team (change by PR only) |
+| `Specification_book.pdf` | the organisers' official rules | read only |
+| `xz-guard/` | XZ-Guard debate (round 1), research for the MLOps axis | read only |
+| `superpowers/specs/`, `superpowers/plans/` | design docs and implementation plans | Faouzi |
 | `plans/<name>.md` | each person's task list | each person updates their own |
-| `report/` | report draft, figures, limitations, responsible AI | Eya drafts, everyone fills their part |
+| `evidence_wall.md` | links checked by Eya (date, one-line note) | Eya |
+| `report/` | report draft, figures, limitations, responsible AI | everyone, after the build |
 
-## Report (SPEC §1.4): section order of the official template
+## Report (book §7.3): section order of the official template
 
-1. Team and title
-2. Track (Protection)
-3. Threat and who it affects (SPEC §2)
+1. Team and project title
+2. Track: Protection (detection used only as a baseline and early warning, approved by the jury)
+3. Threat and who it affects (`PRODUCT.md`: three axes, finance)
 4. Verifiable objective (copy `eval/OBJECTIVE.md`)
 5. Solution, principle, and the role of AI (helpers placed where fooling them grants no power)
 6. Data, models, tools (every external model, API, dataset; same list as the README)
-7. Evidence: method, datasets, results on unseen cases, false positives, at least one concrete
-   false negative explained (numbers only from `eval/results/`)
-8. Limitations and responsible AI (SPEC §10.3; receipts; never accuses a person; hashes not text;
-   lanes per user; mandate-writer errors measured)
-9. Future work (SPEC §5: I7, I10, I11, recommender plug, multi-agent)
+7. Evidence: method, datasets, results on unseen cases per axis, false positives, at least one
+   concrete false negative explained, detector baseline comparison (numbers only from `eval/results/`)
+8. Limitations and responsible AI (receipts; never accuses a person; hashes not text; lanes per user;
+   fairness across languages; mandate-writer errors measured; attacks against our helpers untested)
+9. Future work (other sectors, MCP, more model formats and package ecosystems)
 
 The official template file has not arrived yet (open question). Draft in Markdown
 (`report/report.md`); move into the template when it arrives.
 
 ## Writing rules
 
-- Wording rules from the root `CLAUDE.md` apply. Check before every push:
-  `git grep -niE "detect|classif|quarantine|malicious text|triage" -- docs/report README.md`
-- Papers read from the abstract only are described as such.
-- An honest limitation scores higher than an overstated claim.
-- HARIS reuse must be disclosed (SPEC §11): which parts are reused, which are new at TuniHack.
+- Describe the product as protection (refused, held, rebuilt, removed, authority missing, receipt).
+  Detection words only for baselines and evaluation.
+- Never accuse a person or a document.
+- Papers read from the abstract only are described as such. Links not yet opened are marked "to verify".
+- An honest limitation scores higher than an overstated claim. Customer conversations: only real ones.
+- HARIS reuse must be disclosed: which parts are reused, which are new at TuniHack.

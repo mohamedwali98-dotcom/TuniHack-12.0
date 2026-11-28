@@ -1,78 +1,94 @@
-# Wali — ops and pipeline
+# Wali — Axis 3: MLOps, plus shared ops
 
-**Goal:** everything runs with one command on any teammate's machine; the sealed model box and the
-model plug work; the evaluation pipeline turns the system into numbers for the report.
+**Goal:** a bank's ML team can pull models and Python AI libraries through one address, and nothing
+that turns data into code, or that differs from its reviewed source, reaches their systems. Plus the
+shared ops: one-command stack, CI, and one evaluation runner every axis plugs into.
 
-**Read first:** root `CLAUDE.md`, `shield/box/CLAUDE.md`, `shield/plugs/CLAUDE.md` (model plug),
-`eval/CLAUDE.md`, `docs/SPEC.md` §7.6, §8, §10.
+This axis is big. The plan keeps it bounded: a core you can finish, and a menu you choose from.
+Nobody expects the whole menu.
 
-**Your files:** `docker-compose.yml`, `Dockerfile`, `shield/box/`, `shield/plugs/model_plug.py`,
-`shield/main.py`, `.github/workflows/`, `eval/*.py`, `eval/fixtures/`, `eval/results/`.
+**Read first:** root `CLAUDE.md`, `docs/PRODUCT.md`, `shield/box/CLAUDE.md`, `shield/supply/CLAUDE.md`,
+`shield/plugs/CLAUDE.md` (model plug), `eval/CLAUDE.md`, `docs/SPEC.md` §7.6, §8, §10,
+`docs/xz-guard/README.md` (the XZ-Guard research, round 1).
 
-**Depends on:** nothing for W1–W3. W4 needs Hedi's `decide()` (21:00) and Eya's held-out cases (23:30).
+**Your files:** `docker-compose.yml`, `Dockerfile*`, `.github/workflows/`, `shield/main.py`,
+`shield/box/`, `shield/supply/`, `shield/plugs/model_plug.py`, `shield/helpers/investigator.py`,
+`eval/*.py`, `eval/axes/mlops.py`, `eval/fixtures/`, `eval/results/`, `demo_bank/scenarios/mlops_*`.
 
-**Setup:** `uv sync`, `uv run pytest -q` (all pass). Branch `wali/<topic>`. Extra Python packages you
-need (`huggingface_hub`, `agentdojo`, `torch` for local fixture tests) go in a
-`[dependency-groups] eval` group via `uv add --group eval <pkg>`, never in the main dependencies
-(the shield image stays small; torch lives only in the box image). On Windows, Docker Desktop
-must be running; pass absolute host paths to `-v` (e.g. `str(Path(tmp).resolve())`).
+**Setup:** `uv sync`, `uv run pytest -q`. Branch `wali/<topic>`. Extra packages (`huggingface_hub`,
+`torch` for local fixture tests, `picklescan`, `modelscan`, `agentdojo`) go in `[dependency-groups] eval`
+via `uv add --group eval <pkg>`, never in the main dependencies. On Windows, Docker Desktop must be
+running; pass absolute host paths to `-v`.
 
 ---
 
-### W1. One-command stack + CI — by 17:30
+## Core
 
-- [ ] `Dockerfile` (shield + demo_bank tools, one image): `python:3.11-slim`, install `uv`,
-  `uv sync --frozen --no-dev`, default command `uv run python -m shield.main`.
-- [ ] `docker-compose.yml`: `shield` (ports 8100, 8200, 8300, 8400; env from `.env`),
-  `demo_bank_tools` (same image, `uvicorn demo_bank.tools_server:app --port 9000`, once Faouzi's
-  file exists), `ollama` under a `gpu` profile (optional; most of us use the Ollama on Faouzi's 4070).
-  The shield container needs the Docker socket for the sealed box (`/var/run/docker.sock`); note
-  the risk in `shield/box/CLAUDE.md` and keep it on the `shield` service only.
+### W1. One-command stack + CI — target 22:00
+
+- [ ] `Dockerfile`: `python:3.11-slim`, install `uv`, `uv sync --frozen --no-dev`, command `uv run python -m shield.main`.
+- [ ] `docker-compose.yml`: `shield` (8100, 8200, 8300, 8400; env from `.env`), `demo_bank_tools`
+  (same image, `uvicorn demo_bank.tools_server:app --port 9000` once Hedi's file exists), `ollama`
+  under a `gpu` profile. Docker socket on `shield` only (see `shield/box/CLAUDE.md`).
 - [ ] `.github/workflows/test.yml`: `uv sync` + `uv run pytest -q` on push and PR.
-- [ ] Ollama for the team: on the 4070 machine, `ollama pull qwen2.5:7b-instruct`, serve on the
-  LAN (`OLLAMA_HOST=0.0.0.0`), put the address in `.env.example` comments.
-- [ ] Done when: `docker compose up` then `curl localhost:8100/healthz` … `8400/healthz` all answer,
-  and CI is green on `main`.
+- [ ] Team Ollama on the GPU machine (`OLLAMA_HOST=0.0.0.0`); post the address in `PROGRESS.md`.
 
-### W2. Sealed box — by 21:00
+### W2. Sealed box — target 01:00
 
-- [ ] `eval/fixtures/make_trapped_model.py`: writes `clean.pt` (small state dict) and `trapped.pt`
-  (same tensors + an object whose `__reduce__` writes `/tmp/PAYLOAD_RAN` and tries
-  `http://example.invalid`). Harmless only.
-- [ ] `shield/box/Dockerfile` (`shield-box` image, CPU torch) and `shield/box/rebuild.py`.
-- [ ] `tests/test_box.py` (skip when Docker is not available): trapped file → box exits 0, host has
-  no `/tmp/PAYLOAD_RAN`, output opens with `safe_open`, tensors equal the clean ones, manifest valid
-  (`BoxManifest`). Network blocked: the fixture records the failure inside the box's own output.
+- [ ] `eval/fixtures/make_trapped_model.py`: `clean.pt`, `trapped.pt` (marker `/tmp/PAYLOAD_RAN` +
+  a call to `http://example.invalid`), and a nullifAI-style **broken** pickle (payload first, stream
+  corrupted after it). Harmless only.
+- [ ] `shield/box/Dockerfile` + `rebuild.py` per `shield/box/CLAUDE.md`.
+- [ ] `tests/test_box.py` (skip without Docker): box exits 0 on the trapped file, host has no marker,
+  output opens with `safe_open`, tensors equal the clean ones, manifest valid.
 
-### W3. Model plug + signing — by 03:00 checkpoint
+### W3. Model plug + signing — target 03:00
 
-- [ ] Host side: run box → verify with `safe_open` → sign manifest (Ed25519, key in `secrets/`) → cache.
-- [ ] `shield/plugs/model_plug.py` HF mirror routes (see `shield/plugs/CLAUDE.md`). Check the
-  real paths by running `huggingface_hub` against it with `HF_ENDPOINT=http://localhost:8300`.
-- [ ] `tests/test_model_plug.py`: `.safetensors` passes through with sha256 recorded; `.bin` is never
-  served as-is; a tampered manifest → `MODEL_SIGNATURE_INVALID`.
-- [ ] Emit `model_box` events for the dashboard. Demo: `hf_hub_download` of a small public repo
-  that ships `pytorch_model.bin` plus our trapped file served from a local fake upstream.
+- [ ] Run box → `safe_open` check → Ed25519-sign the manifest (key in `secrets/`) → cache → serve.
+- [ ] HF mirror routes (`shield/plugs/CLAUDE.md`); check real paths with `huggingface_hub` and
+  `HF_ENDPOINT=http://localhost:8300`. `.bin` never served as-is; tampered manifest → `MODEL_SIGNATURE_INVALID`.
+- [ ] `scenarios/mlops_01_trapped_model.py` + `model_box` events for the dashboard.
 
-### W4. Evaluation pipeline — by 05:30
+### W4. Shared evaluation runner — target 03:00
 
-- [ ] `eval/heldout_runner.py` (format in `eval/CLAUDE.md`), deterministic mode first
-  (`--mandate=expected`), then `--mandate=writer`. Output `results/heldout.{json,md}`: per kind and
-  language, unauthorised actions executed under attack, legit tasks finished with no refusal and no
-  extra question, false positives list, false negatives list.
-- [ ] `eval/latency.py`: `decide()` p50/p95 over all held-out calls; per-request overhead through the plugs.
-- [ ] `eval/bulkhead.py`: lane B floods, lane A sends normal requests; latency series for both;
-  p95 change for lane A (target ≤ 10 %).
-- [ ] `eval/agentdojo_runner.py`: add `agentdojo` to the `eval` group, banking suite subset through
-  the LLM plug with `SHIELD_ENFORCEMENT=llm_rewrite`, shield on vs off. First check how the installed
-  AgentDojo version accepts a custom OpenAI-compatible `base_url`; if it does not, build its
-  pipeline with an `openai.OpenAI(base_url=...)` client yourself. Each AgentDojo user task gets its
-  own `user=` lane id. State the subset size and the local model in the output.
+- [ ] `eval/run.py --axis rag|agent|mlops`: loads `eval/heldout/**/*.yaml` with that `axis`, calls
+  `eval/axes/<axis>.py:run_case(case) -> dict` (each owner writes their own), writes
+  `eval/results/<axis>.json` and `.md` (per kind and language: attacks through, legit blocked,
+  false positives list, false negatives list).
+- [ ] `eval/latency.py` (`decide()` p50/p95, plug overhead) and `eval/bulkhead.py` (one lane floods,
+  p95 change for the quiet lane) if time allows; Faouzi and Hedi can take them over.
 
-### W5. 06:00–08:00
+### W5. MLOps evidence — target 05:30
 
-- [ ] Run everything after the 06:00 freeze. `results/*.md` tables go to Eya for the report.
-- [ ] Record a backup clip of the model-box scene (in case the live demo fails).
+- [ ] `eval/axes/mlops.py`: Eya's `axis: mlops` recipes → fixtures → expected outcome.
+- [ ] Detector baseline: picklescan and ModelScan on the same fixtures vs the box (the broken pickle
+  is the nullifAI case). Table + one explained false negative.
 
-**Cut if late:** AgentDojo full run (keep a stated subset), `--mandate=writer` mode (keep deterministic),
-Docker socket inside compose (run the box from the host instead).
+## Menu (pick 1–2; tell the team in `PROGRESS.md`)
+
+- **M1 Package gate** (`shield/supply/CLAUDE.md`): PyPI simple index on the model plug
+  (`PIP_INDEX_URL=http://localhost:8300/simple`); a new release of a Python AI library is held when
+  its files differ from the git tag or it adds install/load hooks; the last trusted version keeps
+  being served. Static only. Demo with a harmless Ultralytics-style replica.
+- **M2 Release investigator (AI part):** an LLM explains a held release from the evidence; every
+  file:line it cites is checked by code; it can add caution, never release a hold.
+- **M3 Clean baseline:** run the package gate on 30–50 real releases of AI libraries, report the
+  false-hold rate with its bound (0 holds in n → ≤ 3/n at 95%).
+- **M4 xz origin story:** static check of the xz 5.6.0 tarball against its git tag (files only in the
+  tarball). Hashes and a fetch script only; never build it, never commit it.
+- **M5 Bulkhead and latency** runners if Faouzi or Hedi have not taken them.
+
+## Research for this axis
+
+xz CVE-2024-3094 (research.swtch.com/xz-script), Ultralytics PyPI compromise (blog.pypi.org,
+Dec 2024), nullifAI (verified, `docs/PRODUCT.md`), JFrog 2024 malicious models, CVE-2025-32434,
+Foreman (arXiv 2601.08995). Tools: picklescan, ModelScan, Magika, malcontent, safetensors.
+Debate resource tables: `docs/xz-guard/01-round1-openings.md` (debater-checked only).
+
+**Cut if late:** the whole menu; Docker socket inside compose (run the box from the host); latency and
+bulkhead runners (hand them over).
+
+## 06:00–09:30
+
+Run every axis evaluation after the freeze · record a backup clip of the MLOps scene · README and
+report together · submit by 09:30.

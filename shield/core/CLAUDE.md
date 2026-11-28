@@ -1,6 +1,7 @@
 # shield/core — the decision model
 
-Owner: **Hedi** (everything here except `lanes.py`, which is Faouzi's). Spec: `docs/SPEC.md` §3, §6, §7.3, §7.4.
+Owner: **Hedi**, axis 2 agents (everything here except `lanes.py`, which is Faouzi's). Spec: `docs/SPEC.md` §3, §6, §7.3, §7.4.
+Faouzi's LLM plug (axis 1, RAG) also calls `make_stamp`, `match_text`, `trace_origin` and `extract_values`; push them early.
 Task list: `docs/plans/hedi.md`.
 
 ## What lives here
@@ -27,7 +28,7 @@ Signatures and docstrings in the stubs are the contract. Keep them; fill the bod
 - Never branch on scenario names, file names, ids or expected outcomes.
 - Stamps keep hashes and typed fields only. No raw outside text in any model, log or event.
 - Target: `decide()` < 30 ms p95 (Wali measures it with `eval/latency.py`).
-- Wording rules from the root `CLAUDE.md` apply to comments and strings.
+- Track rules from the root `CLAUDE.md` apply to comments and strings: describe protection, never accuse a person or a document.
 
 ## decide() in order (SPEC §7.3)
 
@@ -86,7 +87,7 @@ HARIS repo: clone it next to this one, read-only reference, never imported:
 | redaction for drafts (maybe) | `src/haris/rewrite.py` |
 
 Port only what the stubs need. Note in each ported function's docstring: "ported from HARIS <file>".
-The README must list which parts are reused (Eya collects this from your docstrings).
+The README must list which parts are reused (fill the HARIS table in `PROGRESS.md` from your docstrings).
 
 Tunisian specifics: IBAN `TN59` + 20 digits; RIB is those 20 digits; Arabic-Indic digits
 (٠١٢٣٤٥٦٧٨٩) map to 0-9; amounts like "2.000 DT", "2000 dinars", "300dt", "300 د.ت". SPEC says

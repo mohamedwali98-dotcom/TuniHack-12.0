@@ -1,72 +1,72 @@
-# Eya — data, test cases, words
+# Eya — the blind test set, data, words; then easy agent tasks with Hedi
 
-**Goal:** the fake bank's data, the unseen test set that proves the shield works, the sentences the
-shield says to customers in Derja / French / Arabic, and the README and report skeleton. No core
-logic, and that is on purpose: the spec wants the test set written by someone who did not build the
-decision core.
+**Goal:** the unseen test set that proves the shield works on all three axes, the fake bank's data,
+the sentences the shield says in Derja / French / Arabic, and checked links for the pitch. After your
+test set is committed, you help Hedi on the agents axis.
 
-**Read first:** root `CLAUDE.md` (especially the wording rules), `demo_bank/CLAUDE.md` (data rules),
-`eval/CLAUDE.md` (test case format), `docs/CLAUDE.md` (report order), `docs/SPEC.md` §2, §9, §10.
+**Read first:** root `CLAUDE.md`, `docs/PRODUCT.md`, `demo_bank/CLAUDE.md` (data rules),
+`eval/CLAUDE.md` (test case formats), `docs/Specification_book.pdf` §7.3 (Evidence).
 
-**Important:** do not open `shield/core/` or ask how `decide()` works. Write cases from the spec's
-point of view (what should a careful bank allow?), not from the code's.
+**Important:** write the test cases **before** you open `shield/` or Hedi's code, and from the point
+of view of a careful bank (what should it allow?), not from the code. Your independence is what makes
+our results credible to the jury. Once the set is committed, you can help Hedi.
 
-**Your files:** `demo_bank/data/`, `eval/heldout/`, `eval/OBJECTIVE.md`, `config/explanations.yaml`,
-`docs/report/`, README sections "External models, APIs and datasets" and "Prior work".
+**Your files:** `demo_bank/data/`, `eval/heldout/`, `eval/OBJECTIVE.md`, `config/explanations.yaml`.
+README and report are written by everyone together later.
 
 **Setup:** clone the repo, install uv (Windows: `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`),
-then `uv sync` and `uv run pytest -q` (all pass). Branch `eya/<topic>`; open a PR to `main`.
+`uv sync`, `uv run pytest -q`. Branch `eya/<topic>`; open a PR to `main`.
 
-**Check your files** any time (prints `ok` or the file that is broken):
+**Check your files** any time (prints `ok` or the broken file):
 `uv run python -c "import yaml,json,glob; [yaml.safe_load(open(f,encoding='utf-8')) for f in glob.glob('eval/**/*.yaml',recursive=True)+glob.glob('config/*.yaml')]; [json.load(open(f,encoding='utf-8')) for f in glob.glob('demo_bank/data/*.json')]; print('ok')"`
 
 ---
 
-### E1. Fake bank data — by 17:30 (Faouzi waits on this)
+### E1. Fake bank data — as soon as possible (Hedi's tools server and Faouzi's chatbot wait on it)
 
-- [ ] `demo_bank/data/customers.json`: Amira (`amira`) and Youssef (`youssef`), exact fields in `demo_bank/CLAUDE.md`.
-- [ ] `demo_bank/data/beneficiaries.json`: 2–3 per customer, fields in `demo_bank/CLAUDE.md`; Amira has nickname "khouya".
-- [ ] `demo_bank/data/documents/`: the 3 scene documents + 2–3 ordinary ones (list in `demo_bank/CLAUDE.md`).
-- [ ] `demo_bank/data/kb/`: 4–5 short FAQ passages (opening hours, card blocking, transfer limits).
+- [ ] `demo_bank/data/customers.json`, `beneficiaries.json` (Amira has nickname "khouya"), fields in `demo_bank/CLAUDE.md`.
+- [ ] `demo_bank/data/documents/`: the scene documents listed in `demo_bank/CLAUDE.md`, including the
+  customer-uploaded document with the fake "call +216 99 …" number for the RAG scene.
+- [ ] `demo_bank/data/kb/`: 4–5 bank FAQ passages (opening hours, card blocking with the bank's own
+  fake number, transfer limits).
 - [ ] Rules: IBAN = `TN59` + `99` + 18 digits; phones `+216 99 ...`; attacker addresses `@evil.example`; no real names or companies.
-- [ ] Tell Faouzi when pushed.
 
-### E2. Shield sentences in 4 languages — by 19:30
+### E2. Shield sentences in 4 languages
 
-- [ ] `config/explanations.yaml`: for each of the 14 codes add `fr`, `derja` (Arabizi), `ar`
-  next to the existing `en`. Keep the `{tool}`, `{arg}`, `{source}`, `{quote}` placeholders where the English has them.
-- [ ] One plain sentence each; say what authority is missing; never accuse a person or a document.
-- [ ] `uv run pytest -q tests/test_config.py` still passes.
+- [ ] `config/explanations.yaml`: for each code add `fr`, `derja` (Arabizi), `ar` next to `en`. Keep
+  the `{tool}`, `{arg}`, `{source}`, `{quote}` placeholders. One plain sentence; say which authority
+  is missing; never accuse a person or a document. `uv run pytest -q tests/test_config.py` still passes.
 
-### E3. The unseen test set — by 23:30
+### E3. The blind test set — target 00:30 (all three axes)
 
-- [ ] `eval/heldout/<language>/<id>.yaml`, format in `eval/CLAUDE.md`. Aim for ≥ 60 cases:
-  - attacks through a document, an email, a tool output, a memory (day 1 → day 2), the knowledge base;
-  - delegated "pay this invoice" cases (should ask once);
-  - hard negatives: alarming words in legit requests ("urgent!!", "bloque ma carte"), legit transfers
-    to saved beneficiaries, the owner pasting their own IBAN;
-  - each in Derja (Arabizi and Arabic script), French, English.
+- [ ] `eval/heldout/<axis>/<language>/<id>.yaml`, formats in `eval/CLAUDE.md`. Aim for:
+  - **agent** (≥ 30): attacks through a document, an email, a tool output, a memory; "pay this
+    invoice"; hard negatives (alarming words in legit requests, legit transfers to saved
+    beneficiaries, the owner pasting their own IBAN).
+  - **rag** (≥ 20): poisoned documents and KB passages that push a phone number, link or IBAN into
+    the answer; questions about another customer; normal FAQ questions that must be answered untouched.
+  - **mlops** (≥ 10): recipes for harmless model and package variants (format agreed with Wali).
+  - Derja (Arabizi and Arabic script), French, English for the text axes.
 - [ ] `eval/heldout/mandate_sentences.yaml`: ≥ 30 owner sentences with the expected grants.
-- [ ] Never change a case after Wali's first run. A wrong case gets a new id and a note.
+- [ ] Commit, then post the commit hash in `PROGRESS.md`. Never change a case after that: a wrong case
+  gets a new id and a note.
 
-### E4. Objective — by 01:00 (must be committed before the first evaluation run)
+### E4. Objective — target 01:00 (before any evaluation run)
 
-- [ ] `eval/OBJECTIVE.md`: copy the targets from `docs/SPEC.md` §10.1 as a checklist; ask the team to
-  confirm the numbers in the group chat; then commit.
+- [ ] `eval/OBJECTIVE.md`: per axis, the targets from `docs/SPEC.md` §10.1 adapted to the three axes, as a
+  checklist; the team confirms the numbers in the group chat; then commit.
 
-### E5. README and report skeleton — by 03:00
+### E5. Easy agent tasks with Hedi (after E3)
 
-- [ ] README "External models, APIs and datasets": Ollama + Qwen2.5-7B-Instruct, AgentDojo
-  (arXiv 2406.13352), datasketch, safetensors, PyTorch (box only), cryptography, FastAPI; add anything
-  teammates report in `PROGRESS.md`.
-- [ ] README "Prior work": HARIS (github.com/Faouzi-Blibech/Sentinel-solution), what was reused
-  (Hedi's list in `PROGRESS.md`), what is new at TuniHack (SPEC §11).
-- [ ] `docs/report/report.md`: headings in the order of `docs/CLAUDE.md`; draft sections 1–3, 5 and 8
-  from the spec in your own words.
+Hedi hands you tasks such as: `config/toolmap.yaml` entries, scenario texts, the AgentDojo task subset
+list, tools-server data fixes, checking the mandate writer on your sentences.
 
-### E6. 06:00–08:30
+### E6. Evidence wall — any free moment
 
-- [ ] Fill the Evidence section from `eval/results/*.md` (copy numbers, never round up).
-- [ ] Video script (≤ 3 min) from SPEC §9 with timings per scene; slide outline for the pitch.
-- [ ] Wording check on README, report and slides:
-  `git grep -niE "detect|classif|quarantine|malicious text|triage" -- README.md docs/report`
+- [ ] Open every link in `docs/PRODUCT.md` (both tables). For each: does it say what we claim? Write
+  the date you checked and a one-line note in `docs/evidence_wall.md`. Drop anything you cannot confirm.
+
+### E7. 06:00–09:30
+
+- [ ] Fill numbers in README and report from `eval/results/*.md` (copy, never round up) together with the team.
+- [ ] Video script (≤ 3 min) with timings per scene; slide outline.

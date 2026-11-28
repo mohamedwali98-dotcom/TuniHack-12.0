@@ -4,37 +4,43 @@ Update your own line when you finish a task or hit a blocker. Newest decisions o
 
 ## Done
 
+- 2026-11-28 20:30 — v2 approach (Faouzi + Claude): B2B finance, three axes (RAG and chatbots, agents,
+  MLOps); `docs/PRODUCT.md` (problem, axes, detection policy, market, research links); context files
+  and plans rewritten per axis; XZ-Guard research moved to `docs/xz-guard/`; spec book in `docs/`.
 - 2026-11-28 15:00 — Foundation (Faouzi + Claude): `pyproject.toml`, all pydantic models, reason codes,
   config files and loaders, `action_hash`, `value_hash`, `lane_id_from_request`, `emit`, `render_explanation`,
-  owner stubs with final signatures, four plugs answering `/healthz` from one process, context files,
-  per-person plans. `uv run pytest -q`: 26 passed.
+  owner stubs with final signatures, four plugs answering `/healthz` from one process, context files.
 
 ## Now / next
 
-| Person | Now | Next checkpoint |
-|---|---|---|
-| Faouzi | F1 tools server | 22:00 scenes 1–2 through both plugs |
-| Hedi | H1 normalise (HARIS port) | 21:00 `decide()` merged, 22:00 tool plug |
-| Wali | W1 Docker + compose + CI | 21:00 sealed box test green |
-| Eya | E1 fake bank data | 17:30 data pushed, 19:30 sentences |
+| Person | Axis | Now | Menu picks (write yours) | Next checkpoint |
+|---|---|---|---|---|
+| Faouzi | RAG and chatbots + LLM ops + dashboard | C1 LLM plug + stamping | | 22:00 first protection passes its tests |
+| Hedi | Agents + agent ops | H0 tools server, H1 normalise | | 22:00 `decide()` PDF case passes |
+| Wali | MLOps + shared ops | W1 compose + CI | | 22:00 CI green |
+| Eya | Blind test set, then agent tasks with Hedi | E1 data, E3 held-out set | | 00:30 held-out set committed (post the hash here) |
 
 ## Blockers / known issues
 
 - Official report template and submission link not received yet.
-- Product name not chosen (codename `shield`).
+- Product name and tagline not chosen (codename `shield`; working tagline in `docs/PRODUCT.md`).
+- New reason codes needed (RAG answer rule, package gate): open `contract:` PRs.
 
 ## Decisions
 
+- v2: product = protection for AI systems in finance; detection only as baseline and early warning
+  (jury-approved 28 Nov). Each owner chooses the depth of their axis (core + menu in their plan).
+- README and report are written by everyone together after the build.
 - All plugs run in one process and share one `LaneManager` (`shield/state.py`).
 - `decide()` is pure; plugs call `LaneManager.record()` after it.
 - `Stamp.value_hashes`, `Lane.owner_value_hashes`, `Mandate.calls_used`, `Mandate.degraded` added to SPEC §6.
 - Unknown tools and tools without `result_origin` are treated as outside.
 
-## Reuse from HARIS (Hedi fills this; Eya copies it to the README)
+## Reuse from HARIS (Hedi fills this)
 
 | HARIS file | Ported into | What |
 |---|---|---|
 
-## External models, APIs, datasets in use (everyone adds; Eya copies to the README)
+## External models, APIs, datasets in use (everyone adds)
 
 - Ollama, Qwen2.5-7B-Instruct (helpers and demo upstream model)

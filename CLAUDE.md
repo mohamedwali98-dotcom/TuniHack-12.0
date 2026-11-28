@@ -1,66 +1,73 @@
 # shield — TuniHack 12.0, Protection track
 
-"Your AI can read anything. It obeys only you." A drop-in protection layer for enterprise AI
-(agents, chatbots with memory, RAG, model downloads). Codename `shield` until the team picks a
-name. Event: ENSI, 28–29 Nov 2026. **Submit by Sunday 09:30.**
+A B2B protection layer for the AI systems a financial company runs, on three axes: RAG and
+chatbots, agents, and MLOps. Working tagline: "AI that works for your bank, never for the attacker."
+Codename `shield` until the team picks a name. Event: ENSI, 28–29 Nov 2026. **Submit by Sunday 09:30.**
 
 This file holds what every task needs. Details live elsewhere:
 
-- Full spec (source of truth): `docs/SPEC.md`. Read only the section your task names.
+- **What we build and why** (overrides SPEC where they differ): `docs/PRODUCT.md`. Read it first.
+- Detailed reference (models, `decide()` order, lanes, model box): `docs/SPEC.md`. Read only the section your task names.
+- Organisers' rules: `docs/Specification_book.pdf`. MLOps research: `docs/xz-guard/`.
 - Your area's rules: the `CLAUDE.md` inside the folder you work in.
 - Your task list: `docs/plans/<your-name>.md`. Team status: `PROGRESS.md`.
 
 ## The principle
 
-Information may enter from anywhere; authority comes only from the owner. Outside content can
-inform the AI but never command it. We make attacks powerless instead of recognising them.
+Information may enter from anywhere; authority comes only from the owner (the bank and its
+customer). Outside content can inform an AI system but never command it. We make attacks powerless
+instead of guessing which text is an attack.
 
 - Every piece of content has an origin: `system` > `owner` > `trusted_tool` > `outside` = `derived` > `unknown`.
-- Only the owner gives orders (user for actions, admin for models and settings).
-- Outside content can be read, summarised and shown, but can never authorise an action or fill a
-  sensitive argument (destination, amount, recipient).
+- Only the owner gives orders (customer for actions, bank admin for models, packages and settings).
+- Outside content can be read, summarised and shown, but can never authorise an action, fill a
+  sensitive argument (destination, amount, recipient) or put a contact detail into an answer.
 - Anything made from outside content stays outside (summaries, memories, rewrites).
+- Data never becomes code: model files are rebuilt in a sealed box; package releases must match their source.
 - One lane per user: an attacked user's AI loses its hands, not its voice; other users are untouched.
-- AI helpers sit only where fooling them grants no power: mandate writer, document rebuilder,
-  tool mapper, explainer. **No model call inside `decide()`.**
+- AI helpers sit only where fooling them grants no power: mandate writer, document rebuilder, tool
+  mapper, explainer, release investigator. **No model call inside `decide()`.**
 
-## Track safety: wording (getting this wrong risks disqualification)
+## Track and detection
 
-We are in Protection. Detection is another track; touching it means disqualification.
-In code comments, UI strings, README, report and slides:
-
-- Never write: detect, detection, flag, classify, malicious text, attack detector, quarantine,
-  restore, incident, triage, scan for vulnerabilities.
-- Write instead: authority missing, not in the mandate, origin: outside, safe mode, hands off,
-  lane, reversible twin, disarm and rebuild, receipt, refused, held for confirmation,
-  returns to full mode.
-- Our AI never judges whether text is an attack.
+- Track: Protection (book §4.4). Asset: AI systems. Keep them confidential, authentic and
+  available, without obstructing legitimate use.
+- The jury approved detection used to prove our protection works better (28 Nov). So detection may
+  be a **baseline** we compare against, or an **early-warning signal** that can only add caution
+  (hold, ask, hands off). It never allows anything; no decision depends on a classifier saying "safe".
+- Describe the product as protection: refused, held, rebuilt, hands off, authority missing, receipt,
+  returns to full mode. Detection words are fine when describing baselines and evaluation.
+- Never accuse a person or a document. Say which authority is missing.
 
 ## Who owns what
 
-| Person | Lane | Owns |
+| Person | Axis | Owns |
 |---|---|---|
-| Faouzi | Agents, LLM plug, lanes, dashboard | `demo_bank/agent.py`, `demo_bank/tools_server.py`, `demo_bank/scenarios/`, `shield/helpers/`, `shield/plugs/llm_plug.py`, `shield/core/lanes.py`, `shield/dashboard/` |
-| Hedi | Decision model (HARIS port) | `shield/core/` except `lanes.py`, `shield/plugs/tool_plug.py` |
-| Wali | Ops and pipeline | `docker-compose.yml`, `Dockerfile*`, `.github/`, `shield/main.py`, `shield/box/`, `shield/plugs/model_plug.py`, `eval/*.py`, `eval/fixtures/` |
-| Eya | Data, test cases, words | `demo_bank/data/`, `eval/heldout/`, `eval/OBJECTIVE.md`, `config/explanations.yaml`, `docs/report/`, README sections she is assigned |
+| Faouzi | RAG and chatbots + LLM ops + dashboard | `shield/plugs/llm_plug.py`, `shield/core/lanes.py`, `shield/helpers/{client,rebuilder,explainer}.py`, `shield/dashboard/`, `demo_bank/agent.py`, `demo_bank/scenarios/rag_*` |
+| Hedi | Agents + agent ops | `shield/core/` except `lanes.py`, `shield/plugs/tool_plug.py`, `shield/helpers/{mandate_writer,tool_mapper}.py`, `demo_bank/tools_server.py`, `demo_bank/scenarios/agent_*` |
+| Wali | MLOps + shared ops | `docker-compose.yml`, `Dockerfile*`, `.github/`, `shield/main.py`, `shield/box/`, `shield/supply/`, `shield/plugs/model_plug.py`, `shield/helpers/investigator.py`, `eval/*.py`, `eval/fixtures/`, `demo_bank/scenarios/mlops_*` |
+| Eya | Blind test set + easy agent tasks with Hedi | `demo_bank/data/`, `eval/heldout/`, `eval/OBJECTIVE.md`, `config/explanations.yaml`; agent tasks Hedi hands her |
+| Everyone, later | README and report | `README.md`, `docs/report/` (written together after the build) |
 
-Edit only files you own. Tests for your code go in `tests/test_<your module>.py`.
+Each owner decides how deep to go on their axis: the plans list a core and a menu. Edit only files
+you own. Tests for your code go in `tests/test_<your module>.py`.
 
 **Shared contracts** (everyone builds against them; change only through a PR whose title starts
 with `contract:` and after the affected owner says yes):
 `shield/core/models.py`, `shield/core/reason_codes.py`, `receipts.action_hash`,
 `normalise.value_hash`, `lanes.lane_id_from_request`, `shield/config.py`, `shield/state.py`,
-`shield/events.py`, `config/toolmap.yaml`, `config/shield.yaml`, `config/budgets.yaml`.
+`shield/events.py`, `config/toolmap.yaml`, `config/shield.yaml`, `config/budgets.yaml`, `.env.example`.
+New reason codes (for example an answer rule or a held package) and new event kinds go through a `contract:` PR.
 
 ## How the pieces fit
 
 ```
-demo_bank agent ──OPENAI_BASE_URL──▶ LLM plug :8100 ──▶ Ollama (upstream model)
-       │                                │  stamps outside text, writes mandates, memory rule
-       └──TOOLS_BASE_URL──▶ tool plug :8200 ──▶ demo_bank tools server :9000
-                                        │  decide(): allow / twin / ask / refuse
-ML team ──HF_ENDPOINT──▶ model plug :8300 ──▶ sealed box (docker, no network) ──▶ signed safetensors
+Bank chatbot / agent ──OPENAI_BASE_URL──▶ LLM plug :8100 ──▶ Ollama          Axis 1 RAG and chatbots
+        │                                  stamps outside text, answer rule, memory rule, mandates
+        └──TOOLS_BASE_URL──▶ tool plug :8200 ──▶ bank tools server :9000      Axis 2 agents
+                                           decide(): allow / twin / ask / refuse
+ML team ──HF_ENDPOINT / PIP_INDEX_URL──▶ model plug :8300 ──▶ Hugging Face / PyPI   Axis 3 MLOps
+                                           sealed box rebuilds pickles; package gate holds bad releases
 All plugs: one process (python -m shield.main), one shared LaneManager (shield/state.py).
 Every decision ──emit()──▶ dashboard :8400 (SSE)
 ```
@@ -84,8 +91,9 @@ Key signatures (stubs exist; owners fill them in):
 - Every emitted reason code exists in `reason_codes.py` (the type system enforces it).
 - Stamps store hashes and typed fields only, never raw outside text.
 - Synthetic data only: fake names, fake RIB/IBAN (bank code `99`), fake phones. No real people.
-- Attack fixtures are harmless: marker files, addresses at `@evil.example`.
-- Measure, don't claim: every latency or memory number in docs comes from `eval/latency.py` output.
+- Attack fixtures are harmless: marker files, addresses at `@evil.example`. Never download, build
+  or install real malicious packages, models or the real xz tarballs; use harmless replicas and hashes.
+- Measure, don't claim: every number in docs comes from a file in `eval/results/`.
 - Small typed modules; pydantic models at every boundary; Windows-friendly (no bash-only scripts
   on the critical path; everything runs via `uv` or `docker compose`).
 - The shield degrades, never crashes: an exception on one call refuses only that call (`SHIELD_DEGRADED`).
@@ -105,7 +113,7 @@ Tests catch real regressions; they are not for looking thorough.
 - Branch per task: `<name>/<topic>` (e.g. `hedi/decide`). Open a PR to `main`; merge when `uv run pytest -q` passes.
 - Pull `main` often; contracts may move.
 - When you finish a task or get blocked, update your row in `PROGRESS.md` in the same PR.
-- Never commit `.env`, keys, `secrets/`, `data/lanes/`, model files.
+- Never commit `.env`, keys, `secrets/`, `data/lanes/`, model files, packages or tarballs.
 - No AI co-author lines in commits or PRs.
 
 ## Commands
@@ -136,15 +144,18 @@ work around it silently.
 
 | Time | Checkpoint |
 |---|---|
-| 22:00 | Demo agent runs through both plugs; the PDF-injected transfer is refused; a legit transfer passes |
-| 03:00 | Lanes + memory demo + model box working; held-out set frozen; `eval/OBJECTIVE.md` committed |
+| 22:00 | Each axis: its first protection passes its own tests (RAG answer rule or stamping; `decide()` PDF case; compose + CI green or box rebuild) |
+| 00:30 | Eya's held-out set frozen and committed (all three axes) |
+| 01:00 | `eval/OBJECTIVE.md` committed (before any evaluation run) |
+| 03:00 | Each axis's demo scene runs through its plug; the dashboard shows all three |
 | 06:00 | Feature freeze. Run evaluation, write the numbers |
 | 08:00 | Video recorded (≤ 3 min) |
-| 09:30 | Submitted: repo public, README complete, external models/APIs/datasets listed |
+| 09:30 | Submitted: repo public, README and report done together, external models/APIs/datasets listed |
 
-Cut order if late (bottom first): tool mapper (I8) → document rebuilder (I9) → streaming → AgentDojo full run (keep subset).
+Cut order if late (bottom first): each plan's menu items → streaming → AgentDojo full run (keep a
+subset) → xz static replay.
 
 ## Open questions (ask the team, never assume)
 
-Product name · official report template and submission link · 5 or 6 minute pitch (plan 5) ·
-reuse of IndabaX starter-kit scenarios (default: no) · final objective numbers.
+Product name · tagline (working one above) · official report template and submission link ·
+5 or 6 minute pitch · who presents.

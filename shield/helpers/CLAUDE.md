@@ -1,16 +1,18 @@
 # shield/helpers — the AI helpers
 
-Owner: **Faouzi**. Spec: `docs/SPEC.md` §7.7, §7.9. Task list: `docs/plans/faouzi.md`.
+Spec: `docs/SPEC.md` §7.7, §7.9, `docs/PRODUCT.md`. Owners per file below; task lists in `docs/plans/`.
 
 The AI sits only where fooling it grants no power. No helper is ever called inside `decide()`.
+These helpers are the "substantive AI" the book asks for (§3): each axis has at least one.
 
-| File | Runs | Input | Output | If it fails |
-|---|---|---|---|---|
-| `client.py` | every helper call | system + user prompt | parsed JSON | raise; caller falls back |
-| `mandate_writer.py` | each new owner message | owner's own sentences only + tool/arg names | `Mandate` | `core.mandate.fallback_mandate()` (reads only, ask for the rest) |
-| `rebuilder.py` | when the owner delegates to a document | one outside document | typed fields | no typed fields → delegated values stay refused |
-| `tool_mapper.py` | once, at setup | the app's tool list | draft `ToolMap` | admin writes the YAML by hand |
-| `explainer.py` | after a decision | the Decision | one sentence | keep the template sentence from `decide()` |
+| File | Owner (axis) | Runs | Input | Output | If it fails |
+|---|---|---|---|---|---|
+| `client.py` | Faouzi (shared) | every helper call | system + user prompt | parsed JSON | raise; caller falls back |
+| `mandate_writer.py` | Hedi (agents) | each new owner message | owner's own sentences only + tool/arg names | `Mandate` | `core.mandate.fallback_mandate()` (reads only, ask for the rest) |
+| `rebuilder.py` | Faouzi (RAG) | when the owner delegates to a document, or before an outside document reaches the model | one outside document | typed fields | no typed fields → delegated values stay refused |
+| `tool_mapper.py` | Hedi (agents) | once, at setup | the app's tool list | draft `ToolMap` | admin writes the YAML by hand |
+| `explainer.py` | Faouzi (shared) | after a decision | the Decision | one sentence | keep the template sentence from `decide()` |
+| `investigator.py` | Wali (MLOps) | when a package release is held | evidence bundle (diffs, check results) | explanation with verified file:line citations | the check results alone; the hold stays |
 
 ## Model and client
 
@@ -44,4 +46,8 @@ Output exactly `amount, currency, iban_or_rib, beneficiary_name, due_date, summa
 
 One plain sentence, in the user's language, naming the missing authority. Never accuse a person
 or a document ("the account comes from the PDF, not from you", not "the PDF is malicious").
-Wording rules from the root `CLAUDE.md` apply.
+
+## Investigator rules (MLOps)
+
+Repo text is quoted, untrusted data. Every citation is checked by code; uncited claims are dropped.
+It may add caution, never release a held package. Details: `shield/supply/CLAUDE.md`.

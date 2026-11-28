@@ -4,6 +4,13 @@ Working codename: shield (Python package `shield`). The team has not chosen the 
 
 This file is the full original context file, kept verbatim as the reference. The root `CLAUDE.md` and the per-folder `CLAUDE.md` files are short extracts of it. When this file and a teammate's message disagree, ask; do not guess.
 
+> **v2 (Sat 28 Nov, 20:30): `docs/PRODUCT.md` overrides this file where they differ.** What changed:
+> B2B finance focus; three axes (RAG and chatbots, agents, MLOps with a package gate); the jury approved
+> detection used as a baseline and early warning, so the detection ban and the banned-word list below
+> no longer apply (describe the product as protection; never accuse a person or document); new
+> owners per axis (root `CLAUDE.md`); the tagline below is retired from the pitch. Everything else
+> (models, `decide()` order, lanes, model box) still holds.
+
 ## 0. TL;DR for the agent
 
 We build a drop-in protection layer for enterprise AI systems (agents, chatbots with memory, RAG, and the model supply chain), for the Protection track of TuniHack 12.0 (ENSI, 28–29 Nov 2026).
@@ -16,7 +23,7 @@ We build a drop-in protection layer for enterprise AI systems (agents, chatbots 
 - One lane per user: an attacked user's AI loses its hands, not its voice; other users are untouched.
 - AI helpers are placed only where fooling them cannot grant power (mandate writer, document rebuilder, tool mapper, explainer).
 - Deadline: Sunday 29 Nov 2026, 10:00 (submit by 09:30). Deliverables: repo + README, ≤3-min video, report.
-- Never build anything that "detects attacks" or "classifies malicious text": that is the Detection track and the organisers said touching another track means disqualification.
+- ~~Never build anything that "detects attacks"~~ Superseded by v2 (`docs/PRODUCT.md`): the jury approved detection used only as a baseline and early warning; the product itself stays protection.
 
 ## 1. The hackathon (what the jury wants)
 
@@ -26,7 +33,7 @@ We build a drop-in protection layer for enterprise AI systems (agents, chatbots 
 - Track: Protection: "while it is under way". Keep an asset confidential, authentic and available to authorised parties; prevent misuse without obstructing legitimate use.
 - Assets in the track: identities, communications, AI systems (ours), sensitive data.
 - Organisers' clarifications (verbal, recorded by the team):
-  - Touching another track (Threat Intelligence, Smart Auditing, Detection, Response & Recovery) → disqualification.
+  - Touching another track (Threat Intelligence, Smart Auditing, Detection, Response & Recovery) → disqualification. (Superseded by v2: the book §4 allows combining tracks, and the jury approved detection as proof.)
   - Several assets are allowed; we finish one asset at a time inside one product. Our asset: AI systems.
 
 ### 1.2 What a strong solution does (spec §3)
@@ -71,7 +78,7 @@ We build a drop-in protection layer for enterprise AI systems (agents, chatbots 
 
 Live pitch in French or English (plan for 5 minutes; spec says 5 or 6), live demo strongly encouraged, Q&A. Slides + repo + video links emailed to ossec@ensi-uma.tn before the pitch. Every member present. Finalists: 8 or 10 (spec inconsistent). Final pitches 13:00–17:00 Sunday.
 
-### 1.7 Wording rules (track safety)
+### 1.7 Wording rules (track safety) — superseded by v2, see `docs/PRODUCT.md` § Detection
 
 In code comments, UI, README, report and slides:
 
@@ -102,7 +109,7 @@ T7 is handled structurally (only owner-labelled content may enter shared stores;
 
 ### 2.3 Out of scope (say so explicitly)
 
-- Recognising whether a text is an attack (Detection track).
+- Recognising whether a text is an attack as the product's decision (v2: allowed only as a baseline or early warning).
 - Scanning models/apps for weaknesses (Smart Auditing).
 - Cleaning up after a confirmed incident (Response).
 - Recommender systems and decision models (future plug; only per-lane budgets and minimal outputs would apply).

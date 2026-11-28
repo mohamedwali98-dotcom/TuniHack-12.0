@@ -1,6 +1,7 @@
 # shield/box — sealed disarm-and-rebuild box for model files
 
-Owner: **Wali**. Spec: `docs/SPEC.md` §7.6. Task list: `docs/plans/wali.md`.
+Owner: **Wali**, axis 3 MLOps. Spec: `docs/SPEC.md` §7.6, `docs/PRODUCT.md`. Task list: `docs/plans/wali.md`.
+Python packages are handled by the package gate in `shield/supply/`, not by this box.
 
 A model file the admin chose is still `outside` until this box has rebuilt it and the shield has
 signed it. Any code hidden in a pickle runs only inside the box: no network, no secrets, a
@@ -33,7 +34,9 @@ so it works on Windows and Linux.
 ## Demo fixture (harmless)
 
 `eval/fixtures/make_trapped_model.py`: a small state dict plus a pickle object whose `__reduce__`
-writes `/tmp/PAYLOAD_RAN` and tries an HTTP request to `http://example.invalid`. Show on camera:
+writes `/tmp/PAYLOAD_RAN` and tries an HTTP request to `http://example.invalid`. Also a
+nullifAI-style broken pickle (payload first, stream corrupted after it): picklescan missed this kind
+in 2025, and it is the case where the box beats the detector baseline. Show on camera:
 marker exists only inside the box tmpfs, the network call fails, the host has no marker, the rebuilt
 model gives the same outputs as the clean weights (compare tensors with `torch.equal` inside a test
 container, or numpy on the host via `safe_open(..., framework="numpy")`).
