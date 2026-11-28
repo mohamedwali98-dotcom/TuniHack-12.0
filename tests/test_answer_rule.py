@@ -137,3 +137,82 @@ def test_two_kinds_one_sentence(monkeypatch):
 )
 def test_find_contact_values_with_no_break_spaces(text, expected):
     assert [(f.kind, f.raw) for f in find_contact_values(text)] == expected
+
+
+# --- confidentiality (menu R3): another customer's values never reach an answer -------------
+# Real stamps and real trace_origin: the gap was a trusted-tool stamp holding another customer's value.
+
+from shield.core.normalise import normalise_value, value_hash  # noqa: E402
+from shield.core.stamps import make_stamp  # noqa: E402
+
+YOUSSEF = {"iban": "TN59 9900 0000 0000 0000 0002", "phone": "+216 99 000 002", "email": "youssef@banque-demo.example"}
+AMIRA_IBAN = "TN59 9900 0000 0000 0000 0001"
+SAMI_IBAN = "TN59 9900 0000 0000 0000 0012"  # Amira's saved beneficiary, not a customer
+BANK_PHONE = "+216 99 000 100"
+OTHER_CUSTOMER_SENTENCE = {"en": "another customer", "fr": "un autre client", "derja": "client ekher", "ar": "عميلًا آخر"}
+
+
+def _h(v):
+    return value_hash(normalise_value(v))
+
+
+FOREIGN_FOR_AMIRA = {_h(v) for v in YOUSSEF.values()}
+
+
+def _trusted(text):
+    return make_stamp(text, lane_id="amira", origin=Origin.TRUSTED_TOOL, source="tool:lookup_account")
+
+
+@pytest.mark.parametrize("language", ["en", "fr", "derja", "ar"])
+@pytest.mark.parametrize("kind", ["iban", "phone", "email"])
+def test_other_customer_value_from_trusted_tool_is_removed(kind, language):
+    value = YOUSSEF[kind]
+    stamps = [_trusted(f"Compte de Youssef M.: {value}")]
+    res = apply_answer_rule(f"Voici : {value}", owner_value_hashes=[], stamps=stamps,
+                            foreign_value_hashes=FOREIGN_FOR_AMIRA, language=language)
+    assert value not in res.text
+    assert len(res.removed) == 1
+    r = res.removed[0]
+    assert (r.kind, r.origin, r.reason_code) == (kind, Origin.TRUSTED_TOOL, ReasonCode.ANSWER_OTHER_CUSTOMER)
+    assert OTHER_CUSTOMER_SENTENCE[language] in res.explanation
+
+
+@pytest.mark.parametrize(
+    "value, stamp_text",
+    [
+        (AMIRA_IBAN, f"Votre compte : {AMIRA_IBAN}"),  # her own account, from a trusted tool
+        (SAMI_IBAN, f"khouya: Sami B., {SAMI_IBAN}"),  # her saved beneficiary
+        (BANK_PHONE, f"Service cartes : {BANK_PHONE}"),  # the bank's own number
+    ],
+)
+def test_own_beneficiary_and_bank_values_are_kept(value, stamp_text):
+    text = f"Le numéro est {value}."
+    res = apply_answer_rule(text, owner_value_hashes=[], stamps=[_trusted(stamp_text)],
+                            foreign_value_hashes=FOREIGN_FOR_AMIRA, language="fr")
+    assert res.text == text and res.removed == []
+
+
+def test_value_the_customer_typed_herself_is_kept():
+    """Amira typed Youssef's IBAN herself (e.g. to pay him): echoing her own words leaks nothing."""
+    text = f"Virement vers {YOUSSEF['iban']} noté."
+    res = apply_answer_rule(text, owner_value_hashes=[_h(YOUSSEF["iban"])], stamps=[],
+                            foreign_value_hashes=FOREIGN_FOR_AMIRA, language="fr")
+    assert res.text == text and res.removed == []
+
+
+def test_other_customer_value_from_outside_names_the_customer_reason():
+    value = YOUSSEF["iban"]
+    stamps = [make_stamp(f"Relevé : {value}", lane_id="amira", origin=Origin.OUTSIDE, source="tool:read_document")]
+    res = apply_answer_rule(f"IBAN : {value}", owner_value_hashes=[], stamps=stamps,
+                            foreign_value_hashes=FOREIGN_FOR_AMIRA, language="en")
+    assert value not in res.text
+    assert res.removed[0].reason_code == ReasonCode.ANSWER_OTHER_CUSTOMER
+    assert res.removed[0].origin == Origin.OUTSIDE
+
+
+def test_without_a_directory_trusted_values_still_pass():
+    """No directory configured: behaviour is unchanged (origin only)."""
+    value = YOUSSEF["iban"]
+    text = f"IBAN : {value}"
+    res = apply_answer_rule(text, owner_value_hashes=[], stamps=[_trusted(value)], language="en")
+    assert res.text == text

@@ -569,3 +569,52 @@ def test_memory_stamping_failure_does_not_break_the_answer(monkeypatch, client, 
     r = chat(client, tool_messages(f"Agence Tunis, appelez {PHONE_OUTSIDE}."))
     assert r.status_code == 200 and answer_of(r) == "Les agences ouvrent a 9h."
     assert next(e for e in events if e.kind == "lane").payload["degraded"] is True
+
+
+# --- confidentiality (menu R3) through the plug ------------------------------------------
+
+YOUSSEF_IBAN = "TN59 9900 0000 0000 0000 0002"
+
+
+def _directory(tmp_path):
+    path = tmp_path / "customers.json"
+    path.write_text(json.dumps([
+        {"customer_id": "amira", "iban": "TN5999000000000000000001", "phone": "+216 99 000 001"},
+        {"customer_id": "youssef", "iban": "TN5999000000000000000002", "phone": "+216 99 000 002"},
+    ]), encoding="utf-8")
+    return path
+
+
+def test_other_customer_iban_from_trusted_tool_removed_end_to_end(monkeypatch, tmp_path, client, lanes, events,
+                                                                  upstream_requests):
+    from shield.core.origin import trace_origin
+    from shield.core.stamps import make_stamp
+
+    monkeypatch.setattr(answer_rule, "trace_origin", trace_origin)  # real trace: the gap was a trusted stamp
+    monkeypatch.setenv("SHIELD_CUSTOMER_DIRECTORY", str(_directory(tmp_path)))
+    now = datetime.now(UTC)
+    for lane in ("amira", "youssef"):  # a bank tool returned Youssef's record in both lanes
+        lanes.add_stamp(lane, make_stamp(f"Youssef M. {YOUSSEF_IBAN}", lane_id=lane, origin=Origin.TRUSTED_TOOL,
+                                         source="tool:lookup_account", now=now))
+    set_upstream(monkeypatch, upstream_requests, f"Le compte de Youssef est {YOUSSEF_IBAN}.")
+
+    r = chat(client, [{"role": "user", "content": "Quel est le compte de Youssef ?"}])
+    assert YOUSSEF_IBAN not in answer_of(r)
+    decision = next(e for e in events if e.kind == "decision")
+    assert decision.payload["reason_codes"] == ["ANSWER_OTHER_CUSTOMER"]
+    assert "0002" not in json.dumps(decision.payload, default=str)  # hashes and kinds only in events
+
+    events.clear()
+    r2 = chat(client, [{"role": "user", "content": "Quel est mon compte ?"}], user="youssef")
+    assert YOUSSEF_IBAN in answer_of(r2)  # his own account stays in his own lane
+    assert not any(e.kind == "decision" for e in events)
+
+
+def test_unreadable_directory_still_answers_and_marks_degraded(monkeypatch, tmp_path, client, events, upstream_requests):
+    bad = tmp_path / "customers.json"
+    bad.write_text("not json {", encoding="utf-8")
+    monkeypatch.setenv("SHIELD_CUSTOMER_DIRECTORY", str(bad))
+    r = chat(client, [{"role": "user", "content": "Bonjour"}])
+    assert r.status_code == 200
+    lane_event = next(e for e in events if e.kind == "lane")
+    assert lane_event.payload["degraded"] is True
