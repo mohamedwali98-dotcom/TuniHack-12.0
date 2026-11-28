@@ -6,22 +6,33 @@ Faouzi). This module holds the deterministic parts the decision core and plugs n
 
 from __future__ import annotations
 
-from datetime import datetime
+import hashlib
+import uuid
+from datetime import datetime, timezone
 
 from shield.core.models import Language, Mandate
 
 
 def owner_text_hash(owner_text: str) -> str:
     """sha256 hex of the owner's sentence(s), for Mandate.owner_text_hash."""
-    raise NotImplementedError("Hedi")
+    return hashlib.sha256(owner_text.encode("utf-8")).hexdigest()
 
 
 def fallback_mandate(*, lane_id: str, owner_text: str, language: Language = "mixed", now: datetime | None = None) -> Mandate:
     """Helper LLM down (SPEC §7.9): no grants, degraded=True, owner_quote = first 200 chars.
     decide() then answers ASK [SHIELD_DEGRADED] for consequential tools; reads still pass."""
-    raise NotImplementedError("Hedi")
+    return Mandate(
+        mandate_id=uuid.uuid4().hex,
+        lane_id=lane_id,
+        owner_text_hash=owner_text_hash(owner_text),
+        owner_quote=owner_text[:200],
+        language=language,
+        grants=[],
+        created_at=now or datetime.now(timezone.utc),
+        degraded=True,
+    )
 
 
 def is_expired(mandate: Mandate, turns_since_created: int) -> bool:
     """True once turns_since_created >= mandate.expires_after_turns."""
-    raise NotImplementedError("Hedi")
+    return turns_since_created >= mandate.expires_after_turns

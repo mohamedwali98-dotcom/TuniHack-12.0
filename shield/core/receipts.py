@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from shield.core.models import Decision, Mandate, Receipt
@@ -21,4 +21,10 @@ def action_hash(tool: str, args: Mapping[str, Any]) -> str:
 
 def make_receipt(decision: Decision, mandate: Mandate | None, now: datetime | None = None) -> Receipt:
     """Receipt for an executed action; owner_quote comes from the mandate ("" when there is none)."""
-    raise NotImplementedError("Hedi")
+    return Receipt(
+        decision_id=decision.decision_id,
+        action_hash=decision.action_hash,
+        owner_quote=mandate.owner_quote if mandate else "",
+        executed_at=now or datetime.now(timezone.utc),
+        verdict=decision.verdict,
+    )
