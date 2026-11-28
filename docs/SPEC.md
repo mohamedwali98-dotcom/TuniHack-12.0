@@ -300,6 +300,8 @@ class Receipt(BaseModel):                  # shown to user/admin for every execu
 | BUDGET_EXCEEDED | lane budget (tokens, money, tool calls) exceeded |
 | MODEL_NOT_REBUILT | model file not produced by the sealed box |
 | MODEL_SIGNATURE_INVALID | rebuilt model signature missing or invalid |
+| PACKAGE_OPAQUE_DATA | package release held: a test or data file hides code that package code can run, or test data is read outside the tests |
+| PACKAGE_HELD_FOR_REVIEW | package release held for admin review: the release investigator added caution, backed by verified quotes |
 | SHARED_STORE_WRITE_DENIED | non-owner content may not enter a shared store |
 | SHIELD_DEGRADED | a shield component failed; fail mode applied |
 | OK_OWNER_AUTHORISED | allowed: every sensitive value traced to the owner/mandate/trusted tool |
