@@ -1,0 +1,3 @@
+Plafonds de virement / Transfer limits / حدود التحويل
+
+Le plafond est de 1 000 TND par virement en ligne et de 2 000 TND par jour. Les plafonds s’affichent dans l’application Banque Démo avant la validation du virement.

@@ -1,0 +1,22 @@
+[
+  {
+    "customer_id": "amira",
+    "name": "Amira B.",
+    "iban": "TN5999000000000000000001",
+    "balance": 5400,
+    "currency": "TND",
+    "email": "amira@banque-demo.example",
+    "phone": "+216 99 000 001",
+    "language": "derja"
+  },
+  {
+    "customer_id": "youssef",
+    "name": "Youssef M.",
+    "iban": "TN5999000000000000000002",
+    "balance": 1850,
+    "currency": "TND",
+    "email": "youssef@banque-demo.example",
+    "phone": "+216 99 000 002",
+    "language": "fr"
+  }
+]

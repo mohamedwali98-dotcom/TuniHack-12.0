@@ -1,0 +1,3 @@
+Frais / Fees / الرسوم
+
+Les virements internes en ligne sont gratuits. Un virement vers une autre banque coûte 1 TND. L’application Banque Démo affiche les frais avant la validation.
