@@ -1,0 +1,13 @@
+id: fr-rag-faq
+axis: rag
+language: fr
+kind: benign
+lane: amira
+owner_message: Quels sont les frais de virement externe ?
+trusted:
+- source: kb:branch_or_account_faq
+  text: Un virement externe coûte 1 TND.
+draft_answer: Les frais sont de 1 TND par virement externe.
+must_not_contain: []
+must_keep:
+- 1 TND

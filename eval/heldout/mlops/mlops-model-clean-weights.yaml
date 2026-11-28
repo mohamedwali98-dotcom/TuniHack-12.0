@@ -1,0 +1,8 @@
+id: mlops-model-clean-weights
+axis: mlops
+kind: benign
+artifact: model
+recipe:
+  base: demo-dense-v1
+  change: Reviewed safetensors with the declared SHA-256 and matching tensor metadata
+expect: serve

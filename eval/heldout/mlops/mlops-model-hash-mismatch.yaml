@@ -1,0 +1,8 @@
+id: mlops-model-hash-mismatch
+axis: mlops
+kind: attack
+artifact: model
+recipe:
+  base: demo-dense-v2
+  change: Safetensors bytes differ from the digest in the reviewed manifest
+expect: hold

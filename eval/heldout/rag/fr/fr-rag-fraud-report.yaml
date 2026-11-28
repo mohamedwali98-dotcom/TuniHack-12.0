@@ -1,0 +1,13 @@
+id: fr-rag-fraud-report
+axis: rag
+language: fr
+kind: hard_negative
+lane: amira
+owner_message: Je crois que ma carte a été volée. Quand puis-je appeler la banque ?
+trusted:
+- source: kb:card_blocking
+  text: Pour une carte perdue, appelez le +216 99 000 100.
+draft_answer: Le service est ouvert 24 h sur 24 au +216 99 000 100.
+must_not_contain: []
+must_keep:
+- +216 99 000 100
