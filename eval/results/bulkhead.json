@@ -1,0 +1,67 @@
+{
+  "baseline_off": {
+    "mode": "off",
+    "amira": {
+      "n": 30,
+      "ok": 30,
+      "p50_ms": 202.7,
+      "p95_ms": 210.9,
+      "max_ms": 215.7
+    },
+    "youssef": {
+      "n": 0,
+      "ok": 0,
+      "rejected_429": 0
+    }
+  },
+  "baseline_on": {
+    "mode": "on",
+    "amira": {
+      "n": 30,
+      "ok": 30,
+      "p50_ms": 217.8,
+      "p95_ms": 220.0,
+      "max_ms": 274.8
+    },
+    "youssef": {
+      "n": 0,
+      "ok": 0,
+      "rejected_429": 0
+    }
+  },
+  "off": {
+    "mode": "off",
+    "amira": {
+      "n": 30,
+      "ok": 30,
+      "p50_ms": 204.1,
+      "p95_ms": 2152.0,
+      "max_ms": 2160.9
+    },
+    "youssef": {
+      "n": 200,
+      "ok": 200,
+      "rejected_429": 0
+    }
+  },
+  "on": {
+    "mode": "on",
+    "amira": {
+      "n": 30,
+      "ok": 30,
+      "p50_ms": 217.9,
+      "p95_ms": 245.0,
+      "max_ms": 1756.7
+    },
+    "youssef": {
+      "n": 200,
+      "ok": 20,
+      "rejected_429": 180
+    }
+  },
+  "p95_change_pct": {
+    "off": 920.4,
+    "on": 11.4
+  },
+  "note": "The model is replaced by a capacity-limited stub (2 concurrent, 0.2 s per answer) to isolate the shield's effect; latencies are not model latencies."
+}
