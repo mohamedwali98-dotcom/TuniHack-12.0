@@ -17,7 +17,7 @@ Update your own line when you finish a task or hit a blocker. Newest decisions o
 |---|---|---|---|---|
 | Faouzi | RAG and chatbots + LLM ops + dashboard | Done on `faouzi/rag-axis`: LLM plug (stamping, budgets, answer rule), LaneManager, helper client, demo agent, dashboard v1, RAG eval adapter, scene script. Live run waits on Hedi's stamps/origin/normalise, Eya's data, an Ollama model | R7 pasted-block rule (done); dashboard redesigned (HARIS structure, statement look, system switcher, lanes sidebar) | 03:00 RAG scene through the plug |
 | Hedi | Agents + agent ops | H0 tools server, H1 normalise | | 22:00 `decide()` PDF case passes |
-| Wali | MLOps + shared ops | W1 compose + CI | | 22:00 CI green |
+| Wali | MLOps + shared ops | W1 compose + CI. Prototype on `wali/supply-test-files`: package gate reads test/data files (decodes compressed and base64 layers), holds when data hides code or test data is read outside tests; release investigator (local Qwen3 4B) can only add caution, quotes verified (`shield/supply/DESIGN.md`) | M1 (check P3 for test/data files) + M2 investigator. Needs a `contract:` PR for `PACKAGE_OPAQUE_DATA`, `PACKAGE_HELD_FOR_REVIEW` | 22:00 CI green |
 | Eya | Blind test set, then agent tasks with Hedi | E1 demo-bank fixtures ready | | E3 held-out set |
 
 ## Blockers / known issues
@@ -44,3 +44,4 @@ Update your own line when you finish a task or hit a blocker. Newest decisions o
 ## External models, APIs, datasets in use (everyone adds)
 
 - Ollama, Qwen2.5-7B-Instruct (helpers and demo upstream model)
+- Qwen3-4B-Instruct-2507 via Ollama (`qwen3:4b-instruct-2507-q4_K_M`): release investigator (Wali)
