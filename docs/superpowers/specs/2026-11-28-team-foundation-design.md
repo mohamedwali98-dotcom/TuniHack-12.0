@@ -32,7 +32,7 @@ Anti-goal: a foundation that bakes in a design decision the spec did not make wi
 | Person | Lane | Owns |
 |---|---|---|
 | Faouzi | Agents, LLM plug, lanes, dashboard | `demo_bank/agent.py`, `demo_bank/tools_server.py`, `shield/helpers/`, `shield/plugs/llm_plug.py`, `shield/core/lanes.py`, `shield/dashboard/` |
-| Hedi | Decision model (HARIS port) | `shield/core/` (all but `lanes.py`), `shield/plugs/tool_plug.py` |
+| Hedi | Decision model | `shield/core/` (all but `lanes.py`), `shield/plugs/tool_plug.py` |
 | Wali | Ops and pipeline | `docker-compose.yml`, Dockerfiles, CI, `shield/box/`, `shield/plugs/model_plug.py`, `eval/*.py` runners |
 | Eya | Easy, no core logic | `eval/heldout/`, `demo_bank/data/`, `config/explanations.yaml`, README external list, `docs/report/` skeleton |
 

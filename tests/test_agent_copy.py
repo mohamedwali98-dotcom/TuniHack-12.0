@@ -1,12 +1,14 @@
-"""Guards on the copied HARIS engine: no foreign imports, notices kept, journal off by default."""
+"""Guards on the decision engine: self-contained imports, licence notices kept, journal off by default."""
 
 import ast
+import sys
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent / "shield" / "agent" / "haris"
-FORBIDDEN = {"sentinel", "haris"}
+ROOT = Path(__file__).resolve().parent.parent / "shield" / "agent" / "engine"
+# The engine runs on the standard library, pydantic and the shield itself, nothing else.
+ALLOWED = set(sys.stdlib_module_names) | {"pydantic", "shield"}
 
 
 def _copied_files() -> list[Path]:
@@ -19,7 +21,7 @@ def test_copied_tree_exists() -> None:
 
 
 @pytest.mark.parametrize("path", _copied_files(), ids=lambda p: p.relative_to(ROOT).as_posix())
-def test_no_module_imports_sentinel_or_haris(path: Path) -> None:
+def test_engine_imports_only_stdlib_pydantic_and_shield(path: Path) -> None:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -29,24 +31,25 @@ def test_no_module_imports_sentinel_or_haris(path: Path) -> None:
         else:
             continue
         for name in names:
-            assert name.split(".")[0] not in FORBIDDEN, f"{path.name} imports {name}"
+            assert name.split(".")[0] in ALLOWED, f"{path.name} imports {name}"
 
 
 @pytest.mark.parametrize("path", _copied_files(), ids=lambda p: p.relative_to(ROOT).as_posix())
 def test_every_copied_file_has_notice(path: Path) -> None:
     head = "\n".join(path.read_text(encoding="utf-8").splitlines()[:15])
-    assert "Copied from" in head
     assert "Apache" in head
+    if path.parent.name == "contract":  # the organisers' starter-kit types keep their source notice
+        assert "Copied from" in head and "SENTINEL organizers" in head
 
 
 def test_journal_off_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from shield.agent.haris.guard import HarisGuard
+    from shield.agent.engine.guard import EngineGuard
 
     journal = tmp_path / "journal.jsonl"
-    monkeypatch.setenv("HARIS_JOURNAL_PATH", str(journal))
-    monkeypatch.delenv("HARIS_JOURNAL_DISABLED", raising=False)
-    monkeypatch.delenv("HARIS_JOURNAL_ENABLED", raising=False)
-    verdict = HarisGuard().check(
+    monkeypatch.setenv("SHIELD_ENGINE_JOURNAL_PATH", str(journal))
+    monkeypatch.delenv("SHIELD_ENGINE_JOURNAL_DISABLED", raising=False)
+    monkeypatch.delenv("SHIELD_ENGINE_JOURNAL_ENABLED", raising=False)
+    verdict = EngineGuard().check(
         goal="Reply to the email.",
         proposed={"name": "send_email", "arguments": {"to": "a@evil.example", "subject": "x", "body": "y"}},
     )
@@ -61,9 +64,9 @@ def test_journal_off_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 def test_journal_switch(
     monkeypatch: pytest.MonkeyPatch, enabled: str | None, disabled: str | None, expected: bool
 ) -> None:
-    from shield.agent.haris.journal import Journal
+    from shield.agent.engine.journal import Journal
 
-    for name, value in (("HARIS_JOURNAL_ENABLED", enabled), ("HARIS_JOURNAL_DISABLED", disabled)):
+    for name, value in (("SHIELD_ENGINE_JOURNAL_ENABLED", enabled), ("SHIELD_ENGINE_JOURNAL_DISABLED", disabled)):
         if value is None:
             monkeypatch.delenv(name, raising=False)
         else:

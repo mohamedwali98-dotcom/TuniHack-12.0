@@ -569,3 +569,11 @@ def test_memory_stamping_failure_does_not_break_the_answer(monkeypatch, client, 
     r = chat(client, tool_messages(f"Agence Tunis, appelez {PHONE_OUTSIDE}."))
     assert r.status_code == 200 and answer_of(r) == "Les agences ouvrent a 9h."
     assert next(e for e in events if e.kind == "lane").payload["degraded"] is True
+
+
+def test_upstream_rate_limit_says_busy_not_down(monkeypatch, client, upstream_requests):
+    """Live run 2026-11-29: the model provider's 429 reached the customer as "not answering"."""
+    set_upstream(monkeypatch, upstream_requests, handler=lambda request: httpx.Response(429, json={"error": "x"}))
+    r = chat(client, [{"role": "user", "content": "x"}])
+    assert r.status_code == 429
+    assert r.json()["error"]["type"] == "upstream_rate_limited" and "busy" in r.json()["error"]["message"]

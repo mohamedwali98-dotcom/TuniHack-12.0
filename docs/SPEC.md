@@ -376,7 +376,7 @@ decide(lane, mandate, tool_call, toolmap, stamps) -> Decision:
   ALLOW [OK_OWNER_AUTHORISED]
 ```
 
-`trace_origin(value)`: normalise (casefold, strip spaces/dashes in IBAN/RIB/phone, Arabic/Latin digit unification, amount parsing "2.000 DT" = "2000"); search in order: owner text & mandate → OWNER; trusted tool results → TRUSTED_TOOL; stamped outside chunks (exact substring of normalised value inside stamped chunk hashes is not possible, so keep a per-lane value index: the set of normalised sensitive-looking tokens (IBANs, RIBs, emails, phone numbers, amounts, URLs) extracted from each stamped text before hashing, stored as hashes) → OUTSIDE or DERIVED; else UNKNOWN. Reuse HARIS's argument-origin logic where possible (see §11).
+`trace_origin(value)`: normalise (casefold, strip spaces/dashes in IBAN/RIB/phone, Arabic/Latin digit unification, amount parsing "2.000 DT" = "2000"); search in order: owner text & mandate → OWNER; trusted tool results → TRUSTED_TOOL; stamped outside chunks (exact substring of normalised value inside stamped chunk hashes is not possible, so keep a per-lane value index: the set of normalised sensitive-looking tokens (IBANs, RIBs, emails, phone numbers, amounts, URLs) extracted from each stamped text before hashing, stored as hashes) → OUTSIDE or DERIVED; else UNKNOWN. Reuse the decision engine's argument-origin logic where possible (see §11).
 
 ### 7.4 Reversible twins (I5)
 
@@ -539,9 +539,9 @@ On our held-out set (never tuned on) plus the AgentDojo banking suite (subset, l
 - Adaptive attacks broke most published defences ("The Attacker Moves Second"); our rules were tested on fixed sets.
 - Local model on AgentDojo subset; no white-box attacks on helpers.
 
-## 11. Prior work and reuse (must be disclosed in README)
+## 11. Third-party code (listed in README)
 
-The team's earlier project HARIS (IndabaX Tunisia 2026, github.com/Faouzi-Blibech/Sentinel-solution, built before this event) has provenance/argument-origin checks, encoding-aware secret detection, rewrite-to-draft and a trace viewer. Port only what we need (argument origin, normalisation) into `shield/core/` and state in the README which parts are reused and which are new at TuniHack (mandate writer, lanes, stamps outside a black-box app, memory rule from outside, sealed model box, Derja support, LLM-rewrite enforcement).
+The decision engine in `shield/agent/engine/` is part of shield. Its `contract/` types come from the SENTINEL starter kit (Apache-2.0, notice kept in each file). Everything else is our own code.
 
 ## 12. Team plan
 

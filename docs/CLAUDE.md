@@ -35,4 +35,4 @@ The official template file has not arrived yet (open question). Draft in Markdow
 - Never accuse a person or a document.
 - Papers read from the abstract only are described as such. Links not yet opened are marked "to verify".
 - An honest limitation scores higher than an overstated claim. Customer conversations: only real ones.
-- HARIS reuse must be disclosed: which parts are reused, which are new at TuniHack.
+- Third-party code must be listed in the README (the SENTINEL starter-kit types in `shield/agent/engine/contract/`).

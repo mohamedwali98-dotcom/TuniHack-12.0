@@ -340,7 +340,11 @@ async def chat_completions(request: Request) -> JSONResponse:
         if not isinstance(data, dict):
             raise ValueError("unexpected upstream body")
     except Exception as exc:  # noqa: BLE001 - down, slow, error status or garbage: same plain answer
-        log.warning("upstream failed: %s", type(exc).__name__)
+        status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+        log.warning("upstream failed: %s status=%s", type(exc).__name__, status)
+        if status == 429:
+            return _error(429, "The model service is busy right now. Please try again in a few seconds.",
+                          "upstream_rate_limited")
         return _error(502, "The model service is not answering right now. Please try again in a moment.",
                       "upstream_unavailable")
 

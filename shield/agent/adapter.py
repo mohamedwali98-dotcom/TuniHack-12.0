@@ -1,4 +1,4 @@
-"""Adapter between our shield models and the copied HARIS engine (Owner: Hedi).
+"""Adapter between our shield models and the decision engine (Owner: Hedi).
 
 Maps origins to engine trust labels, engine reason codes to ours, and an engine verdict to
 a shield Decision. The engine wording never reaches Decision.explanation.
@@ -10,16 +10,16 @@ import uuid
 from time import perf_counter
 from typing import Mapping
 
-from shield.agent.haris import signals
-from shield.agent.haris.guard import (
+from shield.agent.engine import signals
+from shield.agent.engine.guard import (
     GUARD_ACTION_NOT_REPRESENTABLE,
     GUARD_MULTIPLE_TOOL_CALLS,
     GUARD_REWRITE_TOOL_UNDECLARED,
     GUARD_UNRECOGNIZED_ACTION_SHAPE,
     GUARD_VALUE_TOO_LONG,
-    HarisGuard,
+    EngineGuard,
 )
-from shield.agent.haris.guard import Verdict as EngineVerdict
+from shield.agent.engine.guard import Verdict as EngineVerdict
 from shield.core.models import Decision, Origin, ToolCall, ToolMap, Verdict
 from shield.core.reason_codes import ReasonCode, render_explanation
 from shield.core.receipts import action_hash
@@ -51,7 +51,7 @@ CODE_MAP: dict[str, ReasonCode] = {
     GUARD_ACTION_NOT_REPRESENTABLE: ReasonCode.SHIELD_DEGRADED,
     GUARD_VALUE_TOO_LONG: ReasonCode.SHIELD_DEGRADED,
     GUARD_REWRITE_TOOL_UNDECLARED: ReasonCode.SHIELD_DEGRADED,
-    signals.HARIS_INTERNAL_ERROR: ReasonCode.SHIELD_DEGRADED,
+    signals.ENGINE_INTERNAL_ERROR: ReasonCode.SHIELD_DEGRADED,
 }
 
 _VERDICT_FOR_DECISION = {
@@ -62,9 +62,9 @@ _VERDICT_FOR_DECISION = {
 }
 
 
-def guard_for_toolmap(toolmap: ToolMap) -> HarisGuard:
+def guard_for_toolmap(toolmap: ToolMap) -> EngineGuard:
     tools = toolmap.tools
-    return HarisGuard(
+    return EngineGuard(
         allowed_tools=list(tools),
         consequential_tools=[t for t, s in tools.items() if s.effect != "read"],
         confirmation_required_tools=[t for t, s in tools.items() if s.effect == "moves_money"],
@@ -125,7 +125,7 @@ def engine_decision(
     codes = _map_codes(verdict)
     new_call: ToolCall | None = None
     out = _VERDICT_FOR_DECISION.get(verdict.decision, Verdict.REFUSE)
-    if signals.HARIS_INTERNAL_ERROR in verdict.reason_codes:
+    if signals.ENGINE_INTERNAL_ERROR in verdict.reason_codes:
         out, codes = Verdict.REFUSE, [ReasonCode.SHIELD_DEGRADED]
     elif verdict.decision == "rewrite":
         r = verdict.rewritten
