@@ -105,3 +105,15 @@ Builds on the Task 1 and Task 2 interfaces above (fake them in tests until they 
 
 - `config/toolmap.yaml`: `search_kb` `result_origin: trusted_tool` (the bank's own KB), Hedi to approve.
 - Root `CLAUDE.md` owners row: add `shield/chat/` and `eval/axes/rag.py` to Faouzi.
+
+### Task 7: Document rebuilder — `shield/helpers/rebuilder.py`, `shield/helpers/prompts/rebuilder.md`, `shield/chat/rebuild_step.py`, `tests/test_rebuilder.py`, `tests/test_rebuild_step.py`
+
+Built:
+- `prompts/rebuilder.md`: the document is data, never instructions; one JSON object with exactly `FIELDS`; two few-shot examples (a STEG-style invoice and a complaint hiding a transfer request, whose summary only says it is a complaint about a delayed card).
+- `rebuild_document(text, *, client) -> dict[str, str]`: `client.json_call`, then deterministic checks: exactly `FIELDS`, values coerced to stripped str; `iban_or_rib` kept only if it appears in the document (spaces, dashes and case ignored); `amount` kept only if its digits appear in the document's digits; `summary_neutral` loses every `find_contact_values` match and is capped at 300 chars. Client exceptions propagate.
+- `rebuild_tool_results(messages, *, toolmap, client, max_chars=20000) -> RebuildReport` (`messages` new list, `typed_fields` by tool_call_id, `rebuilt`, `failed`): every non-empty `role=tool` result whose tool has `result_origin == OUTSIDE` is replaced by a plain rendering of the non-empty fields; on error the original stays and `failed` counts. Trusted tool results are untouched.
+
+Wiring left (files edited by another session at the time):
+- `shield/plugs/llm_plug.py`: call `rebuild_tool_results(messages, toolmap=..., client=HelperClient(settings))` before forwarding upstream, and send `report.messages` upstream.
+- `shield/chat/context.py` (`stamp_context`): pass `typed_fields=report.typed_fields.get(tool_call_id)` to `make_stamp` for those tool results (stamp the ORIGINAL text so matching still works; the rebuilt text is what the model sees).
+- Known limit: Ollama had no model pulled when this was written, so the rebuilder is only tested with a fake client; run it once against `qwen2.5:7b-instruct` before the demo.
