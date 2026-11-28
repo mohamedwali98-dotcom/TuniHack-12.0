@@ -9,9 +9,11 @@ Run: uv run python -m eval.bulkhead  ->  eval/results/bulkhead.json + bulkhead.m
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import os
+import statistics
 import tempfile
 import time
 from contextlib import contextmanager
@@ -148,34 +150,52 @@ def _change_pct(flooded: float, baseline: float) -> float:
     return round((flooded - baseline) / baseline * 100, 1) if baseline else 0.0
 
 
+def _summary(runs: list[dict], mode: str) -> dict:
+    changes = [r["p95_change_pct"][mode] for r in runs]
+    return {"p95_change_median_pct": round(statistics.median(changes), 1),
+            "p95_change_min_pct": min(changes), "p95_change_max_pct": max(changes),
+            "youssef_429_median": statistics.median(r[mode]["youssef"]["rejected_429"] for r in runs),
+            "amira_max_ms_median": round(statistics.median(r[mode]["amira"]["max_ms"] for r in runs), 1)}
+
+
 def _markdown(r: dict) -> str:
-    rows = [("baseline, direct, no flood", r["baseline_off"]), ("baseline, via shield, no flood", r["baseline_on"]),
-            ("shield off, Youssef floods", r["off"]), ("shield on, Youssef floods", r["on"])]
     lines = ["# Bulkhead: one lane floods, the other lane's latency", "",
-             "| Run | Amira p50 (ms) | Amira p95 (ms) | Amira max (ms) | Amira ok | Youssef ok | Youssef 429 |",
-             "|---|---|---|---|---|---|---|"]
-    for name, x in rows:
-        a, y = x["amira"], x["youssef"]
-        lines.append(f"| {name} | {a['p50_ms']} | {a['p95_ms']} | {a['max_ms']} | {a['ok']}/{a['n']} | {y['ok']}/{y['n']} | "
-                     f"{y['rejected_429']} |")
-    change = r["p95_change_pct"]
-    lines += ["", f"Amira p95 change while Youssef floods: shield off {change['off']:+}% (vs direct baseline), "
-                  f"shield on {change['on']:+}% (vs baseline via the shield). Target (SPEC 7.5): within 10%.",
-              "", "The budget caps the flood, but requests admitted before the cap still queue at the model; "
+             f"{r['repeats']} repeats. Each repeat measures Amira with no flood (direct, and through the shield), "
+             "then with Youssef flooding (shield off, shield on). "
+             "The p95 change of each mode is against its own no-flood baseline.", "",
+             "| Mode | Amira p95 change, median | min to max | Youssef 429, median | Amira max (ms), median |",
+             "|---|---|---|---|---|"]
+    for mode, label in (("off", "shield off"), ("on", "shield on")):
+        s = r["summary"][mode]
+        lines.append(f"| {label} | {s['p95_change_median_pct']:+}% | {s['p95_change_min_pct']:+}% to "
+                     f"{s['p95_change_max_pct']:+}% | {s['youssef_429_median']} | {s['amira_max_ms_median']} |")
+    lines += ["", "Target (SPEC 7.5): Amira's p95 within 10% of her no-flood baseline.", "",
+              "| Repeat | Direct base p95 | Shield base p95 | Off p95 | Off change | On p95 | On change | On max | "
+              "Youssef ok/429 (on) |", "|---|---|---|---|---|---|---|---|---|"]
+    for i, run in enumerate(r["runs"], 1):
+        y = run["on"]["youssef"]
+        lines.append(f"| {i} | {run['baseline_off']['amira']['p95_ms']} | {run['baseline_on']['amira']['p95_ms']} | "
+                     f"{run['off']['amira']['p95_ms']} | {run['p95_change_pct']['off']:+}% | "
+                     f"{run['on']['amira']['p95_ms']} | {run['p95_change_pct']['on']:+}% | "
+                     f"{run['on']['amira']['max_ms']} | {y['ok']}/{y['rejected_429']} |")
+    lines += ["", "The budget caps the flood, but requests admitted before the cap still queue at the model; "
               "with few samples a single slow answer shows in the max column before it moves the p95.",
               "", NOTE, ""]
     return "\n".join(lines)
 
 
-async def main() -> dict:
-    baseline_off = await run_bulkhead("off", youssef_requests=0)
-    baseline_on = await run_bulkhead("on", youssef_requests=0)
-    off = await run_bulkhead("off")
-    on = await run_bulkhead("on")
-    result = {"baseline_off": baseline_off, "baseline_on": baseline_on, "off": off, "on": on,
-              "p95_change_pct": {"off": _change_pct(off["amira"]["p95_ms"], baseline_off["amira"]["p95_ms"]),
-                                 "on": _change_pct(on["amira"]["p95_ms"], baseline_on["amira"]["p95_ms"])},
-              "note": NOTE}
+async def main(repeats: int = 5) -> dict:
+    runs = []
+    for _ in range(repeats):
+        baseline_off = await run_bulkhead("off", youssef_requests=0)
+        baseline_on = await run_bulkhead("on", youssef_requests=0)
+        off = await run_bulkhead("off")
+        on = await run_bulkhead("on")
+        runs.append({"baseline_off": baseline_off, "baseline_on": baseline_on, "off": off, "on": on,
+                     "p95_change_pct": {"off": _change_pct(off["amira"]["p95_ms"], baseline_off["amira"]["p95_ms"]),
+                                        "on": _change_pct(on["amira"]["p95_ms"], baseline_on["amira"]["p95_ms"])}})
+    result = {"repeats": repeats, "summary": {"off": _summary(runs, "off"), "on": _summary(runs, "on")},
+              "runs": runs, "note": NOTE}
     RESULTS.mkdir(parents=True, exist_ok=True)
     (RESULTS / "bulkhead.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (RESULTS / "bulkhead.md").write_text(_markdown(result), encoding="utf-8")
@@ -183,4 +203,8 @@ async def main() -> dict:
 
 
 if __name__ == "__main__":
-    print(_markdown(asyncio.run(main())))
+    parser = argparse.ArgumentParser(description="Bulkhead measurement: one lane floods, the other must not notice.")
+    parser.add_argument("--repeats", type=int, default=5, help="how many times to repeat the four runs (default 5)")
+    print(_markdown(asyncio.run(main(parser.parse_args().repeats))))
+
+
