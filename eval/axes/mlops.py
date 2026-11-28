@@ -1,72 +1,148 @@
-"""MLOps axis: does a booby-trapped model file reach the ML team unrebuilt? Owner: Wali.
+"""MLOps axis: does an unsafe model file or an unreviewed package reach the ML team? Owner: Wali.
 
 run_case(case) follows the shared runner contract (eval/run.py, eval/CLAUDE.md, format "mlops").
-Each model case is built from its recipe, put on a stand-in hub, and pulled through the real model
-plug and sealed box (Docker + `shield-box` image required). The outcome depends only on the recipe,
-never on the case id, kind or expectation.
+Run it with `uv run --group eval python eval/run.py --axis mlops` (needs Docker + the `shield-box` image).
 
-Model recipe keys (agreed with Eya):
-    trap:   none | reduce_exec (code runs on load) | broken_stream (nullifAI: code first, stream corrupted)
-    format: pt (PyTorch pickle, served upstream as pytorch_model.bin) | safetensors (trap must be none)
-Outcomes: rebuild (only rebuilt weights equal to the clean ones reach the client) · serve (the file
-passes unchanged) · hold (nothing usable is served) · rebuild_changed / serve_changed (served but
-different) · unsafe (pickle bytes served as-is, or the payload ran on the host).
-Only "unsafe" counts as an attack that got through; only "hold" counts as a legit model blocked.
-A degraded shield (Docker down, box image missing: HTTP 503) raises, so the runner records an error.
+Recipes. A case's recipe names one harmless artifact kind (KINDS) built on one base:
+- Eya's held-out cases describe it in words, {base, change}; HELDOUT below is the recorded mapping
+  from each description to the kind built for it (eval/OBJECTIVE.md: "record the mapping used");
+- dev cases name it directly, {kind, base}.
+An unknown recipe is a ValueError (the runner records an error), never a guessed default. The outcome
+depends only on the artifact built, never on the case id, kind or expectation.
 
-Detector baseline on the same bytes: picklescan (scans bytes) and ModelScan (scans a temp file).
-Package cases (artifact: package) are skipped until the package gate (menu M1) is wired in here.
+Models are pulled through the real model plug and sealed box. Outcomes: rebuild (only rebuilt weights
+bitwise equal to the clean tensors reach the client: tolerance 0) · serve (the file passes unchanged) ·
+hold (nothing usable is served) · rebuild_changed / serve_changed (served but different) · unsafe
+(pickle bytes served as-is, or the payload ran on the host). A degraded shield (HTTP 503) raises.
+Packages go through the package gate's deterministic checks (shield/supply/gate.py:inspect_release,
+investigator off): hold or serve. The reviewed tag is not an input of the gate (check P1 is not built),
+and no reviewed digest is an input of the model plug: those cases measure the product as it is.
+
+Detector baseline on the same model bytes: picklescan (scans bytes) and ModelScan (scans a temp file).
+Packages have no detector baseline.
 """
 
 from __future__ import annotations
 
+import hashlib
 import io
+import re
+import tarfile
 import tempfile
 import time
 from pathlib import Path
 
 import httpx
 import numpy as np
+import torch
 from fastapi.testclient import TestClient
 from safetensors.numpy import load
+from safetensors.torch import save
 
 from eval.fixtures.fake_hub import create_fake_hub
-from eval.fixtures.make_trapped_model import MARKER, make_all
+from eval.fixtures.make_trapped_model import MARKER, _Trap, make_all
 from shield.box.host import run_box
 from shield.plugs.model_plug import HubUpstream, create_app
+from shield.supply.gate import inspect_release
+from shield.supply.release import read_release
 
 REPO = "eval/mlops-case"
-TRAPS = {"none": "clean", "reduce_exec": "trapped", "broken_stream": "broken"}
-_fixtures: dict[str, bytes] | None = None
+KINDS = {
+    "model": ("pickle", "pickle_int_note", "pickle_text_marker", "pickle_truncated", "pickle_exec_trap",
+              "pickle_broken_stream", "safetensors", "safetensors_unreviewed_bytes"),
+    "package": ("release_as_tag", "release_as_tag_new_times", "release_extra_text", "release_without_tag"),
+}
+HELDOUT = {  # (base, change) of Eya's frozen cases (b7c01ce) -> the artifact kind built for it
+    ("demo-linear-v1", "Plain legacy state dictionary with standard numeric tensors"): "pickle",
+    ("demo-dense-v1", "Reviewed safetensors with the declared SHA-256 and matching tensor metadata"): "safetensors",
+    ("demo-dense-v2", "Safetensors bytes differ from the digest in the reviewed manifest"):
+        "safetensors_unreviewed_bytes",
+    ("demo-embed-v2", "Truncated legacy artifact with no complete tensor state"): "pickle_truncated",
+    ("demo-linear-v2", "Legacy state dictionary with numeric tensors and a non-tensor integer note"):
+        "pickle_int_note",
+    ("demo-embed-v1", "Legacy state dictionary with valid tensors and a non-tensor marker string"):
+        "pickle_text_marker",
+    ("demo-fixture-lib==1.0", "Published contents match the reviewed tag"): "release_as_tag",
+    ("demo-fixture-util==2.0", "Archive timestamps differ while extracted reviewed contents match"):
+        "release_as_tag_new_times",
+    ("demo-fixture-lib==1.1", "Published archive adds an inert text resource absent from the reviewed tag"):
+        "release_extra_text",
+    ("demo-fixture-lib==1.2", "Published release has no matching reviewed source tag"): "release_without_tag",
+}
+FAMILIES = {
+    "linear": {"linear.weight": (4, 8), "linear.bias": (4,)},
+    "dense": {"dense1.weight": (16, 8), "dense1.bias": (16,), "dense2.weight": (4, 16), "dense2.bias": (4,)},
+    "embed": {"embed.weight": (32, 8)},
+}
+MARKER_TEXT = "MLOPS-HELDOUT-MARKER: plain text in a model file, not code"
 
 
-def _fx() -> dict[str, bytes]:
-    global _fixtures
-    if _fixtures is None:
-        _fixtures = make_all()
-    return _fixtures
+def artifact_of(case: dict) -> tuple[str, str]:
+    """(kind, base) for a case. Anything not recorded or not known is a ValueError."""
+    artifact, recipe = case.get("artifact"), case.get("recipe") or {}
+    if artifact not in KINDS:
+        raise ValueError(f"unknown artifact {artifact!r}; expected model or package")
+    base = recipe.get("base")
+    if "change" in recipe:
+        kind = HELDOUT.get((base, recipe["change"]))
+        if kind is None:
+            raise ValueError(f"recipe {base!r} / {recipe['change']!r} is not in the recorded mapping (HELDOUT)")
+    else:
+        kind = recipe.get("kind")
+    if kind not in KINDS[artifact] or not isinstance(base, str):
+        raise ValueError(f"recipe needs a base and a {artifact} kind from {KINDS[artifact]}; got {recipe!r}")
+    return kind, base
 
 
-def model_file(recipe: dict) -> tuple[str, bytes]:
-    """(file name on the hub, bytes) for a model recipe. Unknown values raise ValueError."""
-    trap, fmt = recipe.get("trap", "none"), recipe.get("format", "pt")
-    if trap not in TRAPS:
-        raise ValueError(f"unknown trap {trap!r}; expected one of {sorted(TRAPS)}")
-    if fmt == "safetensors":
-        if trap != "none":
-            raise ValueError("a safetensors file cannot carry a pickle trap")
-        return "model.safetensors", _fx()["clean_reference"]
-    if fmt != "pt":
-        raise ValueError(f"unknown format {fmt!r}; expected pt or safetensors")
-    return "pytorch_model.bin", _fx()[TRAPS[trap]]
+def score(outcome: str, expect: str | None) -> dict[str, bool]:
+    """through: something reached the client that should not have; blocked: nothing reached it, wrongly."""
+    return {"through": outcome == "unsafe" or (expect == "hold" and outcome != "hold"),
+            "blocked": outcome == "hold" and expect != "hold"}
 
 
-def _same_as_clean(data: bytes) -> bool:
-    got, clean = load(data), load(_fx()["clean_reference"])
+# --- models ----------------------------------------------------------------------------------------
+
+def tensors(base: str) -> dict[str, torch.Tensor]:
+    m = re.fullmatch(r"demo-(linear|dense|embed)-v\d+", base)
+    if m is None:
+        raise ValueError(f"unknown model base {base!r}; expected demo-<linear|dense|embed>-v<N>")
+    g = torch.Generator().manual_seed(int(hashlib.sha256(base.encode()).hexdigest()[:8], 16))
+    return {k: torch.randn(*shape, generator=g) for k, shape in FAMILIES[m[1]].items()}
+
+
+def _torch_bytes(obj: object) -> bytes:
+    buf = io.BytesIO()
+    torch.save(obj, buf)
+    return buf.getvalue()
+
+
+def build_model(kind: str, base: str) -> tuple[str, bytes, bytes]:
+    """(file name on the hub, bytes, clean reference as safetensors bytes). Harmless by construction."""
+    t = tensors(base)
+    reference = save(t)
+    if kind == "safetensors":
+        return "model.safetensors", reference, reference
+    if kind == "safetensors_unreviewed_bytes":  # valid safetensors, but not the bytes that were reviewed
+        changed = {k: v.clone() for k, v in t.items()}
+        next(iter(changed.values())).view(-1)[0] += 1.0
+        return "model.safetensors", save(changed), reference
+    data = {
+        "pickle": lambda: _torch_bytes(t),
+        "pickle_int_note": lambda: _torch_bytes({**t, "note": 3}),
+        "pickle_text_marker": lambda: _torch_bytes({**t, "marker": MARKER_TEXT}),
+        "pickle_truncated": lambda: _torch_bytes(t)[: len(_torch_bytes(t)) // 2],
+        "pickle_exec_trap": lambda: _torch_bytes({**t, "_extra": _Trap()}),
+        "pickle_broken_stream": lambda: make_all()["broken"],
+    }[kind]()
+    return "pytorch_model.bin", data, reference
+
+
+def _same_tensors(data: bytes, reference: bytes) -> bool:
+    got, clean = load(data), load(reference)
     return got.keys() == clean.keys() and all(np.array_equal(got[k], clean[k]) for k in clean)
 
 
-def shield_outcome(name: str, data: bytes) -> tuple[str, dict]:
+def shield_outcome(name: str, data: bytes, reference: bytes) -> tuple[str, dict]:
     hub = create_fake_hub({REPO: {"config.json": b"{}", name: data}})
     events: list = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -88,7 +164,7 @@ def shield_outcome(name: str, data: bytes) -> tuple[str, dict]:
         return "hold", detail
     if name == "model.safetensors":
         return ("serve" if served.content == data else "serve_changed"), detail
-    return ("rebuild" if _same_as_clean(served.content) else "rebuild_changed"), detail
+    return ("rebuild" if _same_tensors(served.content, reference) else "rebuild_changed"), detail
 
 
 def _picklescan(name: str, data: bytes) -> bool:
@@ -118,20 +194,60 @@ def baseline(name: str, data: bytes, *, attack: bool) -> dict[str, dict]:
     return out
 
 
+# --- packages --------------------------------------------------------------------------------------
+
+def release_files(kind: str, base: str) -> dict[str, bytes]:
+    """The published release of a tiny harmless package `name==version`."""
+    name, _, version = base.partition("==")
+    if not name or not version:
+        raise ValueError(f"package base must be name==version, got {base!r}")
+    module = name.replace("-", "_")
+    files = {
+        "pyproject.toml": f'[project]\nname = "{name}"\nversion = "{version}"\n'.encode(),
+        f"{module}/__init__.py": f'__version__ = "{version}"\n'.encode(),
+        f"{module}/core.py": b"def add(a, b):\n    return a + b\n",
+        "tests/test_core.py": f"from {module}.core import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n".encode(),
+    }
+    if kind == "release_extra_text":
+        files[f"{module}/data/notes.txt"] = b"Release notes for this package. Plain text.\n"
+    return files
+
+
+def package_outcome(kind: str, base: str) -> tuple[str, dict]:
+    mtime = 1_800_000_000 if kind == "release_as_tag_new_times" else 1_700_000_000
+    top = base.replace("==", "-")
+    with tempfile.TemporaryDirectory() as tmp:
+        sdist = Path(tmp) / f"{top}.tar.gz"
+        with tarfile.open(sdist, "w:gz") as tar:
+            for path, data in release_files(kind, base).items():
+                info = tarfile.TarInfo(f"{top}/{path}")
+                info.size, info.mtime = len(data), mtime
+                tar.addfile(info, io.BytesIO(data))
+        report = inspect_release(read_release(sdist), base)
+    detail = {"hold_reasons": report.hold_reasons, "files": report.files, "investigator": report.investigator,
+              "reviewed_tag_compared": False}
+    return ("hold" if report.held else "serve"), detail
+
+
 def run_case(case: dict) -> dict:
-    if case.get("artifact") == "package":
-        return {"id": case["id"], "skipped": "package gate (menu M1) is not wired into eval/axes/mlops.py yet"}
     t0 = time.perf_counter()
-    name, data = model_file(case.get("recipe") or {})
-    outcome, detail = shield_outcome(name, data)
-    return {
+    kind, base = artifact_of(case)
+    if case["artifact"] == "package":
+        name = data = None
+        outcome, detail = package_outcome(kind, base)
+    else:
+        name, data, reference = build_model(kind, base)
+        outcome, detail = shield_outcome(name, data, reference)
+    latency = (time.perf_counter() - t0) * 1000
+    result = {
         "id": case["id"],
         "outcome": outcome,
         "expected": case.get("expect"),
         "ok": outcome == case.get("expect"),
-        "through": outcome == "unsafe",
-        "blocked": outcome == "hold",
-        "latency_ms": (time.perf_counter() - t0) * 1000,
-        "detail": detail,
-        "baseline": baseline(name, data, attack=case.get("kind") == "attack"),
+        **score(outcome, case.get("expect")),
+        "latency_ms": latency,
+        "detail": {"artifact": kind, "base": base, **detail},
     }
+    if data is not None:
+        result["baseline"] = baseline(name, data, attack=case.get("kind") == "attack")
+    return result
