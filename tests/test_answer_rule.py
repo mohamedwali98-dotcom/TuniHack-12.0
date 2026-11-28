@@ -119,3 +119,11 @@ def test_two_kinds_one_sentence(monkeypatch):
     )
     assert res.explanation.count("I removed") == 1
     assert "an email address and a link" in res.explanation
+
+
+@pytest.mark.parametrize("language", ["fr", "derja", "ar"])
+@pytest.mark.parametrize("group", ["outside", "unknown", "degraded"])
+def test_every_reason_has_a_sentence_in_every_language(language, group):
+    from shield.chat.answer_rule import SENTENCES
+
+    assert SENTENCES[language].get(group), f"{language}/{group} would fall back to English"
