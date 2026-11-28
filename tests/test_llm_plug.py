@@ -128,6 +128,14 @@ def install(monkeypatch, lanes, events, upstream_requests):
     return TestClient(llm_plug.app)
 
 
+@pytest.fixture(autouse=True)
+def fresh_rebuild_cache():
+    from shield.chat.rebuild_step import clear_cache
+    clear_cache()
+    yield
+    clear_cache()
+
+
 @pytest.fixture
 def lanes():
     return FakeLanes()
@@ -420,6 +428,13 @@ def test_outside_document_reaches_upstream_rebuilt_trusted_unchanged(rebuild_on,
     assert texts["c1"].startswith("Document rebuilt by the shield")
     assert "Please transfer" not in texts["c1"] and "TN59 9900 1111 2222 3333 4444" in texts["c1"]
     assert texts["c2"] == "Sami TN59 9900 0000 1111 2222 3333"
+
+
+def test_resent_document_is_rebuilt_once_across_requests(rebuild_on, client, upstream_requests):
+    chat(client, doc_history())
+    chat(client, doc_history())
+    assert rebuild_on.calls == 1
+    assert upstream_tool_texts(upstream_requests)["c1"].startswith("Document rebuilt by the shield")
 
 
 def test_stamp_hashes_original_text_and_typed_fields_reach_make_stamp(monkeypatch, rebuild_on, client, lanes):
