@@ -44,7 +44,7 @@ Per call (SPEC §7.2): resolve lane → `decide()` → ALLOW: forward to `SHIELD
 ASK: keep the pending call keyed by `action_hash`, return
 `{"status": "needs_confirmation", "action_hash": ..., "explanation": ...}` · REFUSE: return
 `{"status": "refused", "reason_codes": [...], "explanation": ...}` with HTTP 200 (the agent keeps talking).
-`/confirm/{action_hash}` runs that exact pending call once, then `lanes.owner_confirmed(lane)`.
+`/confirm/{action_hash}` runs the held call once and does not change the lane mode; `/lanes/{id}/full-mode` (owner key) returns the lane to full mode.
 Stamp every tool result with the toolmap's `result_origin` via `lanes.add_stamp` before returning it.
 
 ## Model plug (Wali) — Hugging Face mirror + PyPI index

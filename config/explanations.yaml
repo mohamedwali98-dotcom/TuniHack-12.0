@@ -39,6 +39,11 @@ CONFIRM_OUTSIDE_INSTRUCTION:
   fr: "Veuillez confirmer cette action ({tool}) : un contenu que j’ai lu contenait des instructions, et vous seul pouvez donner des ordres."
   derja: "Thabbetli el 3amaliya ({tool}): fama klem fih awamer fi 7aja qrit-ha, w enti barka elli ta3ti el awamer."
   ar: "يرجى تأكيد هذا الإجراء ({tool}): احتوى محتوى قرأته على تعليمات، وأنت وحدك من يصدر الأوامر."
+CONFIRM_EXTRA_CAUTION:
+  en: "Please confirm this {tool}: an extra safety check asks for your confirmation before I act."
+  fr: "Veuillez confirmer cette action ({tool}) : un contrôle de sécurité supplémentaire demande votre confirmation avant que j’agisse."
+  derja: "Thabbetli el 3amaliya ({tool}): fama controle de sécurité zeyed y7eb ta2kidek 9bal ma na3mel 7aja."
+  ar: "يرجى تأكيد هذا الإجراء ({tool}): يطلب فحص أمان إضافي تأكيدك قبل أن أتصرف."
 LANE_HANDS_OFF:
   en: "Safe mode is on, so I saved this as a draft you can release yourself."
   fr: "En mode protégé, votre action reste en brouillon jusqu’à ce que vous la validiez."

@@ -81,6 +81,17 @@ def test_typed_field_set_when_value_in_typed_fields():
     assert trace(IBAN_SPACED, stamps=[s2]).typed_field is None
 
 
+def test_typed_stamp_wins_over_an_earlier_untyped_stamp():
+    """Two live outside stamps hold the value (the tool plug's untyped one first, the rebuilder's typed one
+    second): the typed one is returned, so a delegated value can reach ASK."""
+    untyped = stamp(Origin.OUTSIDE, [IBAN_SPACED], sid="untyped")
+    typed = stamp(Origin.OUTSIDE, [IBAN_SPACED], sid="typed", typed={"iban_or_rib": IBAN_SPACED})
+    t = trace(IBAN_SPACED, stamps=[untyped, typed])
+    assert (t.origin, t.stamp_id, t.typed_field) == (Origin.OUTSIDE, "typed", "iban_or_rib")
+    # no typed stamp at all: the first one is kept
+    assert trace(IBAN_SPACED, stamps=[untyped]).stamp_id == "untyped"
+
+
 def test_expired_stamp_is_unknown():
     s = stamp(Origin.TRUSTED_TOOL, [IBAN_SPACED], ttl=timedelta(0))  # expires exactly now: not live
     assert trace(IBAN_SPACED, stamps=[s]).origin == Origin.UNKNOWN

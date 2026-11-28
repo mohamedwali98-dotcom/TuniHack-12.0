@@ -16,7 +16,7 @@ Update your own line when you finish a task or hit a blocker. Newest decisions o
 | Person | Axis | Now | Menu picks (write yours) | Next checkpoint |
 |---|---|---|---|---|
 | Faouzi | RAG and chatbots + LLM ops + dashboard | Done on `faouzi/rag-axis`: LLM plug (stamping, budgets, answer rule), LaneManager, helper client, demo agent, dashboard v1, RAG eval adapter, scene script. Live run waits on Hedi's stamps/origin/normalise, Eya's data, an Ollama model | R7 pasted-block rule (done); dashboard redesigned (HARIS structure, statement look, system switcher, lanes sidebar) | 03:00 RAG scene through the plug |
-| Hedi | Agents + agent ops | Done on `agents/core-values`: H0 tools server, H1 normalise, H2 stamps, H3 origin (+ `trace_free_text`), H4 mandate, receipts, mandate writer. Now: HARIS engine port + agent ops (`docs/superpowers/plans/2026-11-28-hedi-agents-axis.md`) | | 03:00 agent scenes through the tool plug |
+| Hedi | Agents + agent ops | Done on `agents/haris-port`: HARIS engine copied into `shield/agent/haris/` (runs on 3.11), adapter, agent ops (engine per lane, strictest check wins, held calls, mandate/twin as confirmation), `decide()` hands-off fix, tool plug :8200 (owner-key /confirm, /lanes/{id}/full-mode, per-lane lock, events), agent scenes, `eval/axes/agent.py`. Contract PRs #12 (merged), #16. Data fix PR #17 | Demo needs: Faouzi's agent prompt + customer_id fix; a model that follows the complaint order (gpt-oss-20b 1/2) | 03:00 agent scenes through the tool plug |
 | Wali | MLOps + shared ops | W1 compose + CI. Prototype on `wali/supply-test-files`: package gate reads test/data files (decodes compressed and base64 layers), holds when data hides code or test data is read outside tests; release investigator (local Qwen3 4B) can only add caution, quotes verified (`shield/supply/DESIGN.md`) | M1 (check P3 for test/data files) + M2 investigator. Needs a `contract:` PR for `PACKAGE_OPAQUE_DATA`, `PACKAGE_HELD_FOR_REVIEW` | 22:00 CI green |
 | Eya | Blind test set, then agent tasks with Hedi | E1 data ready; E3 set frozen at `b7c01ce74055b7b43ea0f3195610341a28adc6f1` | | E4 evaluation targets and E5 agent handoff |
 
@@ -42,6 +42,9 @@ Update your own line when you finish a task or hit a blocker. Newest decisions o
 |---|---|---|
 | `src/haris/encodings.py` `normalize()` | `shield/core/normalise.py` `strip_hidden`, `normalise_text` | hidden-character and Unicode cleanup (adapted: separators kept) |
 | `src/haris/secrets.py` `extract_tainted_values` | `shield/core/normalise.py` `extract_values` | idea only (pick tokens by shape); regexes new, Tunisian formats |
+| `src/haris/*` (engine, minus `service.py`, `defense.py`, dashboard) | `shield/agent/haris/` | copied whole, imports renamed, journal off by default; each file header says what changed |
+| SENTINEL starter kit `core/actions.py`, `core/provenance.py`, `defenses/interface.py` (commit dd2e5fe) | `shield/agent/haris/contract/` | copied with notice; types the engine needs |
+| HARIS tests covering copied modules | `tests/haris/` | re-pointed; kit-corpus and HTTP tests skipped with a reason |
 
 ## External models, APIs, datasets in use (everyone adds)
 
