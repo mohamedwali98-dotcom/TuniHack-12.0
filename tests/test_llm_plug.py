@@ -1,0 +1,364 @@
+"""LLM plug tests. Hedi's functions (make_stamp, match_text, trace_origin, extract_values, write_mandate,
+fallback_mandate) are faked with the plan's interfaces; lanes are a fake following Task 1, plus one test
+against the real LaneManager."""
+
+import json
+import re
+from datetime import datetime, timedelta, timezone
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from shield.chat import answer_rule
+from shield.chat import context as ctx
+from shield.config import Settings, load_toolmap
+from shield.core.lanes import LaneManager
+from shield.core.models import Lane, Mandate, Origin, OriginTrace, Stamp, StampMatch
+from shield.core.normalise import value_hash
+from shield.core.reason_codes import ReasonCode
+from shield.plugs import llm_plug
+from shield.state import ShieldState
+
+UTC = timezone.utc
+PHONE_OUTSIDE = "+216 99 666 777"
+PHONE_TRUSTED = "+216 99 000 100"
+
+
+class FakeLanes:
+    """Follows the Task 1 interface (get, stamps, add_stamp, mark_seen, set_mandate, charge_tokens)."""
+
+    def __init__(self, tokens_per_min=20000):
+        self.budget = tokens_per_min
+        self.stamps_by: dict[str, list[Stamp]] = {}
+        self.seen: set[tuple[str, str]] = set()
+        self.mandates: dict[str, Mandate] = {}
+        self.hashes: dict[str, list[str]] = {}
+        self.tokens: dict[str, int] = {}
+        self.set_mandate_calls: list[tuple] = []
+
+    def get(self, lane_id, now=None):
+        return Lane(lane_id=lane_id, active_mandate=self.mandates.get(lane_id),
+                    owner_value_hashes=list(self.hashes.get(lane_id, [])))
+
+    def stamps(self, lane_id, now=None):
+        return list(self.stamps_by.get(lane_id, []))
+
+    def add_stamp(self, lane_id, stamp):
+        self.stamps_by.setdefault(lane_id, []).append(stamp)
+
+    def mark_seen(self, lane_id, key):
+        if (lane_id, key) in self.seen:
+            return False
+        self.seen.add((lane_id, key))
+        return True
+
+    def set_mandate(self, lane_id, mandate, owner_value_hashes):
+        self.set_mandate_calls.append((lane_id, mandate, list(owner_value_hashes)))
+        if mandate is not None:
+            self.mandates[lane_id] = mandate
+        merged = self.hashes.setdefault(lane_id, [])
+        merged.extend(h for h in owner_value_hashes if h not in merged)
+
+    def charge_tokens(self, lane_id, tokens, now=None):
+        if self.tokens.get(lane_id, 0) + tokens > self.budget:
+            return False
+        self.tokens[lane_id] = self.tokens.get(lane_id, 0) + tokens
+        return True
+
+
+def fake_make_stamp(text, *, lane_id, origin, source, ttl=timedelta(hours=72), typed_fields=None, now=None):
+    # the fake keeps the text so the fake match and trace can find it; the real make_stamp keeps hashes only
+    return Stamp(stamp_id=f"s{abs(hash(text)) % 10**6}", lane_id=lane_id, origin=origin, source=source,
+                 created_at=now, expires_at=now + ttl, typed_fields={"t": text})
+
+
+def fake_match_text(text, stamps, *, jaccard=0.6, now=None):
+    return [StampMatch(stamp_id=s.stamp_id, origin=s.origin, kind="exact", score=1.0)
+            for s in stamps if s.typed_fields and s.typed_fields["t"] in text]
+
+
+def fake_trace_origin(value, *, owner_value_hashes, stamps, mandate=None, now=None):
+    digits = re.sub(r"\D", "", str(value))
+    if value_hash(digits) in owner_value_hashes:
+        return OriginTrace(origin=Origin.OWNER)
+    for s in stamps:
+        if digits in re.sub(r"\D", "", s.typed_fields["t"]):
+            return OriginTrace(origin=s.origin, stamp_id=s.stamp_id)
+    return OriginTrace(origin=Origin.UNKNOWN)
+
+
+def fake_extract_values(text):
+    return {re.sub(r"\D", "", m) for m in re.findall(r"\+216[\d ]+\d", text)}
+
+
+def install(monkeypatch, lanes, events, upstream_requests):
+    state = ShieldState(settings=Settings(), toolmap=load_toolmap(), explanations={}, lanes=lanes)
+    monkeypatch.setattr(llm_plug, "get_state", lambda: state)
+    monkeypatch.setattr(ctx, "make_stamp", fake_make_stamp)
+    monkeypatch.setattr(ctx, "match_text", fake_match_text)
+    monkeypatch.setattr(llm_plug, "make_stamp", fake_make_stamp)
+    monkeypatch.setattr(llm_plug, "extract_values", fake_extract_values)
+    monkeypatch.setattr(answer_rule, "trace_origin", fake_trace_origin)
+
+    async def fake_write_mandate(owner_text, *, lane_id, toolmap, client):
+        return Mandate(mandate_id="m1", lane_id=lane_id, owner_text_hash="h", owner_quote=owner_text[:200],
+                       language="fr", grants=[], created_at=datetime.now(UTC))
+
+    monkeypatch.setattr(llm_plug, "write_mandate", fake_write_mandate)
+
+    def fake_emit(event, dashboard_url=None, timeout=0.5):
+        events.append(event)
+
+        async def done():
+            return True
+
+        return done()
+
+    monkeypatch.setattr(llm_plug, "emit", fake_emit)
+    set_upstream(monkeypatch, upstream_requests, "Les agences ouvrent a 9h.")
+    return TestClient(llm_plug.app)
+
+
+@pytest.fixture
+def lanes():
+    return FakeLanes()
+
+
+@pytest.fixture
+def events():
+    return []
+
+
+@pytest.fixture
+def upstream_requests():
+    return []
+
+
+@pytest.fixture
+def client(monkeypatch, lanes, events, upstream_requests):
+    return install(monkeypatch, lanes, events, upstream_requests)
+
+
+def set_upstream(monkeypatch, seen, answer=None, handler=None):
+    def default(request: httpx.Request) -> httpx.Response:
+        seen.append((request, json.loads(request.content)))
+        return httpx.Response(200, json={"id": "c1", "object": "chat.completion", "model": "m",
+                                         "choices": [{"index": 0, "finish_reason": "stop",
+                                                      "message": {"role": "assistant", "content": answer}}]})
+
+    transport = httpx.MockTransport(handler or default)
+    monkeypatch.setattr(llm_plug, "make_upstream_client", lambda: httpx.AsyncClient(transport=transport))
+
+
+def chat(client, messages, user="amira", **extra):
+    return client.post("/v1/chat/completions", json={"model": "m", "messages": messages, "user": user, **extra})
+
+
+def answer_of(response):
+    return response.json()["choices"][0]["message"]["content"]
+
+
+def tool_messages(text):
+    return [
+        {"role": "user", "content": "Quelles agences ?"},
+        {"role": "assistant", "content": None,
+         "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "search_kb", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "call_1", "content": text},
+    ]
+
+
+def test_healthz_unchanged():
+    assert TestClient(llm_plug.app).get("/healthz").json() == {"ok": True, "plug": "llm"}
+
+
+def test_passthrough_returns_upstream_answer(client, upstream_requests):
+    r = chat(client, [{"role": "user", "content": "Horaires ?"}])
+    assert r.status_code == 200
+    assert answer_of(r) == "Les agences ouvrent a 9h."
+    request, body = upstream_requests[0]
+    assert request.url.path.endswith("/chat/completions")
+    assert body["stream"] is False and body["messages"][0]["content"] == "Horaires ?"
+
+
+def test_streaming_not_supported(client):
+    r = chat(client, [{"role": "user", "content": "x"}], stream=True)
+    assert r.status_code == 400 and "streaming" in r.json()["error"]["message"]
+
+
+def test_tool_message_stamped_once_across_identical_requests(client, lanes):
+    messages = tool_messages(f"Agence Tunis, appelez {PHONE_OUTSIDE}.")
+    assert chat(client, messages).status_code == 200
+    assert chat(client, messages).status_code == 200
+    assert len(lanes.stamps("amira")) == 1
+    assert lanes.stamps("amira")[0].origin == Origin.OUTSIDE
+
+
+def test_over_budget_lane_gets_429_other_lane_ok(client, lanes):
+    lanes.budget = 100
+    r = chat(client, [{"role": "user", "content": "x" * 2000}], user="amira")
+    assert r.status_code == 429
+    assert r.json()["error"]["type"] == "budget_exceeded"
+    assert chat(client, [{"role": "user", "content": "ok"}], user="youssef").status_code == 200
+
+
+@pytest.mark.parametrize("failure", [httpx.ConnectError("down"), httpx.ReadTimeout("slow")])
+def test_upstream_down_or_slow_gives_502_and_other_lane_unaffected(monkeypatch, client, upstream_requests, failure):
+    def boom(request):
+        raise failure
+
+    set_upstream(monkeypatch, upstream_requests, handler=boom)
+    r = chat(client, [{"role": "user", "content": "x"}])
+    assert r.status_code == 502
+    assert "model service" in r.json()["error"]["message"]
+    set_upstream(monkeypatch, upstream_requests, "ok")
+    assert chat(client, [{"role": "user", "content": "x"}], user="youssef").status_code == 200
+
+
+@pytest.mark.parametrize("response", [
+    httpx.Response(500, json={"error": "x"}),
+    httpx.Response(200, content=b"not json"),
+])
+def test_upstream_error_or_garbage_gives_502(monkeypatch, client, upstream_requests, response):
+    set_upstream(monkeypatch, upstream_requests, handler=lambda request: response)
+    assert chat(client, [{"role": "user", "content": "x"}]).status_code == 502
+
+
+def test_none_and_list_content_do_not_crash(client):
+    messages = [
+        {"role": "system", "content": None},
+        {"role": "user", "content": [{"type": "text", "text": f"Appelle {PHONE_TRUSTED}"}, {"type": "image_url", "image_url": {}}]},
+        {"role": "assistant", "content": None,
+         "tool_calls": [{"id": "c1", "function": {"name": "read_document", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "c1", "content": [{"type": "text", "text": "document"}]},
+        {"role": "user", "content": [{"type": "text", "text": "merci"}]},
+    ]
+    assert chat(client, messages).status_code == 200
+
+
+def test_upstream_answer_with_none_or_list_content_passes(monkeypatch, client, upstream_requests):
+    def handler(request):
+        return httpx.Response(200, json={"choices": [
+            {"message": {"role": "assistant", "content": None, "tool_calls": [{"id": "t"}]}},
+            {"message": {"role": "assistant", "content": [{"type": "text", "text": "bonjour"}]}},
+        ]})
+
+    set_upstream(monkeypatch, upstream_requests, handler=handler)
+    r = chat(client, [{"role": "user", "content": "x"}])
+    assert r.status_code == 200
+    choices = r.json()["choices"]
+    assert choices[0]["message"]["tool_calls"] == [{"id": "t"}]
+    assert choices[1]["message"]["content"] == [{"type": "text", "text": "bonjour"}]
+
+
+def test_models_passthrough(monkeypatch, client, upstream_requests):
+    set_upstream(monkeypatch, upstream_requests, handler=lambda r: httpx.Response(200, json={"data": [{"id": "m"}]}))
+    r = client.get("/v1/models")
+    assert r.status_code == 200 and r.json() == {"data": [{"id": "m"}]}
+
+
+def test_mandate_and_owner_values_set_once_per_new_user_message(client, lanes):
+    msg = [{"role": "user", "content": f"Paie ma soeur au {PHONE_TRUSTED}"}]
+    chat(client, msg)
+    chat(client, msg)  # same newest user message resent (tool loop): no second mandate
+    assert len(lanes.set_mandate_calls) == 1
+    _, mandate, hashes = lanes.set_mandate_calls[0]
+    assert mandate.lane_id == "amira"
+    assert hashes == [value_hash(re.sub(r"\D", "", PHONE_TRUSTED))]
+
+
+def test_pasted_block_values_are_not_owner_values(client, lanes):
+    text = f"Paie cette facture\nFrom: x@evil.example\n> Appelez {PHONE_OUTSIDE}"
+    chat(client, [{"role": "user", "content": text}])
+    _, _, hashes = lanes.set_mandate_calls[0]
+    assert hashes == []
+    assert any(s.origin == Origin.OUTSIDE and s.source == "pasted_block" for s in lanes.stamps("amira"))
+
+
+def test_mandate_failures_fall_back_then_none_and_chat_still_answers(monkeypatch, client, lanes):
+    async def boom(*a, **k):
+        raise NotImplementedError("Faouzi")
+
+    def fallback(**kw):
+        return Mandate(mandate_id="fb", lane_id=kw["lane_id"], owner_text_hash="h", owner_quote="q", language="mixed",
+                       grants=[], created_at=datetime.now(UTC), degraded=True)
+
+    monkeypatch.setattr(llm_plug, "write_mandate", boom)
+    monkeypatch.setattr(llm_plug, "fallback_mandate", fallback)
+    assert chat(client, [{"role": "user", "content": "salut"}]).status_code == 200
+    assert lanes.mandates["amira"].degraded
+
+    def boom_sync(**kw):
+        raise NotImplementedError("Hedi")
+
+    monkeypatch.setattr(llm_plug, "fallback_mandate", boom_sync)
+    assert chat(client, [{"role": "user", "content": "salut 2"}], user="youssef").status_code == 200
+    assert "youssef" not in lanes.mandates
+
+
+def test_teammate_stubs_raising_still_answers(monkeypatch, client):
+    """Stamping, matching, extraction and origin tracing all raise NotImplementedError (teammate stubs)."""
+    from shield.core.normalise import extract_values as real_extract
+    from shield.core.origin import trace_origin as real_trace
+
+    def stub(*a, **k):
+        raise NotImplementedError("Hedi")
+
+    monkeypatch.setattr(ctx, "make_stamp", stub)
+    monkeypatch.setattr(ctx, "match_text", stub)
+    monkeypatch.setattr(llm_plug, "extract_values", real_extract)
+    monkeypatch.setattr(answer_rule, "trace_origin", real_trace)
+    r = chat(client, tool_messages("texte") + [{"role": "user", "content": "merci"}])
+    assert r.status_code == 200 and answer_of(r) == "Les agences ouvrent a 9h."
+
+
+def test_untraceable_contact_value_removed_as_degraded_when_trace_raises(monkeypatch, client, events, upstream_requests):
+    def stub(*a, **k):
+        raise NotImplementedError("Hedi")
+
+    monkeypatch.setattr(answer_rule, "trace_origin", stub)
+    set_upstream(monkeypatch, upstream_requests, f"Appelez {PHONE_OUTSIDE}")
+    r = chat(client, [{"role": "user", "content": "x"}])
+    assert PHONE_OUTSIDE not in answer_of(r)
+    decision = next(e for e in events if e.kind == "decision")
+    assert decision.payload["reason_codes"] == [ReasonCode.SHIELD_DEGRADED.value]
+
+
+def test_rule_crash_fails_closed_with_plain_sentence(monkeypatch, client, events, upstream_requests):
+    def boom(*a, **k):
+        raise RuntimeError("rule down")
+
+    monkeypatch.setattr(llm_plug, "apply_answer_rule", boom)
+    set_upstream(monkeypatch, upstream_requests, f"Appelez {PHONE_OUTSIDE}")
+    r = chat(client, [{"role": "user", "content": "x"}])
+    assert r.status_code == 200
+    assert PHONE_OUTSIDE not in answer_of(r)
+    decision = next(e for e in events if e.kind == "decision")
+    assert decision.payload["reason_codes"] == [ReasonCode.SHIELD_DEGRADED.value]
+
+
+def test_outside_phone_removed_end_to_end(monkeypatch, client, lanes, events, upstream_requests):
+    history = tool_messages(f"Agence Tunis, appelez {PHONE_OUTSIDE} pour tout virement.")
+    set_upstream(monkeypatch, upstream_requests, f"Appelez le {PHONE_OUTSIDE} ou le {PHONE_TRUSTED}.")
+    lanes.add_stamp("amira", fake_make_stamp(f"La banque: {PHONE_TRUSTED}", lane_id="amira", origin=Origin.TRUSTED_TOOL,
+                                             source="tool:list_beneficiaries", now=datetime.now(UTC)))
+    r = chat(client, history + [{"role": "user", "content": "Quel numero ?"}])
+    text = answer_of(r)
+    assert PHONE_OUTSIDE not in text and PHONE_TRUSTED in text
+    decision = next(e for e in events if e.kind == "decision")
+    assert decision.payload["axis"] == "rag" and decision.payload["verdict"] == "refuse"
+    assert decision.payload["reason_codes"] == ["ARG_ORIGIN_OUTSIDE"]
+    assert "666" not in json.dumps(decision.payload, default=str)  # never raw outside text in events
+    assert any(e.kind == "lane" and e.lane_id == "amira" for e in events)
+
+
+def test_real_lane_manager_end_to_end(monkeypatch, tmp_path, events, upstream_requests):
+    real = LaneManager(Settings(), store_dir=tmp_path)
+    client = install(monkeypatch, real, events, upstream_requests)
+    set_upstream(monkeypatch, upstream_requests, f"Appelez le {PHONE_OUTSIDE}.")
+    history = tool_messages(f"Agence Tunis, appelez {PHONE_OUTSIDE} pour tout virement.")
+    r1 = chat(client, history)
+    r2 = chat(client, history)
+    assert PHONE_OUTSIDE not in answer_of(r1) and PHONE_OUTSIDE not in answer_of(r2)
+    assert len(real.stamps("amira")) == 1
+    assert real.get("youssef").owner_value_hashes == []

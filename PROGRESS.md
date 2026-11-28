@@ -15,7 +15,7 @@ Update your own line when you finish a task or hit a blocker. Newest decisions o
 
 | Person | Axis | Now | Menu picks (write yours) | Next checkpoint |
 |---|---|---|---|---|
-| Faouzi | RAG and chatbots + LLM ops + dashboard | C1 LLM plug + stamping | | 22:00 first protection passes its tests |
+| Faouzi | RAG and chatbots + LLM ops + dashboard | Done on `faouzi/rag-axis`: LLM plug (stamping, budgets, answer rule), LaneManager, helper client, demo agent, dashboard v1, RAG eval adapter, scene script. Live run waits on Hedi's stamps/origin/normalise, Eya's data, an Ollama model | R7 pasted-block rule (done); dashboard UI polish in progress | 03:00 RAG scene through the plug |
 | Hedi | Agents + agent ops | H0 tools server, H1 normalise | | 22:00 `decide()` PDF case passes |
 | Wali | MLOps + shared ops | W1 compose + CI | | 22:00 CI green |
 | Eya | Blind test set, then agent tasks with Hedi | E1 data, E3 held-out set | | 00:30 held-out set committed (post the hash here) |

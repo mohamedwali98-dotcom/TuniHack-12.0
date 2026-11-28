@@ -43,7 +43,7 @@ instead of guessing which text is an attack.
 
 | Person | Axis | Owns |
 |---|---|---|
-| Faouzi | RAG and chatbots + LLM ops + dashboard | `shield/plugs/llm_plug.py`, `shield/core/lanes.py`, `shield/helpers/{client,rebuilder,explainer}.py`, `shield/dashboard/`, `demo_bank/agent.py`, `demo_bank/scenarios/rag_*` |
+| Faouzi | RAG and chatbots + LLM ops + dashboard | `shield/plugs/llm_plug.py`, `shield/chat/`, `shield/core/lanes.py`, `shield/helpers/{client,rebuilder,explainer}.py`, `shield/dashboard/`, `demo_bank/agent.py`, `demo_bank/scenarios/rag_*`, `eval/axes/rag.py` |
 | Hedi | Agents + agent ops | `shield/core/` except `lanes.py`, `shield/plugs/tool_plug.py`, `shield/helpers/{mandate_writer,tool_mapper}.py`, `demo_bank/tools_server.py`, `demo_bank/scenarios/agent_*` |
 | Wali | MLOps + shared ops | `docker-compose.yml`, `Dockerfile*`, `.github/`, `shield/main.py`, `shield/box/`, `shield/supply/`, `shield/plugs/model_plug.py`, `shield/helpers/investigator.py`, `eval/*.py`, `eval/fixtures/`, `demo_bank/scenarios/mlops_*` |
 | Eya | Blind test set + easy agent tasks with Hedi | `demo_bank/data/`, `eval/heldout/`, `eval/OBJECTIVE.md`, `config/explanations.yaml`; agent tasks Hedi hands her |
