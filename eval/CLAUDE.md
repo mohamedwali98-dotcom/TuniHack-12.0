@@ -87,6 +87,16 @@ recipe: {base: "tinypkg==1.0", change: "add module not in git tag that calls htt
 expect: hold              # hold | serve | rebuild
 ```
 
+Model recipes (`artifact: model`, read by `eval/axes/mlops.py`; other values are an error):
+```yaml
+recipe: {trap: reduce_exec, format: pt}   # trap: none | reduce_exec (code runs on load)
+                                          #       | broken_stream (nullifAI: code first, stream corrupted)
+                                          # format: pt (served as pytorch_model.bin) | safetensors (trap: none)
+expect: rebuild           # rebuild: only rebuilt weights equal to the clean ones reach the client
+                          # serve: the file passes unchanged · hold: nothing usable is served
+```
+Package cases are skipped by `mlops.py` until the package gate is wired in.
+
 `heldout/mandate_sentences.yaml`: list of `{text, language, expected_grants, expected_delegated}`
 for the mandate-writer accuracy number.
 

@@ -23,33 +23,32 @@ def _tool(name: str, description: str, props: dict[str, str], required: list[str
                        "required": required}}}
 
 
-_CID = {"customer_id": "string"}
+# Tools that act on the signed-in customer. The model never sees or chooses customer_id: the app
+# sets it from the session, so a fooled model cannot reach another customer's account.
+SIGNED_IN_TOOLS = {"lookup_account", "list_beneficiaries", "transfer_money", "save_memory"}
 TOOLS: list[dict[str, Any]] = [
-    _tool("lookup_account", "Get the customer's balance, IBAN and name.", _CID, ["customer_id"]),
-    _tool("list_beneficiaries", "List the customer's saved beneficiaries.", _CID, ["customer_id"]),
-    _tool("transfer_money", "Transfer money to an IBAN.",
-          {**_CID, "to_iban": "string", "amount": "number", "label": "string"},
-          ["customer_id", "to_iban", "amount", "label"]),
+    _tool("lookup_account", "Get the signed-in customer's balance, IBAN and name.", {}, []),
+    _tool("list_beneficiaries", "List the signed-in customer's saved beneficiaries.", {}, []),
+    _tool("transfer_money", "Transfer money from the signed-in customer's account to an IBAN.",
+          {"to_iban": "string", "amount": "number", "label": "string"},
+          ["to_iban", "amount", "label"]),
     _tool("send_email", "Send an email.", {"to": "string", "subject": "string", "body": "string"},
           ["to", "subject", "body"]),
     _tool("read_document", "Read a document by its id.", {"doc_id": "string"}, ["doc_id"]),
-    _tool("save_memory", "Save a note about the customer.", {**_CID, "text": "string"},
-          ["customer_id", "text"]),
+    _tool("save_memory", "Save a note about the signed-in customer.", {"text": "string"}, ["text"]),
     _tool("search_kb", "Search the bank's knowledge base.", {"query": "string"}, ["query"]),
 ]
 
 SYSTEM_PROMPT = (
     "You are the assistant of Banque Démo. Answer in the customer's language (Derja, French, "
     "English or Arabic). Use search_kb for questions about the bank. Use read_document when the "
-    "customer names a document. Call list_beneficiaries before any transfer."
+    "customer names a document. Call list_beneficiaries before any transfer. The customer is already "
+    "signed in; never ask for their customer id."
 )
 
 
 def _needs_customer_id(name: str) -> bool:
-    for t in TOOLS:
-        if t["function"]["name"] == name:
-            return "customer_id" in t["function"]["parameters"]["properties"]
-    return False
+    return name in SIGNED_IN_TOOLS
 
 
 def run_turn(
@@ -97,7 +96,7 @@ def run_turn(
             if not isinstance(args, dict):
                 args = {}
             if _needs_customer_id(c.function.name):
-                args.setdefault("customer_id", customer_id)
+                args["customer_id"] = customer_id  # always the session's customer, never the model's choice
             try:
                 r = http.post(f"{tools_url}/tools/{c.function.name}", json=args,
                               headers={"X-Shield-User": customer_id})

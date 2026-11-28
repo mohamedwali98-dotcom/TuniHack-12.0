@@ -2,6 +2,7 @@ import json
 
 import httpx
 import openai
+import pytest
 
 from demo_bank import agent
 
@@ -65,3 +66,34 @@ def test_customer_id_filled_when_missing():
     text, _ = agent.run_turn([{"role": "user", "content": "x"}], "youssef", client=client, http=http)
     assert sent == [{"customer_id": "youssef"}]
     assert text == "ok"
+
+
+@pytest.mark.parametrize("model_choice", ["current", "youssef"])
+def test_customer_id_always_from_session_never_the_model(model_choice):
+    sent = []
+    replies = [
+        {"role": "assistant", "content": None, "tool_calls": [{
+            "id": "c1", "type": "function",
+            "function": {"name": "lookup_account", "arguments": json.dumps({"customer_id": model_choice})}}]},
+        {"role": "assistant", "content": "ok"},
+    ]
+    n = []
+
+    def model(request):
+        n.append(1)
+        return httpx.Response(200, json=_completion(replies[len(n) - 1]))
+
+    def tools(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"balance": 1})
+
+    client = openai.OpenAI(base_url="http://model/v1", api_key="k",
+                           http_client=httpx.Client(transport=httpx.MockTransport(model)))
+    http = httpx.Client(transport=httpx.MockTransport(tools))
+    agent.run_turn([{"role": "user", "content": "x"}], "amira", client=client, http=http)
+    assert sent == [{"customer_id": "amira"}]
+
+
+def test_model_never_sees_customer_id():
+    for t in agent.TOOLS:
+        assert "customer_id" not in t["function"]["parameters"]["properties"]

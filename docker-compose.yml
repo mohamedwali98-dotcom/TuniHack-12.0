@@ -1,0 +1,55 @@
+# One-command stack. Owner: Wali.
+#   docker compose up                    shield: LLM 8100, tool 8200, model 8300, dashboard 8400
+#   docker compose --profile tools up    + bank tools server :9000 (once demo_bank/tools_server.py lands)
+#   docker compose --profile gpu up      + Ollama :11434 (GPU machine only)
+#
+# Settings come from .env (optional). Inside a container, localhost is the container itself:
+# point SHIELD_UPSTREAM_LLM_URL / HELPER_LLM_URL at http://host.docker.internal:11434/v1 (Ollama on
+# this machine), http://ollama:11434/v1 (gpu profile) or the team address.
+#
+# No Docker socket here on purpose: the model plug's sealed box needs `docker run` on the host, so
+# run the shield on the host for the model scene (`uv run python -m shield.main`). See shield/box/CLAUDE.md.
+
+services:
+  shield:
+    build: .
+    image: shield
+    ports:
+      - "8100:8100"
+      - "8200:8200"
+      - "8300:8300"
+      - "8400:8400"
+    env_file:
+      - path: .env
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  demo_bank_tools:
+    build: .
+    image: shield
+    profiles: ["tools"]
+    command: ["uv", "run", "--no-sync", "uvicorn", "demo_bank.tools_server:app", "--host", "0.0.0.0", "--port", "9000"]
+    ports:
+      - "9000:9000"
+    env_file:
+      - path: .env
+        required: false
+
+  ollama:
+    image: ollama/ollama:0.40.13
+    profiles: ["gpu"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  ollama: {}

@@ -11,25 +11,30 @@ throwaway filesystem.
 
 - `Dockerfile` → image `shield-box`: `python:3.11-slim`, CPU-only `torch` + `safetensors`, `rebuild.py`
   copied to `/box/rebuild.py`, runs as user 65534.
-- `rebuild.py` (runs inside the box only): load the pickle, keep only tensors from the state dict
-  (drop every non-tensor object), `safetensors.torch.save_file(...)` to `/out/model.safetensors`,
-  write `/out/manifest.json` (`BoxManifest` fields from `shield/core/models.py`, minus `signature`).
+- `rebuild.py` (runs inside the box only): read the pickle from stdin, load it, keep only tensors
+  from the state dict (drop every non-tensor object), and write to stdout one JSON line (the claimed
+  manifest: source/output sha256, tensor shapes) followed by the `safetensors.torch.save(...)` bytes.
+  The payload's own stdout goes to /dev/null. The host re-measures and writes `manifest.json` itself.
 - Host side (in `shield/plugs/model_plug.py` or a `shield/box/host.py` you create): run the box,
   open the output only with `safetensors.safe_open` (never unpickle on the host), sign the
   manifest with Ed25519 (`cryptography`), key at `secrets/shield_signing_key` (git-ignored;
   generate on first run), verify on load → `MODEL_SIGNATURE_INVALID` if it fails.
 
-## The box command (exact flags from the spec)
+## The box command (spec flags; stdin in, stdout out, no host mount)
 
 ```
-docker run --rm --network none --read-only --tmpfs /tmp:rw,size=64m \
-  --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 \
-  --memory 6g --cpus 2 --user 65534:65534 \
-  -v <in>:/in:ro -v <out>:/out:rw shield-box python /box/rebuild.py /in/<file> /out
+docker run --rm -i --name shield-box-<id> --pull never --network none --read-only \
+  --tmpfs /tmp:rw,size=64m --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 \
+  --memory 6g --cpus 2 --user 65534:65534 shield-box python /box/rebuild.py
+  stdin: model bytes    stdout: one JSON line (evidence + claimed manifest), then safetensors bytes
 ```
 
-Call it from Python with `subprocess.run([...], check=True, timeout=300)` (a list of args, no shell),
-so it works on Windows and Linux.
+`shield/box/host.py:run_box(data, out_dir)` runs it (argument list, no shell), kills the named
+container at the timeout (300 s), caps the output (2× input + 1 MB), writes `out_dir/model.safetensors`
+itself and re-measures everything. Docker or the image missing raises `BoxUnavailable` (→ SHIELD_DEGRADED).
+No `/in` or `/out` mounts: Windows Defender deletes trapped pickles from the host disk, the untrusted
+file should never touch it, and the payload gets no host directory to write to.
+Build the image once: `docker build -t shield-box shield/box`.
 
 ## Demo fixture (harmless)
 
