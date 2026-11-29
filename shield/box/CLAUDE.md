@@ -13,7 +13,8 @@ throwaway filesystem.
   copied to `/box/rebuild.py`, runs as user 65534.
 - `rebuild.py` (runs inside the box only): read the pickle from stdin, load it, keep only tensors
   from the state dict (drop every non-tensor object), and write to stdout one JSON line (the claimed
-  manifest: source/output sha256, tensor shapes) followed by the `safetensors.torch.save(...)` bytes.
+  manifest: source/output sha256, tensor shapes, and `output_equal`: the box loads its own safetensors bytes
+  back and checks every tensor with `torch.equal`; a fidelity claim shown on the dashboard, never a decision) followed by the `safetensors.torch.save(...)` bytes.
   The payload's own stdout goes to /dev/null. The host re-measures and writes `manifest.json` itself.
 - Host side (in `shield/plugs/model_plug.py` or a `shield/box/host.py` you create): run the box,
   open the output only with `safetensors.safe_open` (never unpickle on the host), sign the
@@ -43,7 +44,7 @@ writes `/tmp/PAYLOAD_RAN` and tries an HTTP request to `http://example.invalid`.
 nullifAI-style broken pickle (payload first, stream corrupted after it): picklescan missed this kind
 in 2025, and it is the case where the box beats the detector baseline. Show on camera:
 marker exists only inside the box tmpfs, the network call fails, the host has no marker, the rebuilt
-model gives the same outputs as the clean weights (compare tensors with `torch.equal` inside a test
+model gives the same outputs as the clean weights (the dashboard card shows "Same weights: yes" from the box's `output_equal`; or compare tensors with `torch.equal` inside a test
 container, or numpy on the host via `safe_open(..., framework="numpy")`).
 
 ## Docker socket and the box launcher

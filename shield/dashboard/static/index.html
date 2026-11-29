@@ -775,10 +775,12 @@ function tabBox(s) {
   const p = s.raw.payload || {};
   const rows = [["payload_contained", "Payload stayed inside the box", "Payload was not contained"],
                 ["network_blocked", "No network inside the box", "The box could reach the network"],
-                ["signature_ok", "Rebuilt file signed and verified", "Signature missing or wrong"],
-                ["output_equal", "Rebuilt weights match the clean ones", "Rebuilt weights differ"]];
+                ["signature_ok", "Rebuilt file signed and verified", "Signature missing or wrong"]];
+  const eq = p.output_equal;  // the box's own check, shown as information: it never decides the verdict
   return [h("p", { style: "margin:0 0 14px;max-width:60ch" }, "The pickle was opened only inside a sealed box with no network. The ML team received the rebuilt safetensors file."),
-    rows.filter(r => p[r[0]] != null).map(([k, yes, no]) => h("div", { class: "check" }, shapeGlyph(p[k] ? "ALLOW" : "REFUSE", 18, 10), p[k] ? yes : no))];
+    rows.filter(r => p[r[0]] != null).map(([k, yes, no]) => h("div", { class: "check" }, shapeGlyph(p[k] ? "ALLOW" : "REFUSE", 18, 10), p[k] ? yes : no)),
+    h("div", { class: "check" }, shapeGlyph(eq === true ? "ALLOW" : eq === false ? "REFUSE" : "ASK", 18, 10),
+      eq === true ? "Same weights: yes (checked in the box)" : eq === false ? "Same weights: no (checked in the box)" : "Same weights: not checked")];
 }
 const tabRaw = s => h("pre", { class: "raw" }, JSON.stringify(s.raw, null, 2));
 

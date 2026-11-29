@@ -53,6 +53,7 @@ class BoxResult(BaseModel):
     manifest: BoxManifest | None = None
     output: Path | None = None
     tmp_files_created: list[str] = []  # names the load wrote to the box's /tmp (evidence, never trusted)
+    output_equal: bool | None = None  # the box's claim that the rebuilt tensors equal the kept ones; never trusted
     error: str | None = None
     seconds: float = 0.0
 
@@ -206,6 +207,8 @@ def run_box(data: bytes, out_dir: Path, *, source_name: str = "model.bin", image
         head, _, body = run.raw.partition(b"\n")
         meta = json.loads(head)
         created = [str(n)[:100] for n in meta.get("tmp_files_created", [])][:20]
+        claimed_equal = meta.get("output_equal")
+        equal = claimed_equal if isinstance(claimed_equal, bool) else None
         out_dir = out_dir.resolve()
         out_dir.mkdir(parents=True, exist_ok=True)
         output = out_dir / "model.safetensors"
@@ -217,4 +220,5 @@ def run_box(data: bytes, out_dir: Path, *, source_name: str = "model.bin", image
     if manifest is None:
         return BoxResult(ok=False, error="box output does not match its manifest", tmp_files_created=created,
                          seconds=seconds)
-    return BoxResult(ok=True, manifest=manifest, output=output, tmp_files_created=created, seconds=seconds)
+    return BoxResult(ok=True, manifest=manifest, output=output, tmp_files_created=created,
+                     output_equal=equal, seconds=seconds)

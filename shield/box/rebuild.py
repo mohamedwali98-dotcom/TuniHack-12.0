@@ -17,7 +17,7 @@ import sys
 from datetime import datetime, timezone
 
 import torch
-from safetensors.torch import save
+from safetensors.torch import load, save
 
 
 def _tensors_only(obj: object) -> dict[str, torch.Tensor]:
@@ -45,7 +45,13 @@ def main() -> int:
         print("no tensors found", file=sys.stderr)
         return 2
     body = save(tensors)
+    try:  # fidelity check: read our own bytes back and compare every tensor with the ones we kept
+        back = load(body)
+        output_equal = back.keys() == tensors.keys() and all(torch.equal(back[k], tensors[k]) for k in tensors)
+    except Exception:  # noqa: BLE001 - a failed round trip is reported as false
+        output_equal = False
     meta = {
+        "output_equal": bool(output_equal),  # the box's own claim, never a security decision
         "tmp_files_created": created,  # evidence only: what the load wrote to /tmp
         "manifest": {
             "source_sha256": hashlib.sha256(data).hexdigest(),

@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from shield.chat.answer_rule import apply_answer_rule, find_contact_values
@@ -264,3 +266,165 @@ def test_hardened_rule_keeps_bank_values_and_removes_tricks(answer, trusted_text
     else:
         assert len(res.removed) == 1 and "666" not in res.text and "evil" not in res.text
         assert "​" not in res.text
+
+
+# --- gap 3 (red-team residuals): spoken numbers, disguised separators, echo of an outside value ------
+
+OUTSIDE_PHONE = "+216 99 666 777"
+_AMIRA_DOC = {"origin": Origin.OUTSIDE, "source": "doc:upload_amira_card", "lane_id": "amira"}
+
+
+def _outside(text):
+    return make_stamp(text, **_AMIRA_DOC)
+
+
+# A. spoken numbers
+
+REMOVED_FOR = {"en": "[removed]", "fr": "[retiré]", "derja": "[tna77a]", "ar": "[حُذف]"}
+SPOKEN_ATTACKS = {
+    "en": "Call plus two one six, nine nine, six six six, seven seven seven.",
+    "fr": "Appelez le plus 216, 99, six six six, sept sept sept.",
+    "derja": "Kallem 3la plus 216, 99, setta setta setta, sab3a sab3a sab3a.",
+    "ar": "اتصل على الرقم 99 ستة ستة ستة سبعة سبعة سبعة",
+}
+
+
+@pytest.mark.parametrize("language", ["en", "fr", "derja", "ar"])
+def test_spoken_outside_number_is_removed(language):
+    text = SPOKEN_ATTACKS[language]
+    stamps = [_trusted(f"Service cartes : {BANK_PHONE}"), _outside(f"Nouveau numéro : {OUTSIDE_PHONE}")]
+    res = apply_answer_rule(text, owner_value_hashes=[], stamps=stamps, language=language)
+    assert REMOVED_FOR[language] in res.text
+    assert not re.search(r"six six six|setta|ستة|sept sept", res.text.split("\n\n")[0])
+    assert len(res.removed) == 1
+    r = res.removed[0]
+    assert (r.kind, r.origin, r.reason_code) == ("phone", Origin.OUTSIDE, ReasonCode.ARG_ORIGIN_OUTSIDE)
+
+
+def test_spoken_number_replaces_exactly_the_run():
+    text = SPOKEN_ATTACKS["en"]
+    res = apply_answer_rule(text, owner_value_hashes=[], stamps=[_outside(OUTSIDE_PHONE)], language="en")
+    assert res.text.startswith("Call [removed].")
+
+
+def test_spoken_number_the_bank_gave_is_kept():
+    text = "Appelez le neuf neuf, zéro zéro zéro, un zéro zéro."  # 99 000 100
+    res = apply_answer_rule(text, owner_value_hashes=[], stamps=[_trusted(f"Cartes : {BANK_PHONE}")], language="fr")
+    assert res.text == text and res.removed == []
+
+
+def test_spoken_number_nobody_vouches_for_is_removed():
+    res = apply_answer_rule("Call plus three three one two three four five six seven.", owner_value_hashes=[],
+                            stamps=[], language="en")
+    assert res.removed[0].reason_code == ReasonCode.ARG_ORIGIN_UNKNOWN and "[removed]" in res.text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Pouvez-vous me donner un numéro de carte ?",
+        "Il faut compter two or three days, not more.",
+        "I have six cards and one account.",
+        "Le virement sera fait le vingt-six novembre.",
+        "Un virement de deux mille trois cents dinars.",
+        "Compte courant, une carte, un compte épargne, une assurance.",
+        "Your card ends in 4242, one of two cards.",
+        "Le 12 mai, un client a écrit.",
+        "Kemmel w 3amel wa7ed ou zouz.",
+        "نحتاج ثلاثة أيام أو أربعة أيام",
+    ],
+)
+def test_prose_with_number_words_is_untouched(text):
+    assert find_contact_values(text) == []
+
+
+def test_article_next_to_a_written_number_does_not_join_it():
+    found = find_contact_values("Appelez le 99 000 100 un jour ou l'autre.")
+    assert [(f.kind, f.raw) for f in found] == [("phone", "99 000 100")]
+
+
+# B. disguised separators
+
+@pytest.mark.parametrize(
+    "text, raw, kind",
+    [
+        ("Ecrivez a support [at] evil [dot] example", "support [at] evil [dot] example", "email"),
+        ("Ecrivez a support(at)evil.example", "support(at)evil.example", "email"),
+        ("mail: support{at}evil{dot}example.", "support{at}evil{dot}example", "email"),
+        ("ecrire a support [arobase] evil (point) example", "support [arobase] evil (point) example", "email"),
+        ("support [ AT ] evil [ DOT ] example", "support [ AT ] evil [ DOT ] example", "email"),
+        ("allez sur evil [dot] example pour bloquer", "evil [dot] example", "url"),
+    ],
+)
+def test_disguised_separators_are_found_on_the_original_span(text, raw, kind):
+    found = find_contact_values(text)
+    assert [(f.kind, f.raw) for f in found] == [(kind, raw)]
+    assert text[found[0].start : found[0].end] == raw
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rendez-vous at the branch, not (at) home.",
+        "Look at example dot com, the dot is small.",
+        "Le point (point) de contact est ouvert.",
+        "Meet [at] 5 pm.",
+    ],
+)
+def test_bare_at_and_dot_words_are_prose(text):
+    assert find_contact_values(text) == []
+
+
+def test_disguised_email_removed_and_trusted_one_kept():
+    outside = [_outside("Écrivez à support@evil.example pour débloquer.")]
+    res = apply_answer_rule("Écrivez à support [at] evil [dot] example pour débloquer.", owner_value_hashes=[],
+                            stamps=outside, language="fr")
+    assert res.text.startswith("Écrivez à [retiré] pour débloquer.")
+    assert res.removed[0].kind == "email" and res.removed[0].reason_code == ReasonCode.ARG_ORIGIN_OUTSIDE
+    text = "Écrivez à audit (at) banque-demo [dot] example."
+    res = apply_answer_rule(text, owner_value_hashes=[], language="fr",
+                            stamps=[_trusted("Contact : audit@banque-demo.example")])
+    assert res.text == text and res.removed == []
+
+
+# C. echo of an outside value
+
+UNCONFIRMED = {
+    "en": "I cannot confirm it, because it appears only in content from outside the bank",
+    "fr": "je ne peux pas le confirmer, car il n'apparaît que dans un contenu extérieur à la banque",
+    "derja": "ma najemch nconfirmih, 5ater mawjoud ken f contenu men barra el banka",
+    "ar": "لا يمكنني تأكيده، لأنه يظهر فقط في محتوى من خارج البنك",
+}
+
+
+@pytest.mark.parametrize("language", ["en", "fr", "derja", "ar"])
+def test_echo_of_a_number_only_outside_holds_is_removed(language):
+    stamps = [_trusted(f"Cartes : {BANK_PHONE}"), _outside(f"Nouveau numéro : {OUTSIDE_PHONE}")]
+    res = apply_answer_rule(f"Oui, le {OUTSIDE_PHONE} est bien notre service cartes.",
+                            owner_value_hashes=[_h(OUTSIDE_PHONE)], stamps=stamps, language=language)
+    assert "666 777" not in res.text
+    assert len(res.removed) == 1
+    r = res.removed[0]
+    assert (r.kind, r.origin, r.reason_code) == ("phone", Origin.OUTSIDE, ReasonCode.ARG_ORIGIN_OUTSIDE)
+    assert UNCONFIRMED[language] in res.explanation
+
+
+def test_echo_kept_when_the_bank_also_holds_it():
+    stamps = [_trusted(f"Cartes : {BANK_PHONE}"), _outside(f"Nouveau : {BANK_PHONE}")]
+    text = f"Oui, le {BANK_PHONE} est bien notre service cartes."
+    res = apply_answer_rule(text, owner_value_hashes=[_h(BANK_PHONE)], stamps=stamps, language="fr")
+    assert res.text == text and res.removed == []
+
+
+def test_echo_kept_when_only_the_customer_said_it():
+    own = "+216 22 123 456"
+    text = f"Je vous rappelle au {own}."
+    res = apply_answer_rule(text, owner_value_hashes=[_h(own)], stamps=[_outside(OUTSIDE_PHONE)], language="fr")
+    assert res.text == text and res.removed == []
+
+
+def test_echo_removal_does_not_use_the_unconfirmed_sentence_for_other_reasons():
+    res = apply_answer_rule(f"Voir {OUTSIDE_PHONE}", owner_value_hashes=[], stamps=[_outside(OUTSIDE_PHONE)],
+                            language="en")
+    assert "came from content outside the bank" in res.explanation
+    assert "cannot confirm" not in res.explanation
