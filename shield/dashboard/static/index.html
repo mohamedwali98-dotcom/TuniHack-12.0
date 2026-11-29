@@ -33,7 +33,7 @@ button { font-family: inherit; white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 .fig { font-family: var(--display); font-variant-numeric: tabular-nums lining-nums; }
 .code-id { font: 12px var(--code); color: var(--ink3); }
 .dim { color: var(--ink2); } .faint { color: var(--ink3); }
@@ -101,8 +101,8 @@ button { font-family: inherit; white-space: nowrap; }
 .search input::placeholder { color: var(--ink3); }
 .side-foot { padding: 12px 16px; border-top: 1px solid var(--rule2); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .live { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink2); white-space: nowrap; }
-.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-.live.off i { background: var(--no); }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: live-pulse 2.4s ease-in-out infinite; }
+.live.off i { background: var(--no); animation: none; }
 .link-btn { border: 0; background: none; color: var(--ink2); font: 12.5px var(--text); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .link-btn:hover { color: var(--ink); }
 
@@ -214,8 +214,7 @@ button { font-family: inherit; white-space: nowrap; }
 .node { display: grid; grid-template-columns: 26px 20px minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; cursor: pointer; }
 .node:hover { border-color: var(--ink3); }
 .node.sel { outline: 2px solid var(--acc); outline-offset: 1px; }
-.step-wrap.fresh .node { animation: flash 1.2s ease-out; }
-@keyframes flash { from { background: var(--accSoft); } to { background: var(--sheet); } }
+.step-wrap.fresh .node { animation: row-in .26s ease-out, row-tint 1.2s ease-out; }
 .node-n { font: 600 14px var(--display); color: var(--ink3); text-align: right; font-variant-numeric: tabular-nums; }
 .node-top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
 .node-word { font: 600 13px var(--text); flex: none; }
@@ -308,6 +307,24 @@ button { font-family: inherit; white-space: nowrap; }
 .status { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink2); }
 .status i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .empty { max-width: 680px; margin: 64px auto; }
+
+/* ---------- motion: calm and quick, only on real changes (see the motion helpers in the script) ---------- */
+.btn, .icon-btn, .nav-item, .lane-link, .seg button, .tab, .cx-tabs button, .stop-r, .lane-row, .node, .sys-card, .link-btn, .select, .search
+  { transition: background-color .14s ease, border-color .14s ease, color .14s ease, filter .14s ease, box-shadow .14s ease, opacity .14s ease; }
+.enter { animation: rise .22s ease-out backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@keyframes row-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes row-tint { from { background-color: color-mix(in srgb, var(--tint) 16%, var(--sheet)); } to { background-color: var(--sheet); } }
+.stop-r.new { animation: row-in .26s ease-out, row-tint 1.2s ease-out; }
+.new-badge.pulse { animation: badge-tint 1.2s ease-out; }
+@keyframes badge-tint { from { box-shadow: 0 0 0 4px color-mix(in srgb, var(--tint) 40%, transparent); } to { box-shadow: 0 0 0 0 transparent; } }
+.stamp.land { animation: stamp-land .16s ease-out backwards; }
+@keyframes stamp-land { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: none; } }
+@keyframes live-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 0%, transparent); } }
+.tick { animation: tick .38s ease-out; }
+@keyframes tick { from { opacity: .45; } to { opacity: 1; } }
+.status i.turn-on { animation: dot-on .6s ease-out; }
+@keyframes dot-on { from { transform: scale(.5); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } to { transform: none; box-shadow: 0 0 0 9px color-mix(in srgb, var(--ok) 0%, transparent); } }
 </style>
 </head>
 <body>
@@ -574,6 +591,8 @@ function laneLink(id) {
   const open = S.page === "trace" && currentLane() === id;
   const unseen = open ? 0 : ls.length - (S.seen[id] || 0);
   const last = ls[ls.length - 1];
+  const prevU = MOTION.badge[id] || 0; MOTION.badge[id] = unseen;
+  const pulse = unseen > prevU && MOTION.grew && last;
   return h("div", { class: "lane-link" + (open ? " on" : ""), title: "Open the trace for " + id + " (" + M.l.toLowerCase() + ")", onClick: () => openLane(id) },
     h("span", { class: "nav-init" }, id[0].toUpperCase()),
     h("span", { class: "lane-link-name" }, id),
@@ -581,7 +600,7 @@ function laneLink(id) {
     h("div", { class: "lane-link-sub" },
       tallyText(cc),
       last ? h("span", { class: "fig" }, clock(last.at).slice(0, 5)) : null,
-      unseen > 0 ? h("span", { class: "new-badge", style: "margin-left:auto" }, unseen + " new") : null));
+      unseen > 0 ? h("span", { class: "new-badge" + (pulse ? " pulse" : ""), style: "margin-left:auto" + (pulse ? ";--tint:" + DEC[last.dec].c : "") }, unseen + " new") : null));
 }
 function renderSide() {
   const side = document.getElementById("side");
@@ -603,7 +622,7 @@ function renderSide() {
     h("div", { class: "side-bottom" },
       navItem("connect", "Connect a system", () => { S.page = "connect"; render(); }),
       h("div", { class: "side-foot hide-closed" },
-        h("span", { class: "live" + (S.live ? "" : " off") }, h("i"), S.live ? "Live, " + num(S.steps.length) + " decisions" : "Reconnecting"),
+        h("span", { class: "live" + (S.live ? "" : " off") }, h("i", { style: "animation-delay:-" + Math.round(performance.now() % 2400) + "ms" }), S.live ? "Live, " + num(S.steps.length) + " decisions" : "Reconnecting"),
         h("button", { class: "link-btn", onClick: toggleTheme }, S.theme === "night" ? "Light mode" : "Dark mode"))));
 }
 function toggleSide() { S.sideOpen = !S.sideOpen; render(); }
@@ -659,7 +678,7 @@ function renderTrace() {
   const fact = (k, v, col) => [h("dt", null, k), h("dd", { style: { color: col || "var(--ink)" } }, v)];
   const top = h("div", { class: "trace-top" },
     h("div", { class: "verdict", style: { borderLeftColor: TONE[V.tone] } },
-      V.mark ? stamp(V.mark, true) : null,
+      V.mark ? landing(stamp(V.mark, true), stampLands(laneId + ":" + (V.ivI >= 0 ? steps[V.ivI].id : "allow" + steps.length))) : null,
       h("div", { class: "verdict-text" },
         h("p", { class: "headline" }, V.head),
         V.why ? h("div", { class: "why" }, V.why) : null,
@@ -676,7 +695,8 @@ function renderTrace() {
 
   const nodes = steps.map((s, i) => {
     const D = DEC[s.dec], A = s.annL, R = s.annR, lvl = A ? LV[A.lvl] : null;
-    return h("div", { class: "step-wrap" + (s.id === S.fresh ? " fresh" : "") },
+    const nw = isNew(s.id);
+    return h("div", { class: "step-wrap" + (nw ? " fresh" : ""), style: nw ? "--tint:" + D.c : null },
       i > 0 ? h("div", { class: "connector" }) : null,
       h("div", { class: "step-row" },
         h("div", { class: "ann-l-cell" }, A ? h("div", { class: "ann-l", style: { borderColor: lvl.c + "88" } },
@@ -733,7 +753,7 @@ function renderDrawer(s, i) {
           h("button", { class: "icon-btn", title: "Next step (J)", onClick: () => pickStep(i + 1) }, "↓"),
           !floating ? h("button", { class: "icon-btn", title: "Close (Esc)", onClick: close }, "✕") : null)),
       h("div", { class: "dr-main" },
-        stamp(s.dec),
+        landing(stamp(s.dec), isNew(s.id)),
         h("div", { style: "min-width:0;flex:1" }, h("div", { class: "dr-title" }, s.title), h("div", { class: "dr-sub" }, s.tool, s.sample ? ", sample event (not a real decision)" : "")),
         h("div", { class: "dr-ms" }, h("div", { class: "fig", style: { color: s.latency == null ? "var(--ink3)" : "var(--ink)" } }, s.latency == null ? "n/a" : ms(s.latency)),
           h("div", { class: "faint", style: "font-size:12px;margin-top:4px" }, "ms to decide")))),
@@ -926,9 +946,9 @@ function sysCard([axis, name, port, latWhat]) {
     onClick: () => setSystem(on ? "all" : axis) },
     h("div", { class: "sys-card-h" }, h("span", { class: "sys-card-name" }, name), h("span", { class: "dim", style: "font-size:12px" }, port)),
     h("div", { class: "sys-card-nums" },
-      h("div", null, h("div", { class: "fig", style: { color: !iv.length ? "var(--ink)" : iv.some(s => s.dec === "REFUSE") ? P.no : iv.some(s => s.dec === "HELD") ? P.wait : P.fix } }, iv.length),
+      h("div", null, figNum(axis + ":stopped", iv.length, { class: "fig", style: { color: !iv.length ? "var(--ink)" : iv.some(s => s.dec === "REFUSE") ? P.no : iv.some(s => s.dec === "HELD") ? P.wait : P.fix } }),
         h("div", { class: "what" }, "stopped or changed")),
-      h("div", null, h("div", { class: "fig" }, allowed), h("div", { class: "what" }, "allowed"))),
+      h("div", null, figNum(axis + ":allowed", allowed, { class: "fig" }), h("div", { class: "what" }, "allowed"))),
     h("div", { class: "sys-card-last" }, last
       ? [stamp(last.dec, "small"), h("span", null, short(last.tool + ": " + (last.codes[0] ? codeLabel(last.codes[0]).toLowerCase() : last.title.toLowerCase()), 64))]
       : h("span", { class: "faint" }, st.length || answered ? "Nothing needed stopping." : "No requests yet.")),
@@ -937,7 +957,8 @@ function sysCard([axis, name, port, latWhat]) {
       h("span", { class: "fig" }, p95 == null ? "" : latWhat + " p95 " + ms(p95) + " ms")));
 }
 function stopRow(s) {
-  return h("div", { class: "stop-r", onClick: () => openStep(s.id) },
+  const nw = isNew(s.id);
+  return h("div", { class: "stop-r" + (nw ? " new" : ""), style: nw ? "--tint:" + DEC[s.dec].c : null, onClick: () => openStep(s.id) },
     h("span", null, stamp(s.dec, "small"), s.sample ? h("span", { class: "sample", style: "margin-left:6px" }, "sample") : null),
     h("div", { style: "min-width:0" },
       h("div", { class: "what-t ellip" }, s.tool, h("span", { class: "dim", style: "font-weight:400" }, ": " + (s.codes[0] ? codeLabel(s.codes[0]).toLowerCase() : s.title.toLowerCase()))),
@@ -1178,7 +1199,9 @@ function renderConnect() {
   const status = axis => {
     const pr = S.plugs && S.plugs[axis], n = plugCount(axis);
     const [word, color] = !pr ? [t.checking, P.none] : !pr.reachable ? [t.down, P.no] : n === 0 ? [t.wait, P.wait] : [t.ok(n), P.ok];
-    return h("span", { class: "status" }, h("i", { style: { background: color } }), word);
+    const turned = color === P.ok && !MOTION.plugOk.has(axis);
+    if (color === P.ok) MOTION.plugOk.add(axis);
+    return h("span", { class: "status" }, h("i", { class: turned && !MOTION.entering && !REDUCED.matches ? "turn-on" : "", style: { background: color } }), word);
   };
   const SN = connectSnippets(H);
   const systems = [["rag", t.chat, t.chatDoes, 8100], ["agent", t.agents, t.agentDoes, 8200], ["mlops", t.ml, t.mlDoes, 8300]];
@@ -1246,6 +1269,40 @@ function emptyState() {
     h("div", { style: "margin-top:22px" }, samplePanel())));
 }
 
+// ------------------------------------------------------------------ motion
+// The page rebuilds its DOM on every event, so nothing animates just by being rendered. Motion runs only
+// for a real change: a page or lane switch, a decision not seen before, a number or plug status that changed.
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+const MOTION = { key: null, entering: false, grew: false, steps: 0, rows: new Set(), badge: {}, stamp: null, plugOk: new Set(), nums: {} };
+function motionBegin() {
+  const key = [S.loaded, S.page, S.page === "trace" ? currentLane() : ""].join("|");
+  MOTION.entering = key !== MOTION.key; MOTION.key = key;
+  MOTION.grew = S.steps.length > MOTION.steps;
+}
+function motionEnd() { S.steps.forEach(s => MOTION.rows.add(s.id)); MOTION.steps = S.steps.length; }
+const isNew = id => !MOTION.entering && !MOTION.rows.has(id);
+const landing = (el, yes) => { if (yes && !REDUCED.matches) el.classList.add("land"); return el; };
+function stampLands(key) { const yes = !MOTION.entering && MOTION.stamp != null && MOTION.stamp !== key; MOTION.stamp = key; return yes; }
+function motionEnter(page) {
+  if (!MOTION.entering || REDUCED.matches) return;
+  const wrap = page.querySelector(".wrap");
+  [...(wrap ? wrap.children : page.children)].forEach((el, i) => { el.classList.add("enter"); el.style.animationDelay = Math.min(i, 6) * 45 + "ms"; });
+}
+// a number that counts to its new value only when it changed
+function figNum(key, value, props) {
+  const prev = MOTION.nums[key], el = h("div", props, String(value));
+  MOTION.nums[key] = value;
+  if (prev == null || prev === value || MOTION.entering || REDUCED.matches) return el;
+  el.classList.add("tick"); el.textContent = String(prev);
+  const t0 = performance.now();
+  (function tickTo(t) {
+    const k = Math.min(1, (t - t0) / 380);
+    el.textContent = String(Math.round(prev + (value - prev) * (1 - Math.pow(1 - k, 3))));
+    if (k < 1 && el.isConnected) requestAnimationFrame(tickTo);
+  })(t0 + 16);
+  return el;
+}
+
 // ------------------------------------------------------------------ render
 function renderPageOnly() {
   const page = document.getElementById("page");
@@ -1253,6 +1310,7 @@ function renderPageOnly() {
   const sc = page.querySelector(".scroll"), st = sc ? sc.scrollTop : 0;
   const kids = S.page === "overview" ? renderOverview() : S.page === "connect" ? renderConnect() : renderTrace();
   page.replaceChildren(...[kids].flat(Infinity).filter(Boolean));
+  motionEnter(page);
   const g2 = page.querySelector(".graph-scroll"); if (g2) g2.scrollTop = gt;
   const sc2 = page.querySelector(".scroll"); if (sc2) sc2.scrollTop = st;
 }
@@ -1261,7 +1319,7 @@ function render() {
   S.pendingRender = false;
   const focused = document.activeElement && document.activeElement.id === "q";
   const caret = focused ? document.activeElement.selectionStart : null;
-  renderSide(); renderHeader(); renderPageOnly();
+  motionBegin(); renderSide(); renderHeader(); renderPageOnly(); motionEnd();
   if (focused) { const q = document.getElementById("q"); if (q) { q.focus(); if (caret != null) q.setSelectionRange(caret, caret); } }
 }
 let frame = 0;
