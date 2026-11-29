@@ -79,6 +79,16 @@ PACKAGE_HELD_FOR_REVIEW:
   fr: "La publication reste en attente jusqu’à ce que l’administrateur de la banque examine les éléments vérifiés."
   derja: "El release testanna lin el admin mta3 el banque yraja3 el adella elli tthabtet."
   ar: "يبقى الإصدار معلقًا حتى يراجع مسؤول البنك الأدلة التي جرى التحقق منها."
+MODEL_NOT_REVIEWED:
+  en: "This model file is not the one the bank's admin reviewed, so it is held until the admin reviews it."
+  fr: "Ce fichier de modèle n’est pas celui que l’administrateur de la banque a vérifié : il reste en attente jusqu’à sa vérification."
+  derja: "El fichier mta3 el modèle hedha mouch elli raja3ou el admin mta3 el banque, ya3ni yestanna lin yraja3ou."
+  ar: "ملف النموذج هذا ليس الملف الذي راجعه مسؤول البنك، لذا يبقى معلقًا حتى يراجعه."
+PACKAGE_NOT_FROM_SOURCE:
+  en: "This release is held: its files differ from the source the bank reviewed, so the last trusted version is still served."
+  fr: "La publication reste en attente : ses fichiers diffèrent du code source vérifié par la banque, la dernière version de confiance reste servie."
+  derja: "El release testanna: el fichiers mte3ha mouch kif el code source elli raja3ou el banque, w e5er version mawthouga mazelet tetsarref."
+  ar: "يبقى الإصدار معلقًا: ملفاته تختلف عن المصدر الذي راجعه البنك، ولا يزال آخر إصدار موثوق متاحًا."
 SHARED_STORE_WRITE_DENIED:
   en: "This content cannot be added to the shared knowledge base: only the owner can add to it."
   fr: "L’ajout à la base partagée requiert l’autorisation du responsable de cette base."
