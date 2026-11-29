@@ -41,6 +41,10 @@ File: `shield/helpers/investigator.py`.
 - Harmless Ultralytics-style replica: a tiny package whose release adds a module absent from its git
   tag that calls `http://example.invalid` → held; the previous version keeps being served.
 - Clean baseline: 30–50 real releases of AI libraries → false-hold rate with its bound (0 in n → ≤ 3/n at 95%).
+  Built: `uv run python -m eval.supply_baseline` (40 libraries, latest sdist vs GitHub tag). First run 24/37
+  held (`eval/results/supply_baseline_first_run/`, mostly setuptools rewriting setup.cfg); after the
+  setup.cfg rule 9/37 (24%, 95% upper bound 40%, `eval/results/supply_baseline.md`): files shipped that
+  are not in git, release pipelines editing versions, and P3 misreading example data. Report all of it.
 - Never download the real malicious Ultralytics wheels or the real xz tarballs; never commit packages.
 
 ## Prior work to cite

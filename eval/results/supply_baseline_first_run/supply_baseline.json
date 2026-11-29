@@ -1,0 +1,531 @@
+{
+  "run_at": "2026-11-29T02:24:57+00:00",
+  "note": "Latest sdist per library vs the GitHub tag of the same version; deterministic checks only (investigator off). Every hold here is a false hold: these releases have no known compromise.",
+  "summary": {
+    "n": 37,
+    "held": 24,
+    "rate": 0.6486486486486487,
+    "upper_95": 0.7817459336889914,
+    "skipped": 3
+  },
+  "rows": [
+    {
+      "package": "huggingface-hub",
+      "repo": "huggingface/huggingface_hub",
+      "version": "2.5.0",
+      "tag": "v2.5.0",
+      "files": 279,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "transformers",
+      "repo": "huggingface/transformers",
+      "version": "5.24.1",
+      "tag": "v5.24.1",
+      "files": 2949,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "datasets",
+      "repo": "huggingface/datasets",
+      "version": "5.2.0",
+      "tag": "5.2.0",
+      "files": 211,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "accelerate",
+      "repo": "huggingface/accelerate",
+      "version": "1.16.0",
+      "tag": "v1.16.0",
+      "files": 124,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "peft",
+      "repo": "huggingface/peft",
+      "version": "0.22.0",
+      "tag": "v0.22.0",
+      "files": 333,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "trl",
+      "repo": "huggingface/trl",
+      "version": "1.19.0",
+      "tag": "v1.19.0",
+      "files": 323,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "evaluate",
+      "repo": "huggingface/evaluate",
+      "version": "0.4.6",
+      "tag": "v0.4.6",
+      "files": 40,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "diffusers",
+      "repo": "huggingface/diffusers",
+      "version": "0.43.0",
+      "tag": "v0.43.0",
+      "files": 1169,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "optimum",
+      "repo": "huggingface/optimum",
+      "version": "2.3.0",
+      "tag": "v2.3.0",
+      "files": 73,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "timm",
+      "repo": "huggingface/pytorch-image-models",
+      "version": "1.0.31",
+      "tag": "v1.0.31",
+      "files": 362,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "pyproject.toml"
+      ]
+    },
+    {
+      "package": "smolagents",
+      "repo": "huggingface/smolagents",
+      "version": "1.26.0",
+      "tag": "v1.26.0",
+      "files": 58,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg",
+        "src/smolagents/pyodide_deno_executor.bak.py",
+        "src/smolagents/tmp.py",
+        "tests/test_xpath_injection_fix.py",
+        "tests/test_yield_support.py"
+      ]
+    },
+    {
+      "package": "sentence-transformers",
+      "repo": "UKPLab/sentence-transformers",
+      "version": "6.3.0",
+      "tag": "v6.3.0",
+      "files": 235,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "README.md",
+        "pyproject.toml",
+        "sentence_transformers/__init__.py",
+        "sentence_transformers/backend/__init__.py",
+        "sentence_transformers/backend/load.py",
+        "sentence_transformers/backend/optimize.py",
+        "sentence_transformers/backend/quantize.py",
+        "sentence_transformers/backend/utils.py",
+        "sentence_transformers/base/__init__.py",
+        "sentence_transformers/base/data_collator.py"
+      ]
+    },
+    {
+      "package": "einops",
+      "repo": "arogozhnikov/einops",
+      "version": "0.8.2",
+      "tag": "v0.8.2",
+      "files": 35,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "torchmetrics",
+      "repo": "Lightning-AI/torchmetrics",
+      "version": "1.9.0",
+      "tag": "v1.9.0",
+      "files": 396,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "pytorch-lightning",
+      "repo": "Lightning-AI/pytorch-lightning",
+      "version": "2.6.6",
+      "tag": "2.6.6",
+      "files": 303,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg",
+        "src/lightning_fabric/CHANGELOG.md",
+        "src/lightning_fabric/__init__.py",
+        "src/lightning_fabric/_graveyard/__init__.py",
+        "src/lightning_fabric/_graveyard/tpu.py",
+        "src/lightning_fabric/accelerators/__init__.py",
+        "src/lightning_fabric/accelerators/accelerator.py",
+        "src/lightning_fabric/accelerators/cpu.py",
+        "src/lightning_fabric/accelerators/cuda.py",
+        "src/lightning_fabric/accelerators/mps.py"
+      ]
+    },
+    {
+      "package": "openai",
+      "repo": "openai/openai-python",
+      "version": "3.60.0",
+      "tag": "v3.60.0",
+      "files": 2646,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "anthropic",
+      "repo": "anthropics/anthropic-sdk-python",
+      "version": "2.14.0",
+      "tag": "v2.14.0",
+      "files": 3586,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "cohere",
+      "repo": "cohere-ai/cohere-python",
+      "version": "7.3.2",
+      "tag": "7.3.2",
+      "files": 366,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "pyproject.toml",
+        "src/cohere/client_v2.py",
+        "src/cohere/core/client_wrapper.py"
+      ]
+    },
+    {
+      "package": "mistralai",
+      "repo": "mistralai/client-python",
+      "version": "3.9.0",
+      "tag": "v3.9.0",
+      "files": 1655,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "groq",
+      "repo": "groq/groq-python",
+      "version": "1.7.0",
+      "tag": "v1.7.0",
+      "files": 148,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "ollama",
+      "repo": "ollama/ollama-python",
+      "version": "0.6.3",
+      "tag": "v0.6.3",
+      "files": 56,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "google-genai",
+      "repo": "googleapis/python-genai",
+      "version": "3.6.1",
+      "tag": "v3.6.1",
+      "files": 687,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "openai-agents",
+      "repo": "openai/openai-agents-python",
+      "version": "0.26.0",
+      "tag": "v0.26.0",
+      "files": 1566,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_OPAQUE_DATA"
+      ],
+      "held_files": [
+        "examples/sandbox/docs/coding_task.py",
+        "examples/sandbox/healthcare_support/data.py"
+      ]
+    },
+    {
+      "package": "mcp",
+      "repo": "modelcontextprotocol/python-sdk",
+      "version": "2.3.0",
+      "tag": "v2.3.0",
+      "files": 1714,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "instructor",
+      "repo": "567-labs/instructor",
+      "version": "1.18.0",
+      "tag": "v1.18.0",
+      "files": 224,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "dspy",
+      "repo": "stanfordnlp/dspy",
+      "version": "3.5.0",
+      "tag": "3.5.0",
+      "files": 288,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "dspy/__metadata__.py",
+        "pyproject.toml",
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "outlines",
+      "repo": "dottxt-ai/outlines",
+      "version": "1.3.3",
+      "tag": "1.3.3",
+      "files": 307,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "haystack-ai",
+      "repo": "deepset-ai/haystack",
+      "version": "3.5.0",
+      "tag": "v3.5.0",
+      "files": 307,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "qdrant-client",
+      "repo": "qdrant/qdrant-client",
+      "version": "1.20.0",
+      "tag": "v1.20.0",
+      "files": 129,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "weaviate-client",
+      "repo": "weaviate/weaviate-python-client",
+      "skipped": "no sdist on PyPI"
+    },
+    {
+      "package": "keras",
+      "repo": "keras-team/keras",
+      "version": "3.15.1",
+      "tag": "v3.15.1",
+      "files": 914,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "flax",
+      "repo": "google/flax",
+      "version": "0.12.12",
+      "tag": "v0.12.12",
+      "files": 673,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_OPAQUE_DATA",
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "examples/imagenet/imagenet_fake_data_benchmark.py",
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "optax",
+      "repo": "google-deepmind/optax",
+      "version": "0.2.9",
+      "tag": "v0.2.9",
+      "files": 136,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "chex",
+      "repo": "google-deepmind/chex",
+      "version": "0.1.92",
+      "tag": "v0.1.92",
+      "files": 27,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    },
+    {
+      "package": "nltk",
+      "repo": "nltk/nltk",
+      "version": "3.10.4",
+      "tag": "v3.10.4",
+      "files": 839,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_OPAQUE_DATA",
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "nltk/collocations.py",
+        "nltk/data.py",
+        "nltk/toolbox.py",
+        "nltk/twitter/util.py",
+        "setup.cfg",
+        "web/conf.py"
+      ]
+    },
+    {
+      "package": "optuna",
+      "repo": "optuna/optuna",
+      "version": "5.1.0",
+      "tag": "v5.1.0",
+      "files": 365,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "gymnasium",
+      "repo": "Farama-Foundation/Gymnasium",
+      "version": "1.4.0",
+      "tag": "v1.4.0",
+      "files": 253,
+      "held": true,
+      "hold_reasons": [
+        "PACKAGE_NOT_FROM_SOURCE"
+      ],
+      "held_files": [
+        "setup.cfg"
+      ]
+    },
+    {
+      "package": "networkx",
+      "repo": "networkx/networkx",
+      "version": "3.7",
+      "skipped": "no tag v3.7 or 3.7 on GitHub"
+    },
+    {
+      "package": "onnxscript",
+      "repo": "microsoft/onnxscript",
+      "version": "0.7.2",
+      "skipped": "no tag v0.7.2 or 0.7.2 on GitHub"
+    },
+    {
+      "package": "pydantic",
+      "repo": "pydantic/pydantic",
+      "version": "2.14.4",
+      "tag": "v2.14.4",
+      "files": 354,
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
+    }
+  ]
+}

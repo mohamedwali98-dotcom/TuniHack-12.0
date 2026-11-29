@@ -83,3 +83,11 @@ def test_decisions_do_not_depend_on_file_or_package_names():
         before = _check(release_files(v))
         after = _check(rename(release_files(v)))
         assert sorted((f.id, f.hold) for f in before) == sorted((f.id, f.hold) for f in after)
+
+
+def test_lone_surrogate_in_a_string_literal_does_not_crash_the_gate() -> None:
+    """Valid Python ('\ud800' escapes) seen in a real release crashed the literal reader (regression)."""
+    from shield.supply.gate import inspect_release
+
+    files = {"pkg/__init__.py": b'LOW = "\\ud800-surrogate-escape"\n', "pkg/core.py": b"def f():\n    return 1\n"}
+    assert inspect_release(files, "pkg-1.0.tar.gz").files == 2

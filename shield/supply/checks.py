@@ -155,7 +155,7 @@ def _literals(text: str) -> set[bytes]:
     found = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
-            value = node.value.encode() if isinstance(node.value, str) else node.value
+            value = node.value.encode("utf-8", "surrogatepass") if isinstance(node.value, str) else node.value
             if len(value) >= MIN_MARKER_LEN and not re.search(rb"\s", value):
                 found.add(value)
     return found
