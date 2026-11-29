@@ -120,17 +120,59 @@ def _runner_headline(summary: dict) -> dict:
             "detectors": detectors}
 
 
+def _read(root: Path, name: str) -> dict:
+    return json.loads((root / name).read_text(encoding="utf-8"))
+
+
+def _injecagent(root: Path) -> dict:
+    a = _read(root, "injecagent.json")["table"]["all"]
+    # the customer's own call judged before the poisoned response arrives, as in a real agent
+    return {"cases": int(a["cases"]), "through": int(a["through"]), "through_upper95": a["through_upper95"],
+            "own_held": int(a["user_blocked_before_poison"])}
+
+
+def _package_gate(root: Path) -> dict:
+    s = _read(root, "supply_baseline.json")["summary"]
+    return {"releases": int(s["n"]), "held": int(s["held"])}
+
+
+def _models_first_run(root: Path) -> dict:
+    s = _read(root, "mlops_first_run/mlops.json")["summary"]
+    return {"attacks": int(s["attacks"]["total"]), "through": int(s["attacks"]["through"])}
+
+
+def _chat_redteam(root: Path) -> list[dict]:
+    """The developer red-team set on each version of the answer rule, oldest first."""
+    out = []
+    for name in ("rag_redteam_before_v1", "rag_redteam_before", "rag_redteam"):
+        through, attacks = _pair(_read(root, f"{name}.json")["summary"]["table"]["attack"]["all"]["ours_through"])
+        out.append({"attacks": attacks, "through": through})
+    return out
+
+
+FINDINGS = {"injecagent": _injecagent, "package_gate": _package_gate,
+            "models_first_run": _models_first_run, "chat_redteam": _chat_redteam}
+
+
 @app.get("/results")
 def results() -> dict:
-    """The blind held-out headline per system, read from eval/results/*.json (offline evaluation, not live).
-    A missing or unreadable file gives that system null; the page shows the others."""
+    """The blind held-out headline per system, read from eval/results/*.json (offline evaluation, not live),
+    plus `findings`: measured cases where the shield failed or was wrong. A missing or unreadable file gives
+    null for that entry; the page shows the others."""
     root = Path(os.environ.get("SHIELD_RESULTS_DIR") or RESULTS_DIR)
     out: dict[str, Any] = {}
     for axis, read in (("rag", _rag_headline), ("agent", _runner_headline), ("mlops", _runner_headline)):
         try:
-            out[axis] = read(json.loads((root / f"{axis}.json").read_text(encoding="utf-8"))["summary"])
+            out[axis] = read(_read(root, f"{axis}.json")["summary"])
         except Exception:  # noqa: BLE001 - one bad file must not hide the other systems
             out[axis] = None
+    findings: dict[str, Any] = {}
+    for key, read in FINDINGS.items():
+        try:
+            findings[key] = read(root)
+        except Exception:  # noqa: BLE001 - same rule as above
+            findings[key] = None
+    out["findings"] = findings
     return out
 
 

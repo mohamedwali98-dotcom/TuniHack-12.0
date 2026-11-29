@@ -22,9 +22,7 @@ in copy, no explanation under every number. Sidebar: Overview and Lane trace on 
 live list of customer lanes (outcomes as coloured words, no shapes) (mode, interventions, last decision, "N new" for live
 decisions in a lane you are not viewing; click opens its trace), Connect a system, live status
 and the theme switch at the bottom. The system switch (All, Chatbots, Agents, Models) sits in the page header of
-Overview and Lane trace and filters both. Pages: Overview (one card per system with its own
-decision time, "What the shield stopped" with routine allowed calls counted and hidden behind
-"Show them too", customer rows, the blind-set evaluation from `GET /results`, labelled offline), Lane trace (tabs Reason, Where values came from, Before and after, Box checks, Raw
+Overview and Lane trace and filters both. Pages: Overview (one card per system with its own decision time, then Customers, then Live decisions (the last 500 events in memory, labelled "Not the audit log"; there is no durable audit log yet): what the shield stopped, with routine allowed calls counted and hidden behind "Show them too", then Evaluation from `GET /results`, labelled offline: the blind-set table with a one-sided 95% upper bound under each zero, and "Where the shield failed or was wrong" from `findings` (InjecAgent false holds, package-gate false holds, first blind MLOps run, red-team history)), Lane trace (tabs Reason, Where values came from, Before and after, Box checks, Raw
 event), Connect a system. Verdicts show as a flat tinted badge (shape plus word, never rotated).
 Shapes: circle allowed, square refused, triangle held, diamond twin / removed / rebuilt.
 Below 960 px the sidebar starts collapsed and the cards stack. "Add sample events" posts events with `sample: true`, labelled sample
