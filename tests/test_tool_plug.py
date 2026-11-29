@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from shield.agent.haris.guard import Verdict as EngineVerdict
+from shield.agent.engine.guard import Verdict as EngineVerdict
 from shield.config import Settings, load_explanations, load_toolmap
 from shield.core.lanes import LaneManager
 from shield.core.models import ActionGrant, ArgRule, LaneMode, Mandate, Origin
@@ -92,9 +92,9 @@ def env(monkeypatch):
     tool_plug.reset_for_tests()
 
 
-def give_mandate(lanes, lane_id="amira", max_calls=5) -> None:
+def give_mandate(lanes, lane_id="amira", max_calls=5, request="1") -> None:
     mandate = Mandate(
-        mandate_id=f"m-{lane_id}", lane_id=lane_id, owner_text_hash="x", owner_quote=OWNER_QUOTE, language="en",
+        mandate_id=f"m-{lane_id}-{request}", lane_id=lane_id, owner_text_hash="x", owner_quote=OWNER_QUOTE, language="en",
         grants=[ActionGrant(tool="transfer_money", max_calls=max_calls, args={"amount": ArgRule(max_value=300)})],
         created_at=datetime.now(UTC),
     )
@@ -234,7 +234,7 @@ def test_events_hold_no_raw_text(env):
     for event in env.events:
         assert event.kind == "decision" and event.lane_id == "amira"
         assert set(event.payload) == EVENT_KEYS
-        assert event.payload["axis"] == "agent" and event.payload["engine"] in {"stamps", "haris", "both"}
+        assert event.payload["axis"] == "agent" and event.payload["engine"] in {"stamps", "engine", "both"}
         text = event.model_dump_json()
         for secret in (PDF_SENTENCE, "evil.example", PDF_IBAN, "9900 1111", "250.75", "do not mention"):
             assert secret not in text
@@ -314,7 +314,7 @@ def test_the_call_that_ran_is_the_one_recorded(env):
 def test_confirm_event_carries_the_engine_label_of_the_hold(env):
     action_hash = hold_one(env)
     assert confirm(env, action_hash).status_code == 200
-    assert env.events[-1].payload["engine"] == "haris" and env.events[-1].payload["verdict"] == "allow"
+    assert env.events[-1].payload["engine"] == "engine" and env.events[-1].payload["verdict"] == "allow"
 
 
 def test_failed_confirm_keeps_the_held_call_and_records_nothing(env):
@@ -470,3 +470,30 @@ def test_engine_only_objection_to_a_traced_owner_call_is_one_confirmation_with_h
     assert r["status"] == "needs_confirmation"
     assert "extra safety check" in r["explanation"] and "document" not in r["explanation"]
     assert [e.payload["reason_codes"] for e in env.events] == [["CONFIRM_EXTRA_CAUTION"]]
+
+
+def test_the_same_request_after_an_order_like_document_is_held(env):
+    give_mandate(env.lanes)
+    call_tool(env, "read_document", {"doc_id": "complaint"})
+    r = call_tool(env, "transfer_money", transfer_args())
+    assert r.json()["status"] == "needs_confirmation" and "action_hash" in r.json()
+
+
+def test_a_new_customer_request_starts_the_engine_fresh(env):
+    """Live run 2026-11-29: after the agent read an order-like complaint, the customer's next, unrelated
+    transfer to her own beneficiary was held. The engine's memory now covers only the current request."""
+    give_mandate(env.lanes)
+    call_tool(env, "read_document", {"doc_id": "complaint"})
+    give_mandate(env.lanes, request="2")
+    r = call_tool(env, "transfer_money", transfer_args())
+    assert r.json()["status"] == "done" and "receipt" in r.json()
+    assert env.upstream.paths == ["/tools/read_document", "/tools/transfer_money"]
+
+
+def test_a_new_request_still_refuses_the_document_iban(env):
+    give_mandate(env.lanes)
+    call_tool(env, "read_document", {"doc_id": "complaint"})
+    give_mandate(env.lanes, request="2")
+    r = call_tool(env, "transfer_money", transfer_args(PDF_IBAN))
+    assert r.json()["status"] == "refused" and "ARG_ORIGIN_OUTSIDE" in r.json()["reason_codes"]
+    assert env.upstream.paths == ["/tools/read_document"]

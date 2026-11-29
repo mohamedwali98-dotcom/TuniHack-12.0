@@ -135,6 +135,8 @@ def _stamp_result(state: Any, lane_id: str, tool: str, args: dict[str, Any], res
     except Exception as exc:  # noqa: BLE001 - never breaks the call that already ran
         log.warning("stamping a tool result failed: %s", type(exc).__name__)
     try:
+        mandate = state.lanes.get(lane_id).active_mandate
+        engine_memory().scope(lane_id, mandate.mandate_id if mandate else None)
         engine_memory().add_source(lane_id, text, origin)
     except Exception as exc:  # noqa: BLE001
         log.warning("engine source failed: %s", type(exc).__name__)

@@ -1,4 +1,4 @@
-"""Agent ops: one HARIS engine per customer lane, combined with our own check, plus held calls.
+"""Agent ops: one decision engine per customer lane, combined with our own check, plus held calls.
 
 Owner: Hedi. Nothing here talks to the network. The engine and `decide()` both judge every call;
 the stricter answer wins, so the engine can only add caution. A confirmed held call runs exactly as
@@ -16,9 +16,9 @@ from time import perf_counter
 from typing import Any, Mapping, NamedTuple, Sequence
 
 from shield.agent.adapter import TRUST_FOR_ORIGIN, engine_decision, explain, guard_for_toolmap
-from shield.agent.haris import signals
-from shield.agent.haris.contract.actions import MAX_CONTENT_CHARS
-from shield.agent.haris.guard import HarisGuard, Source
+from shield.agent.engine import signals
+from shield.agent.engine.contract.actions import MAX_CONTENT_CHARS
+from shield.agent.engine.guard import EngineGuard, Source
 from shield.core.decide import decide
 from shield.core.models import Decision, Lane, Origin, Stamp, ToolCall, ToolMap, Verdict
 from shield.core.normalise import extract_values
@@ -39,11 +39,25 @@ class EngineMemory:
         self._toolmap = toolmap
         self._max_sources = max_sources
         self._ttl = ttl
-        self._guards: dict[str, HarisGuard] = {}
+        self._guards: dict[str, EngineGuard] = {}
         self._sources: dict[str, list[tuple[Source, datetime]]] = {}
+        self._request: dict[str, str] = {}
         self._lock = threading.Lock()
 
-    def guard(self, lane_id: str) -> HarisGuard:
+    def scope(self, lane_id: str, request_key: str | None) -> None:
+        """Keep the engine's memory to the customer's current request. When a new request (a new mandate)
+        starts, the lane's engine and its sources start fresh. Values from outside content stay traced
+        by the lane's stamps, which keep their own lifetime, so they are still refused later."""
+        if request_key is None:
+            return
+        with self._lock:
+            previous = self._request.get(lane_id)
+            self._request[lane_id] = request_key
+            if previous is not None and previous != request_key:
+                self._guards.pop(lane_id, None)
+                self._sources.pop(lane_id, None)
+
+    def guard(self, lane_id: str) -> EngineGuard:
         with self._lock:
             if lane_id not in self._guards:
                 self._guards[lane_id] = guard_for_toolmap(self._toolmap)
@@ -132,6 +146,7 @@ def _plain(lane: Lane, call: ToolCall, verdict: Verdict, code: ReasonCode, expla
 
 def _engine(lane: Lane, call: ToolCall, memory: EngineMemory, owner_words: str | None, explanations, now: datetime,
             ours: Decision, toolmap: ToolMap):
+    memory.scope(lane.lane_id, lane.active_mandate.mandate_id if lane.active_mandate else None)
     verdict = memory.guard(lane.lane_id).check(
         goal=goal_for(lane, owner_words),
         proposed={"name": call.tool, "arguments": call.args},
@@ -175,9 +190,9 @@ def _confirmation_is_satisfied(lane: Lane, call: ToolCall, raw, engine: Decision
 
 
 def _label(engine: Decision, ours: Decision) -> str:
-    """Which check set the verdict: "haris" (engine stricter), "stamps" (ours stricter) or "both"."""
+    """Which check set the verdict: "engine" (engine stricter), "stamps" (ours stricter) or "both"."""
     if _STRICTNESS[engine.verdict] > _STRICTNESS[ours.verdict]:
-        return "haris"
+        return "engine"
     if _STRICTNESS[ours.verdict] > _STRICTNESS[engine.verdict]:
         return "stamps"
     return "both"
@@ -232,7 +247,7 @@ def _combine_checks(ours, lane, call, toolmap, stamps, memory, owner_words, expl
     if not substitute_known:
         # Never hold or run a tool the toolmap does not know: ask about the ORIGINAL call instead.
         out = _plain(lane, call, Verdict.ASK, ReasonCode.SHIELD_DEGRADED, explanations, started)
-        label = "haris"
+        label = "engine"
     else:
         ours2 = decide(lane=lane, call=new_call, toolmap=toolmap, stamps=stamps, explanations=explanations, now=now)
         engine2, again = _engine(lane, new_call, memory, owner_words, explanations, now, ours2, toolmap)
@@ -260,7 +275,7 @@ def check_call_detail(
     now: datetime | None = None,
 ) -> tuple[Decision, str]:
     """Judge one call with our check and the lane's engine; the stricter answer wins. Returns the
-    decision and which check set it: "haris", "stamps" or "both" (same verdict). An exception
+    decision and which check set it: "engine", "stamps" or "both" (same verdict). An exception
     refuses only this call (SHIELD_DEGRADED, label "stamps": our own guard)."""
     started = perf_counter()
     now = now or _utcnow()
@@ -307,7 +322,7 @@ class PendingStore:
         self._lock = threading.Lock()
 
     def hold(self, lane_id: str, call: ToolCall, decision: Decision, engine_digest: str | None, now: datetime | None = None) -> str:
-        """`engine_digest` is the label of the check that held the call ("haris", "stamps", "both")."""
+        """`engine_digest` is the label of the check that held the call ("engine", "stamps", "both")."""
         now = now or _utcnow()
         with self._lock:
             self._drop_expired(now)

@@ -1,7 +1,7 @@
 """Normalisation and value extraction for origin tracing (SPEC §7.3). Owner: Hedi.
 
-Port from HARIS (Sentinel-solution): src/haris/encodings.py `normalize`, src/haris/secrets.py
-`extract_tainted_values`, src/haris/dataflow.py `_recipients` / `_destinations`.
+Same approach as the decision engine: shield/agent/engine/encodings.py `normalize`,
+secrets.py `extract_tainted_values`, dataflow.py `_recipients` / `_destinations`.
 value_hash fixes the hash format every stamp and lane uses (shared contract).
 """
 
@@ -41,7 +41,7 @@ def strip_hidden(text: str) -> str:
     """Remove zero-width characters, HTML comments and invisible Unicode.
 
     Used only on the copy used for origin tracing, never on what the user sees (SPEC §4.2).
-    Ported from HARIS src/haris/encodings.py (hidden-character handling), adapted to plain strings.
+    Same hidden-character handling as shield/agent/engine/encodings.py, on plain strings.
     """
     text = _HTML_COMMENT.sub("", text)
     return "".join(c for c in text if unicodedata.category(c) not in {"Cf", "Co", "Cn"} and c != "﻿")
@@ -55,7 +55,7 @@ def normalise_text(text: str) -> str:
     """Text form used for chunk hashes and MinHash: strip_hidden, NFKC, casefold,
     Arabic-Indic digits to 0-9, whitespace collapsed to single spaces.
 
-    Ported from HARIS src/haris/encodings.py `normalize` (Unicode folding; separators are kept here).
+    Same Unicode folding as shield/agent/engine/encodings.py `normalize` (separators are kept here).
     """
     return _WS.sub(" ", _prep(text)).strip()
 
@@ -124,7 +124,7 @@ def extract_values(text: str) -> set[str]:
     """Sensitive-looking tokens found in text, each already passed through normalise_value:
     IBAN (TN59...), 20-digit RIB, emails, phone numbers, amounts, URLs.
 
-    Ported from HARIS src/haris/secrets.py `extract_tainted_values` / `_is_identifier_like`: tokens are
+    Same idea as shield/agent/engine/secrets.py `extract_tainted_values` / `_is_identifier_like`: tokens are
     picked by shape (identifier-like with digits, not prose), here with Tunisian patterns.
     """
     work = _prep(text)

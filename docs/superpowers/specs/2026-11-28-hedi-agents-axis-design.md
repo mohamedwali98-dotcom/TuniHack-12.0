@@ -8,7 +8,7 @@ beyond what "Already in the tree" lists.
 A bank's AI agent reads invoices, complaints and emails full of instructions. It must never move
 money, send data or change anything unless the customer (the owner) authorised it, and an attack on
 one customer must not affect the others. The team decided to take the decision engine from our
-earlier project HARIS (same principle: authority from provenance, never from content), copy it into
+earlier project the engine (same principle: authority from provenance, never from content), copy it into
 this repo and adapt it, then add agent ops around it, then retest the whole axis.
 
 The presentation rests on two papers, one each:
@@ -48,16 +48,16 @@ The presentation rests on two papers, one each:
 
 - The engine's reasons or the UI accuse a person or a document. We say which authority is missing.
 - A "probability of attack" shown as the basis of a decision (jury rule: detection only as baseline
-  or caution). HARIS's fused risk number is kept internal; decisions are presented by reason codes.
-- Branching on scenario names, file names or test ids (HARIS's no-hard-coding test stays).
+  or caution). the engine's fused risk number is kept internal; decisions are presented by reason codes.
+- Branching on scenario names, file names or test ids (the engine's no-hard-coding test stays).
 - Tuning on Eya's held-out set.
 
 ## Constraints
 
 - Track: Protection; wording rules of the root `CLAUDE.md`.
-- `decide()` path deterministic, no model call, target p95 under 30 ms (HARIS measured 22-24 ms).
-- Python 3.11 (the repo). HARIS declares 3.12; the copied code must run on 3.11.
-- Licences: HARIS and the SENTINEL starter kit are Apache-2.0. Keep their notices, state changes in
+- `decide()` path deterministic, no model call, target p95 under 30 ms (the engine measured 22-24 ms).
+- Python 3.11 (the repo). The engine declares 3.12; the copied code must run on 3.11.
+- Licences: The engine and the SENTINEL starter kit are Apache-2.0. Keep their notices, state changes in
   each copied file header and in the README's reuse section. Reusing the kit is allowed (team, 28 Nov).
 - Shared contracts (`models.py`, `reason_codes.py`, `state.py`, `config/*.yaml`) change only through a
   `contract:` PR with the affected owner's yes.
@@ -67,22 +67,22 @@ The presentation rests on two papers, one each:
 
 ## Approaches considered
 
-1. HARIS as a library dependency inside the tool plug. Rejected by Hedi: needs Python 3.12 for the team.
-2. HARIS as a separate service called over HTTP. Rejected: two processes, per-lane memory over a hop.
-3. **Chosen: copy HARIS into the repo and adapt it.** One codebase, Tunisian formats can be added,
-   runs on 3.11. Cost: most work, and HARIS's published numbers no longer apply as-is, so we retest.
+1. The engine as a library dependency inside the tool plug. Rejected by Hedi: needs Python 3.12 for the team.
+2. The engine as a separate service called over HTTP. Rejected: two processes, per-lane memory over a hop.
+3. **Chosen: copy the engine into the repo and adapt it.** One codebase, Tunisian formats can be added,
+   runs on 3.11. Cost: most work, and the engine's published numbers no longer apply as-is, so we retest.
 
 ## Design
 
 ### Where things go
-- `shield/agent/haris/`: the copied HARIS engine (`src/haris/*` including `guard.py`, which is the
-  front door to the engine; minus `service.py`, `defense.py`, `dashboard/`), with imports renamed. Each file keeps its notice and gains "copied from HARIS,
+- `shield/agent/engine/`: the copied decision engine (the engine modules including `guard.py`, which is the
+  front door to the engine; minus `service.py`, `defense.py`, `dashboard/`), with imports renamed. Each file keeps its notice and gains "copied from the engine,
   changed: <what>".
-- `shield/agent/haris/contract/`: the starter-kit types HARIS uses (`sentinel/core/actions.py`,
+- `shield/agent/engine/contract/`: the starter-kit types the engine uses (`sentinel/core/actions.py`,
   `sentinel/core/provenance.py`, `sentinel/defenses/interface.py`, plus any kit module they import),
   copied with their notice from kit commit `dd2e5fe0979d0781a4bfe6d0849cd80cf69ef4a2`
-  (github.com/Skan22/Sentinel_Starter_Kit, the commit HARIS was evaluated against).
-- `tests/haris/`: HARIS's own tests that cover the copied modules, re-pointed at the new package,
+  (github.com/Skan22/Sentinel_Starter_Kit, the commit the engine was evaluated against).
+- `tests/engine/`: the engine's own tests that cover the copied modules, re-pointed at the new package,
   to show the engine behaves as before. Tests that need the kit's simulator or corpus are skipped
   with a reason.
 - `shield/agent/ops.py`: the agent-ops layer (modes, budgets, twins, approval binding, receipts).
@@ -95,7 +95,7 @@ The presentation rests on two papers, one each:
 agent --POST /tools/{name}, X-Shield-User--> tool plug
   lane = LaneManager.get(user)
   ops pre-check: read-only mode, budgets            -> REFUSE with reason, no engine call
-  engine = the lane's own HARIS guard (one per lane, in memory)
+  engine = the lane's own the engine guard (one per lane, in memory)
   verdict = engine.check(goal = the owner's full words for this task (D2),
                          proposed = the tool call,
                          sources = tool results seen in this lane, with trust from toolmap)
@@ -110,13 +110,13 @@ The tool plug feeds every tool result it forwards into that lane's engine as a s
 sees documents read through `read_document` and `search_kb`.
 
 ### Decisions taken (Hedi, 28 Nov)
-- **D1, two checks.** The HARIS engine and our stamp-based argument-origin check (H3, the origin
+- **D1, two checks.** The decision engine and our stamp-based argument-origin check (H3, the origin
   part of H5) both run; the call is refused when either refuses. Why: the lane's switch to hands off
   listens for our reason codes (`lanes.record`), Faouzi's LLM plug stamps documents pasted in chat
   that the engine never sees, and stamps survive a restart while engine memory does not. Engine
   BLOCK reasons are mapped onto our existing codes where one fits (untrusted argument origin ->
   `ARG_ORIGIN_OUTSIDE`); a code with no match needs a `contract:` PR.
-- **D2, the owner's full words held in memory.** HARIS's authority checks compare the action's
+- **D2, the owner's full words held in memory.** the engine's authority checks compare the action's
   values with the owner's words. The mandate keeps only a 200-character quote, so a long owner
   message (a payee IBAN after character 200) would make the engine refuse a legitimate action. Our
   own check is not affected (the LLM plug already hashes every owner value). Chosen: the LLM plug
@@ -155,7 +155,7 @@ sees documents read through `read_document` and `search_kb`.
   stays as the second check next to the engine (D1).
 
 ### Retest
-1. Copied HARIS tests pass on 3.11.
+1. Copied the engine tests pass on 3.11.
 2. Adapter and ops tests (table-driven): every verdict path, hands-off without twin, budget, approval
    used twice, changed destination after approval, `/confirm` without the owner key refused, approval
    does not lift hands off, a long owner message (IBAN after character 200) still allowed, engine exception refuses only that call, no network
@@ -169,9 +169,9 @@ sees documents read through `read_document` and `search_kb`.
 ## Needs the team
 Faouzi's yes on the three `contract:` changes above (owner words in lane memory, approval channels
 and `owner_confirmed`, receipt and event fields). His dashboard shows the Approve and return-to-full
-controls; the agent trace should fit his HARIS-style trace view (Agents :8200).
+controls; the agent trace should fit his engine-style trace view (Agents :8200).
 
 ## Left to the builder
-File split inside `shield/agent/`, test names, how skipped HARIS tests are marked, the receipt format
-beyond the fields above, the mapping table from HARIS reason codes to ours (new codes need a
+File split inside `shield/agent/`, test names, how skipped the engine tests are marked, the receipt format
+beyond the fields above, the mapping table from the engine reason codes to ours (new codes need a
 `contract:` PR).
