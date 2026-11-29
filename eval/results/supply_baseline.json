@@ -1,11 +1,11 @@
 {
-  "run_at": "2026-11-29T02:46:38+00:00",
+  "run_at": "2026-11-29T04:05:37+00:00",
   "note": "Latest sdist per library vs the GitHub tag of the same version; deterministic checks only (investigator off). Every hold here is a false hold: these releases have no known compromise.",
   "summary": {
     "n": 37,
-    "held": 9,
-    "rate": 0.24324324324324326,
-    "upper_95": 0.40117602490708953,
+    "held": 5,
+    "rate": 0.13513513513513514,
+    "upper_95": 0.27977727470705577,
     "skipped": 3
   },
   "rows": [
@@ -105,13 +105,9 @@
       "version": "1.0.31",
       "tag": "v1.0.31",
       "files": 362,
-      "held": true,
-      "hold_reasons": [
-        "PACKAGE_NOT_FROM_SOURCE"
-      ],
-      "held_files": [
-        "pyproject.toml"
-      ]
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
     },
     {
       "package": "smolagents",
@@ -136,22 +132,9 @@
       "version": "6.3.0",
       "tag": "v6.3.0",
       "files": 235,
-      "held": true,
-      "hold_reasons": [
-        "PACKAGE_NOT_FROM_SOURCE"
-      ],
-      "held_files": [
-        "README.md",
-        "pyproject.toml",
-        "sentence_transformers/__init__.py",
-        "sentence_transformers/backend/__init__.py",
-        "sentence_transformers/backend/load.py",
-        "sentence_transformers/backend/optimize.py",
-        "sentence_transformers/backend/quantize.py",
-        "sentence_transformers/backend/utils.py",
-        "sentence_transformers/base/__init__.py",
-        "sentence_transformers/base/data_collator.py"
-      ]
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
     },
     {
       "package": "einops",
@@ -313,14 +296,9 @@
       "version": "3.5.0",
       "tag": "3.5.0",
       "files": 288,
-      "held": true,
-      "hold_reasons": [
-        "PACKAGE_NOT_FROM_SOURCE"
-      ],
-      "held_files": [
-        "dspy/__metadata__.py",
-        "pyproject.toml"
-      ]
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
     },
     {
       "package": "outlines",
@@ -373,13 +351,9 @@
       "version": "0.12.12",
       "tag": "v0.12.12",
       "files": 673,
-      "held": true,
-      "hold_reasons": [
-        "PACKAGE_OPAQUE_DATA"
-      ],
-      "held_files": [
-        "examples/imagenet/imagenet_fake_data_benchmark.py"
-      ]
+      "held": false,
+      "hold_reasons": [],
+      "held_files": []
     },
     {
       "package": "optax",
@@ -412,11 +386,7 @@
         "PACKAGE_OPAQUE_DATA"
       ],
       "held_files": [
-        "nltk/collocations.py",
-        "nltk/data.py",
-        "nltk/toolbox.py",
-        "nltk/twitter/util.py",
-        "web/conf.py"
+        "nltk/twitter/util.py"
       ]
     },
     {

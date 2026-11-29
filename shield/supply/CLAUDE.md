@@ -17,13 +17,23 @@ and the last trusted version keeps being served, so the team's systems keep runn
 
 | Id | Check | Held when | Suggested reason code |
 |---|---|---|---|
-| P1 | Source match | a `.py` file in the release differs from the git tag (allowlist generated files such as `_version.py`) | `PACKAGE_NOT_FROM_SOURCE` |
+| P1 | Source match | a file in the release differs from the git tag (known build rewrites normalised, below) | `PACKAGE_NOT_FROM_SOURCE` |
 | P2 | New hooks | the release adds install or load hooks vs the last trusted release: `.pth` files, `setup.py` cmdclass, new console or entry-point scripts | `PACKAGE_NEW_HOOK` |
 | P3 | Opaque data | a binary or high-entropy file appears with no reader in the code and no counterpart in the tag (the xz trick) | `PACKAGE_OPAQUE_DATA` |
 | P4 | Publisher continuity (optional) | uploader or attestation changes vs earlier releases | `PACKAGE_PUBLISHER_CHANGED` |
 
 Built so far: P1 (`source.py`, all files, build-generated metadata allowlisted), P3 for test and data
-files, plus the investigator. Design, checks and demo releases in `DESIGN.md`; run
+files, plus the investigator.
+
+P1 normalises only known build rewrites, each with an attack-variant test (`tests/test_supply_source.py`):
+CRLF read as LF in text files (Windows-built sdists; lone CR and binary bytes still compared); setup.cfg
+as setuptools parses it minus `[egg_info]`; pyproject.toml as TOML data where only `[project] version`
+may differ, set to the PKG-INFO version (written out of `dynamic`, or stamped over the tag's); a `.py`
+whose only changed lines are a module-level `__version__ = "<released version>"`; `_version.py` only if
+it is nothing but version assignments (no call, import outside `typing`, or definition). Every other byte
+of code still holds. P3's "test data read outside tests" ignores names in comments and docstrings (they
+cannot open a file); string literals still count. Not relaxed: files absent from the tag, builds that
+rewrite code (monorepo import rewriting), and tags that point at an older commit. Design, checks and demo releases in `DESIGN.md`; run
 `uv run python -m shield.supply RELEASE [--tag REVIEWED_TAG] [--no-llm]` (P1 runs only with `--tag`).
 PyPI index (`index.py`, served by the model plug at `/simple/{project}/`): projects gated in
 `config/reviewed_packages.yaml` list only admitted files (with `#sha256`); held files send a `decision`
@@ -47,8 +57,10 @@ File: `shield/helpers/investigator.py`.
 - Clean baseline: 30–50 real releases of AI libraries → false-hold rate with its bound (0 in n → ≤ 3/n at 95%).
   Built: `uv run python -m eval.supply_baseline` (40 libraries, latest sdist vs GitHub tag). First run 24/37
   held (`eval/results/supply_baseline_first_run/`, mostly setuptools rewriting setup.cfg); after the
-  setup.cfg rule 9/37 (24%, 95% upper bound 40%, `eval/results/supply_baseline.md`): files shipped that
-  are not in git, release pipelines editing versions, and P3 misreading example data. Report all of it.
+  setup.cfg rule 9/37 (24%, 95% upper bound 40%); after the rewrite rules above 5/37 (14%, upper bound 28%,
+  `eval/results/supply_baseline.md`). Left held on purpose: smolagents (files not in git), pytorch-lightning
+  (build rewrites imports), cohere (code not in the tag), openai-agents and nltk (code names a test-data
+  file in a string literal). Report all of it.
 - Never download the real malicious Ultralytics wheels or the real xz tarballs; never commit packages.
 
 ## Prior work to cite

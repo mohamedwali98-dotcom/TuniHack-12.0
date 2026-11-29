@@ -7,7 +7,9 @@ Check ids are local until a `contract:` PR adds them to shield/core/reason_codes
 from __future__ import annotations
 
 import ast
+import io
 import re
+import tokenize
 from pathlib import PurePosixPath
 
 from pydantic import BaseModel, Field
@@ -126,12 +128,35 @@ def _test_data_read_outside_tests(files: dict[str, bytes], code: dict[str, str])
     names = {n: p for n, p in names.items() if len(n) >= MIN_NAME_LEN and n not in other_names}
     out: list[Finding] = []
     for p, text in code.items():
-        for n, line in enumerate(text.splitlines(), 1):
+        lines = _code_lines(text) if p.endswith(".py") else None
+        if lines is None:  # .pth or unparsable: every line counts
+            lines = list(enumerate(text.splitlines(), 1))
+        for n, line in lines:
             for name, test_path in names.items():
                 if name in line:
                     out.append(Finding(id=HOLD, hold=True, file=p, line=n, related=[test_path],
                                        message=f"{p} line {n} reads {test_path}; test data may be read only by tests."))
     return out
+
+
+def _code_lines(text: str) -> list[tuple[int, str]] | None:
+    """(line number, text) of what Python keeps from a file: comments and bare string statements
+    (docstrings) are left out, since naming a file there cannot read it. Every other token counts,
+    string literals included. None when the file does not tokenize or parse."""
+    try:
+        tree = ast.parse(text)
+        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    except (SyntaxError, ValueError, tokenize.TokenError):
+        return None
+    bare = {(s.value.lineno, s.value.col_offset) for s in ast.walk(tree)
+            if isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant) and isinstance(s.value.value, str)}
+    kept: dict[int, list[str]] = {}
+    for tok in tokens:
+        if tok.type == tokenize.COMMENT or (tok.type == tokenize.STRING and tok.start in bare):
+            continue
+        for i, part in enumerate(tok.string.split("\n")):
+            kept.setdefault(tok.start[0] + i, []).append(part)
+    return sorted((n, " ".join(parts)) for n, parts in kept.items())
 
 
 def _shared_markers(files: dict[str, bytes], code: dict[str, str]) -> list[Finding]:
