@@ -29,7 +29,12 @@ event), Connect a system. Verdicts show as a flat tinted badge (shape plus word,
 Shapes: circle allowed, square refused, triangle held, diamond twin / removed / rebuilt.
 Below 960 px the sidebar starts collapsed and the cards stack. "Add sample events" posts events with `sample: true`, labelled sample
 everywhere; never use them in the video.
-Connect page: three cards (host from `location.hostname`), copyable .env / compose / pip.conf snippets, EN/FR/AR toggle for that page only, per-plug status from `GET /plugs` (server-side healthz probe of `SHIELD_PLUG_HOST`, ports 8100/8200/8300) plus the non-sample event count; refreshed every 10 s.
+Connect page, top to bottom: status sheet (per-plug status from `GET /plugs`, a server-side healthz probe of
+`SHIELD_PLUG_HOST` on 8100/8200/8300, plus the non-sample event count, refreshed every 10 s; start commands as
+Docker / without Docker tabs), `shield connect`, then one card per system with .env / docker-compose /
+pip.conf tabs, then the sample panel. Host comes from `location.hostname`; on localhost the compose lines use
+`host.docker.internal` plus `extra_hosts` (inside a container localhost is the container), and on any other host pip
+gets `trusted-host`. EN/FR/AR toggle for that page only.
 Preview: `uv run uvicorn shield.dashboard.app:app --port 8499` (or `.claude/launch.json`).
 
 ## Panels (one product, three axes)
