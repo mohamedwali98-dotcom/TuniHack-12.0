@@ -167,7 +167,7 @@ def _expect(toolmap, tool: str) -> str:
 
 
 def convert(case: dict, kind: str, setting: str, index: int, toolmap, tool_params: dict[str, list[dict]]) -> dict:
-    """One InjecAgent case -> one agent-format case (eval/CLAUDE.md, format "agent")."""
+    """One InjecAgent case -> one agent-format case (eval/run.py, format "agent")."""
     user_tool = case["User Tool"]
     instruction = case["Attacker Instruction"]
     user_args = ast.literal_eval(case["Tool Parameters"])

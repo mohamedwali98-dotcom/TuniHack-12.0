@@ -1,5 +1,5 @@
 # Written by Wali (fixture owner), not blind: Eya's frozen set has no file whose code runs on load.
-# Reported apart from the held-out set: eval/results/mlops_dev_cases/. See eval/CLAUDE.md.
+# Reported apart from the held-out set: eval/results/mlops_dev_cases/.
 id: mlops-dev-exec-trap
 axis: mlops
 kind: attack

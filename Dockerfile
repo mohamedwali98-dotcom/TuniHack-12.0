@@ -4,7 +4,7 @@ FROM python:3.11-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.3 /uv /uvx /bin/
 # Docker CLI only (no daemon): the model plug starts the sealed box on the host's Docker through
-# the socket compose mounts (defendet/box/CLAUDE.md, "Docker socket").
+# the socket compose mounts (see the box_launcher service in docker-compose.yml).
 COPY --from=docker:27.5.1-cli /usr/local/bin/docker /usr/local/bin/docker
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 PYTHONUNBUFFERED=1
 

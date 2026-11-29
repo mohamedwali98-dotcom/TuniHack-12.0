@@ -1,6 +1,6 @@
 # Package gate: test files (M1 check P3 + M2 release investigator)
 
-Owner: Wali (axis 3, MLOps). Status: prototype, 28 Nov 2026. Rules: `defendet/supply/CLAUDE.md`.
+Owner: Wali (axis 3, MLOps). Status: prototype, 28 Nov 2026.
 
 ## The rule
 
