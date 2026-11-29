@@ -91,3 +91,20 @@ def test_lone_surrogate_in_a_string_literal_does_not_crash_the_gate() -> None:
 
     files = {"pkg/__init__.py": b'LOW = "\\ud800-surrogate-escape"\n', "pkg/core.py": b"def f():\n    return 1\n"}
     assert inspect_release(files, "pkg-1.0.tar.gz").files == 2
+
+
+@pytest.mark.parametrize("module, held", [
+    (b"# a sample like vocab.bin lives in the tests\nX = 1\n", False),  # comment
+    (b'"""Fetch the metadata with tests/data/vocab.bin first."""\nX = 1\n', False),  # module docstring
+    (b'def f():\n    """>>> f("vocab.bin")"""\n    return 1\n', False),  # function docstring
+    (b'PATH = "vocab.bin"\n', True),  # a string literal: code can open it
+    (b'import os\nos.system("sh tests/data/vocab.bin")\n', True),  # inside a command string
+    (b'X = 1  # comment\nP = f"{X}/vocab.bin"\n', True),  # an f-string
+    (b'X = 1\n"""a bare string"""\nY = open("tests/data/" + "vocab.bin")\n', True),
+    (b'def broken(:\n    open("vocab.bin")\n', True),  # unparsable: every line counts
+])
+def test_naming_test_data_in_comments_or_docstrings_is_not_a_read(module: bytes, held: bool) -> None:
+    files = release_files("1.0.0")
+    files["tinytok/extra.py"] = module
+    holds = {(f.id, f.file) for f in _check(files) if f.hold}
+    assert ((HOLD, "tinytok/extra.py") in holds) is held
