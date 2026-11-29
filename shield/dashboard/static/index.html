@@ -277,11 +277,27 @@ button { font-family: inherit; white-space: nowrap; }
 
 /* ---------- connect ---------- */
 .code { margin: 10px 0 0; background: var(--well); border: 1px solid var(--rule2); border-radius: 6px; padding: 12px 14px; font: 13px/1.6 var(--code); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-.plug-h, .plug-r { display: grid; grid-template-columns: 150px minmax(0,300px) minmax(0,1fr); gap: 20px; padding: 12px 20px; align-items: start; }
-.plug-h { font-size: 12.5px; color: var(--ink3); border-bottom: 1px solid var(--rule); }
-.plug-r { border-bottom: 1px solid var(--rule2); }
-.plug-r:last-child { border-bottom: 0; }
-.plug-r code { font: 13px/1.6 var(--code); white-space: pre-wrap; }
+.cx-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.cx-tabs { display: inline-flex; gap: 2px; padding: 2px; background: var(--well); border: 1px solid var(--rule2); border-radius: 7px; flex: none; }
+.cx-tabs button { height: 28px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: var(--ink2); font: 13px var(--text); cursor: pointer; }
+.cx-tabs button:hover { color: var(--ink); }
+.cx-tabs button.on { background: var(--sheet); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--rule); }
+.cx-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--rule2); }
+.cx-h3 { font: 600 15px/1.3 var(--display); margin: 0; }
+.cx-body { padding: 16px 20px 18px; }
+.cx-plugs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); border-bottom: 1px solid var(--rule2); }
+.cx-plug { display: flex; flex-direction: column; gap: 6px; padding: 12px 20px; border-inline-end: 1px solid var(--rule2); }
+.cx-plug:last-child { border-inline-end: 0; }
+.cx-label { margin: 0 0 8px; font-size: 12.5px; color: var(--ink3); }
+.cx-code { position: relative; }
+.cx-tabs + .cx-code { margin-top: 10px; }
+.cx-code .code { margin: 0; padding-right: 84px; text-align: left; }
+.cx-copy { position: absolute; top: 6px; right: 6px; height: 28px; }
+.cx-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink3); }
+.cx-systems { display: flex; flex-direction: column; gap: 14px; }
+.cx-team { border-top: 1px dashed var(--rule); padding-top: 22px; }
+@media (max-width: 700px) { .cx-top { flex-direction: column; } .cx-plugs { grid-template-columns: 1fr; }
+  .cx-plug { border-inline-end: 0; border-bottom: 1px solid var(--rule2); } .cx-plug:last-child { border-bottom: 0; } }
 .status { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink2); }
 .status i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .empty { max-width: 680px; margin: 64px auto; }
@@ -986,61 +1002,72 @@ const CT = {
     title: "Connect the bank's AI systems",
     lede: "The bank changes no code. Each system points one address at its plug, and the bank plugs in only the systems it runs.",
     lang: "Language",
-    start: "Start the shield on the bank's servers",
-    startA: "With Docker (installs and starts everything):", startB: "Without Docker:",
-    cli: "Or let IT connect them with one command", cliLede: "Run it on the server that hosts the AI systems. It lists the addresses it finds, asks which ones to connect, keeps a backup of every file it changes, and never prints keys.",
-    cliInstall: "Once, from the shield folder:", cliRun: "Then:",
-    point: "Point each system at its plug",
-    chat: "Chatbots and RAG", agents: "Agents", ml: "ML team (model downloads)",
-    chatDoes: "Tags retrieved text by origin. Phone numbers, links and account numbers from outside content never reach the customer.",
-    agentDoes: "Decides every tool call before it runs: allowed, refused, held for one confirmation, or run as a reversible twin. The agent also sends the header X-Shield-User with the customer id.",
-    mlDoes: "Rebuilds pickled model files in a sealed box before the ML team gets them.",
+    here: h => "The shield on " + h,
+    start: "Not running yet? Start it on the bank's server:", docker: "Docker", noDocker: "Without Docker",
+    cli: "Connect them with one command",
+    cliLede: "Run it on the server that hosts the AI systems. It lists the addresses it finds, asks which ones to connect, keeps a backup of every file it changes, and never prints keys.",
+    cliInstall: "Once, from the shield folder", cliRun: "Then",
+    point: "Or point each system at its plug by hand",
+    pointLede: "Change one address per system. Restart the system afterwards so it reads the new address.",
+    chat: "Chatbots and RAG", agents: "Agents", ml: "ML team",
+    chatDoes: "Tags retrieved text by origin. Phone numbers, links and account numbers from outside content never reach the customer. The chatbot sends the customer id in the OpenAI user field.",
+    agentDoes: "Decides every tool call before it runs: allowed, refused, held for one confirmation, or run as a reversible twin. The agent sends the customer id in the header X-Shield-User.",
+    mlDoes: "Rebuilds pickled model files in a sealed box before the ML team gets them, and lists only the package releases the shield admits.",
     copy: "Copy", copied: "Copied",
-    pipNote: "Only package releases the shield admits are listed",
-    checking: "Checking", down: "Not reachable", wait: "Running, waiting for the first request",
-    ok: n => "Connected: " + n + (n === 1 ? " request" : " requests"),
-    live: n => "This view is live: " + n + " decisions so far.", dead: "This view cannot reach the event stream. Check that the shield runs on port 8400.",
+    pipNote: "On Windows the file is pip.ini.",
+    composeNote: "Add these lines to the bank's own service, not to the shield's.",
+    checking: "Checking", down: "Not reachable", wait: "Running, no request yet",
+    ok: n => "Connected, " + n + (n === 1 ? " request" : " requests"),
+    live: n => "Live view, " + n + " decisions", dead: "Event stream not reachable",
   },
   fr: {
     title: "Connecter les systèmes d'IA de la banque",
     lede: "La banque ne change aucun code. Chaque système pointe une seule adresse vers sa passerelle, et la banque ne branche que les systèmes qu'elle utilise.",
     lang: "Langue",
-    start: "Démarrer le shield sur les serveurs de la banque",
-    startA: "Avec Docker (installe et démarre tout) :", startB: "Sans Docker :",
-    cli: "Ou laisser l'équipe IT les connecter en une commande", cliLede: "À lancer sur le serveur qui héberge les systèmes d'IA. Elle liste les adresses trouvées, demande lesquelles connecter, garde une copie de chaque fichier modifié et n'affiche jamais les clés.",
-    cliInstall: "Une fois, depuis le dossier du shield :", cliRun: "Ensuite :",
-    point: "Pointer chaque système vers sa passerelle",
-    chat: "Chatbots et RAG", agents: "Agents", ml: "Équipe ML (téléchargement de modèles)",
-    chatDoes: "Marque le texte récupéré selon son origine. Les numéros de téléphone, liens et numéros de compte venus de l'extérieur n'atteignent jamais le client.",
-    agentDoes: "Décide chaque appel d'outil avant son exécution : autorisé, refusé, mis en attente d'une confirmation, ou exécuté en jumeau réversible. L'agent envoie aussi l'en-tête X-Shield-User avec l'identifiant du client.",
-    mlDoes: "Reconstruit les fichiers de modèle pickle dans une boîte scellée avant que l'équipe ML ne les reçoive.",
+    here: h => "Le shield sur " + h,
+    start: "Pas encore lancé ? Démarrez-le sur le serveur de la banque :", docker: "Docker", noDocker: "Sans Docker",
+    cli: "Les connecter en une commande",
+    cliLede: "À lancer sur le serveur qui héberge les systèmes d'IA. Elle liste les adresses trouvées, demande lesquelles connecter, garde une copie de chaque fichier modifié et n'affiche jamais les clés.",
+    cliInstall: "Une fois, depuis le dossier du shield", cliRun: "Ensuite",
+    point: "Ou pointer chaque système vers sa passerelle à la main",
+    pointLede: "Changez une adresse par système, puis redémarrez le système pour qu'il lise la nouvelle adresse.",
+    chat: "Chatbots et RAG", agents: "Agents", ml: "Équipe ML",
+    chatDoes: "Marque le texte récupéré selon son origine. Les numéros de téléphone, liens et numéros de compte venus de l'extérieur n'atteignent jamais le client. Le chatbot envoie l'identifiant du client dans le champ user d'OpenAI.",
+    agentDoes: "Décide chaque appel d'outil avant son exécution : autorisé, refusé, mis en attente d'une confirmation, ou exécuté en jumeau réversible. L'agent envoie l'identifiant du client dans l'en-tête X-Shield-User.",
+    mlDoes: "Reconstruit les fichiers de modèle pickle dans une boîte scellée avant que l'équipe ML ne les reçoive, et ne liste que les versions de paquets admises par le shield.",
     copy: "Copier", copied: "Copié",
-    pipNote: "Seules les versions de paquets admises par le shield sont listées",
-    checking: "Vérification", down: "Injoignable", wait: "En marche, en attente de la première requête",
-    ok: n => "Connecté : " + n + (n === 1 ? " requête" : " requêtes"),
-    live: n => "Cette vue est en direct : " + n + " décisions jusqu'ici.", dead: "Cette vue ne joint pas le flux d'événements. Vérifiez que le shield tourne sur le port 8400.",
+    pipNote: "Sous Windows, le fichier s'appelle pip.ini.",
+    composeNote: "Ajoutez ces lignes au service de la banque, pas à celui du shield.",
+    checking: "Vérification", down: "Injoignable", wait: "En marche, aucune requête encore",
+    ok: n => "Connecté, " + n + (n === 1 ? " requête" : " requêtes"),
+    live: n => "Vue en direct, " + n + " décisions", dead: "Flux d'événements injoignable",
   },
   ar: {
     title: "ربط أنظمة الذكاء الاصطناعي في البنك",
     lede: "لا يغيّر البنك أي شيفرة. يوجّه كل نظام عنوانًا واحدًا إلى بوابته، ويربط البنك فقط الأنظمة التي يشغّلها.",
     lang: "اللغة",
-    start: "تشغيل shield على خوادم البنك",
-    startA: "باستخدام Docker (يثبّت كل شيء ويشغّله):", startB: "بدون Docker:",
-    cli: "أو دع فريق تقنية المعلومات يربطها بأمر واحد", cliLede: "شغّله على الخادم الذي يستضيف أنظمة الذكاء الاصطناعي. يعرض العناوين التي يجدها، ويسأل أيّها يربط، ويحتفظ بنسخة من كل ملف يغيّره، ولا يعرض المفاتيح أبدًا.",
-    cliInstall: "مرة واحدة، من مجلد shield:", cliRun: "ثم:",
-    point: "وجّه كل نظام إلى بوابته",
-    chat: "روبوتات المحادثة وRAG", agents: "الوكلاء", ml: "فريق تعلّم الآلة (تنزيل النماذج)",
-    chatDoes: "يوسم النص المسترجع بمصدره. لا تصل إلى العميل أرقام الهاتف أو الروابط أو أرقام الحسابات القادمة من محتوى خارجي.",
-    agentDoes: "يقرر في كل استدعاء أداة قبل تنفيذه: مسموح أو مرفوض أو معلّق بانتظار تأكيد واحد أو منفّذ كنسخة توأم قابلة للتراجع. ويرسل الوكيل أيضًا الترويسة X-Shield-User مع معرّف العميل.",
-    mlDoes: "يعيد بناء ملفات النماذج من نوع pickle داخل صندوق مغلق قبل أن يتسلمها فريق تعلّم الآلة.",
+    here: h => "shield على " + h,
+    start: "لم يُشغَّل بعد؟ شغّله على خادم البنك:", docker: "Docker", noDocker: "بدون Docker",
+    cli: "اربطها بأمر واحد",
+    cliLede: "شغّله على الخادم الذي يستضيف أنظمة الذكاء الاصطناعي. يعرض العناوين التي يجدها، ويسأل أيّها يربط، ويحتفظ بنسخة من كل ملف يغيّره، ولا يعرض المفاتيح أبدًا.",
+    cliInstall: "مرة واحدة، من مجلد shield", cliRun: "ثم",
+    point: "أو وجّه كل نظام إلى بوابته يدويًا",
+    pointLede: "غيّر عنوانًا واحدًا لكل نظام، ثم أعد تشغيل النظام ليقرأ العنوان الجديد.",
+    chat: "روبوتات المحادثة وRAG", agents: "الوكلاء", ml: "فريق تعلّم الآلة",
+    chatDoes: "يوسم النص المسترجع بمصدره. لا تصل إلى العميل أرقام الهاتف أو الروابط أو أرقام الحسابات القادمة من محتوى خارجي. يرسل روبوت المحادثة معرّف العميل في الحقل user الخاص بـ OpenAI.",
+    agentDoes: "يقرر في كل استدعاء أداة قبل تنفيذه: مسموح أو مرفوض أو معلّق بانتظار تأكيد واحد أو منفّذ كنسخة توأم قابلة للتراجع. يرسل الوكيل معرّف العميل في الترويسة X-Shield-User.",
+    mlDoes: "يعيد بناء ملفات النماذج من نوع pickle داخل صندوق مغلق قبل أن يتسلمها فريق تعلّم الآلة، ولا يعرض إلا إصدارات الحزم التي يقبلها shield.",
     copy: "نسخ", copied: "تم النسخ",
-    pipNote: "لا تُعرض إلا إصدارات الحزم التي يقبلها shield",
-    checking: "جارٍ التحقق", down: "لا يمكن الوصول", wait: "يعمل، بانتظار أول طلب",
-    ok: n => "متصل: " + n + " طلب",
-    live: n => "هذا العرض مباشر: " + n + " قرارًا حتى الآن.", dead: "لا يصل هذا العرض إلى تدفق الأحداث. تأكد أن shield يعمل على المنفذ 8400.",
+    pipNote: "في Windows يسمى الملف pip.ini.",
+    composeNote: "أضف هذه الأسطر إلى خدمة البنك، لا إلى خدمة shield.",
+    checking: "جارٍ التحقق", down: "لا يمكن الوصول", wait: "يعمل، لا طلبات بعد",
+    ok: n => "متصل، " + n + " طلب",
+    live: n => "عرض مباشر، " + n + " قرارًا", dead: "تدفق الأحداث غير متاح",
   },
 };
 const CONNECT_HOST = location.hostname || "localhost";
+// pip and containers treat these as this machine; any other address is the server's real one
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/.test(CONNECT_HOST);
 function plugCount(axis) {
   let n = 0;
   for (const e of S.events) {
@@ -1073,59 +1100,75 @@ async function copyText(key, text) {
   S.copied = key; render();
   setTimeout(() => { if (S.copied === key) { S.copied = null; if (S.page === "connect") render(); } }, 1500);
 }
+// The settings each system needs, per file format. Inside a container localhost is the container
+// itself, so the compose lines use host.docker.internal when this page is opened on localhost.
+function connectSnippets(H) {
+  const D = LOCAL_HOST ? "host.docker.internal" : H;
+  const env = lines => lines.join("\n");
+  const compose = (lines, note) => ["compose", "docker-compose",
+    "services:\n  your-service:\n    environment:\n" + lines.map(x => "      " + x.replace("=", ": ")).join("\n")
+    + (LOCAL_HOST ? "\n    extra_hosts:\n      - \"host.docker.internal:host-gateway\"" : ""), note];
+  const trust = h => LOCAL_HOST ? [] : ["PIP_TRUSTED_HOST=" + h];
+  const largeModels = "# only for very large model files, whose first rebuild can take minutes:";
+  return {
+    rag: s => [["env", ".env", env(["OPENAI_BASE_URL=http://" + H + ":8100/v1"])],
+               compose(["OPENAI_BASE_URL=http://" + D + ":8100/v1"], s.composeNote)],
+    agent: s => [["env", ".env", env(["TOOLS_BASE_URL=http://" + H + ":8200"])],
+                 compose(["TOOLS_BASE_URL=http://" + D + ":8200"], s.composeNote)],
+    mlops: s => [
+      ["env", ".env", env(["HF_ENDPOINT=http://" + H + ":8300", "PIP_INDEX_URL=http://" + H + ":8300/simple"].concat(trust(H),
+        [largeModels, "HF_HUB_ETAG_TIMEOUT=600", "HF_HUB_DOWNLOAD_TIMEOUT=600"]))],
+      compose(["HF_ENDPOINT=http://" + D + ":8300", "PIP_INDEX_URL=http://" + D + ":8300/simple"].concat(trust(D)), s.composeNote),
+      ["pip", "pip.conf", "[global]\nindex-url = http://" + H + ":8300/simple" + (LOCAL_HOST ? "" : "\ntrusted-host = " + H), s.pipNote]],
+  };
+}
 function renderConnect() {
   const L = S.cLang, t = CT[L], H = CONNECT_HOST;
   if (!S.plugsAt || Date.now() - S.plugsAt > 9000) probePlugs();
-  const snip = (key, label, text, note) => h("div", { style: "margin-top:12px" },
-    h("div", { style: "display:flex;align-items:center;gap:10px;justify-content:space-between" },
-      h("span", { class: "dim", style: "font-size:12.5px" }, h("bdi", { dir: "ltr" }, label), note ? h("span", { style: "margin-inline-start:8px;color:" + P.wait }, note) : null),
-      h("button", { class: "btn", onClick: () => copyText(key, text) }, S.copied === key ? t.copied : t.copy)),
-    h("pre", { class: "code", dir: "ltr", style: "text-align:left" }, text));
-  const card = (axis, name, does, port, tabs) => {
-    const pr = S.plugs && S.plugs[axis], n = plugCount(axis);
-    const [word, color] = !pr ? [t.checking, P.none] : !pr.reachable ? [t.down, P.none] : n === 0 ? [t.wait, P.wait] : [t.ok(n), P.ok];
-    const cur = (S.cTab[axis] && tabs.find(x => x[0] === S.cTab[axis])) || tabs[0];
-    return h("section", { class: "sheet", style: "padding:16px 20px" },
-      h("div", { style: "display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;justify-content:space-between" },
-        h("h2", { class: "h2", style: "margin:0" }, name, h("span", { class: "dim", dir: "ltr", style: "font-weight:400;margin:0 10px;display:inline-block" }, ":" + port)),
-        h("span", { class: "status" }, h("i", { style: { background: color } }), word)),
-      h("p", { class: "dim", style: "margin:8px 0 10px;max-width:70ch" }, does),
-      h("div", { style: "display:flex;gap:6px;flex-wrap:wrap", dir: "ltr" },
-        tabs.map(x => h("button", { class: "btn" + (x === cur ? " btn-main" : ""), onClick: () => { S.cTab[axis] = x[0]; render(); } }, x[1]))),
-      snip(axis + ":" + cur[0], cur[1], cur[2], cur[3]));
+  const code = (key, text) => h("div", { class: "cx-code" },
+    h("pre", { class: "code", dir: "ltr" }, text),
+    h("button", { class: "btn cx-copy", onClick: () => copyText(key, text) }, S.copied === key ? t.copied : t.copy));
+  const tabs = (key, list) => {
+    const cur = (S.cTab[key] && list.find(x => x[0] === S.cTab[key])) || list[0];
+    return [h("div", { class: "cx-tabs", dir: "ltr", role: "tablist" },
+        list.map(x => h("button", { class: x === cur ? "on" : "", role: "tab", "aria-selected": x === cur ? "true" : "false",
+          onClick: () => { S.cTab[key] = x[0]; render(); } }, x[1]))),
+      code(key + ":" + cur[0], cur[2]),
+      cur[3] ? h("p", { class: "cx-note" }, cur[3]) : null];
   };
-  const envTab = lines => ["env", ".env", lines.join("\n")];
-  const composeTab = lines => ["compose", "docker-compose", "environment:\n" + lines.map(x => "  - " + x).join("\n")];
-  const rag = ["OPENAI_BASE_URL=http://" + H + ":8100/v1"];
-  const ag = ["TOOLS_BASE_URL=http://" + H + ":8200"];
-  const ml = ["HF_ENDPOINT=http://" + H + ":8300", "PIP_INDEX_URL=http://" + H + ":8300/simple", "HF_HUB_ETAG_TIMEOUT=600", "HF_HUB_DOWNLOAD_TIMEOUT=600"];
-  const lang = (code, label) => h("button", { class: "btn" + (L === code ? " btn-main" : ""), "aria-pressed": L === code ? "true" : "false", onClick: () => { S.cLang = code; render(); } }, label);
+  const status = axis => {
+    const pr = S.plugs && S.plugs[axis], n = plugCount(axis);
+    const [word, color] = !pr ? [t.checking, P.none] : !pr.reachable ? [t.down, P.no] : n === 0 ? [t.wait, P.wait] : [t.ok(n), P.ok];
+    return h("span", { class: "status" }, h("i", { style: { background: color } }), word);
+  };
+  const SN = connectSnippets(H);
+  const systems = [["rag", t.chat, t.chatDoes, 8100], ["agent", t.agents, t.agentDoes, 8200], ["mlops", t.ml, t.mlDoes, 8300]];
+  const lang = (c, label) => h("button", { class: c === L ? "on" : "", "aria-pressed": c === L ? "true" : "false", onClick: () => { S.cLang = c; render(); } }, label);
   return h("div", { class: "scroll" }, h("div", { class: "wrap narrow", dir: L === "ar" ? "rtl" : "ltr", lang: L },
-    h("div", null,
-      h("div", { style: "display:flex;gap:6px;align-items:center;justify-content:flex-end", dir: "ltr" },
-        h("span", { class: "dim", style: "font-size:12.5px;margin-right:6px" }, t.lang), lang("en", "EN"), lang("fr", "FR"), lang("ar", "AR")),
-      h("h1", { class: "title" }, t.title),
-      h("p", { class: "lede" }, t.lede)),
-    h("section", null, h("h2", { class: "h2" }, t.start),
-      h("p", { class: "dim", style: "margin:0" }, t.startA),
-      h("pre", { class: "code", dir: "ltr", style: "text-align:left" }, "docker compose up -d"),
-      h("p", { class: "dim", style: "margin:12px 0 0" }, t.startB),
-      h("pre", { class: "code", dir: "ltr", style: "text-align:left" }, "uv run --env-file .env python -m shield.main")),
-    h("section", { style: "display:flex;flex-direction:column;gap:16px" }, h("h2", { class: "h2", style: "margin:0" }, t.point),
-      card("rag", t.chat, t.chatDoes, 8100, [envTab(rag), composeTab(rag)]),
-      card("agent", t.agents, t.agentDoes, 8200, [
-        ["env", ".env", ag.join("\n") + "\n# the agent also sends this header on every call:\n# X-Shield-User: <customer id>"],
-        composeTab(ag)]),
-      card("mlops", t.ml, t.mlDoes, 8300, [envTab(ml), composeTab(ml),
-        ["pip", "pip.conf", "[global]\nindex-url = http://" + H + ":8300/simple", t.pipNote]])),
-    h("section", { class: "sheet", style: "padding:16px 20px" },
-      h("h2", { class: "h2", style: "margin:0" }, t.cli),
-      h("p", { class: "dim", style: "margin:8px 0 0;max-width:70ch" }, t.cliLede),
-      snip("cli:install", t.cliInstall, "uv tool install --editable ."),
-      snip("cli:run", t.cliRun, "shield connect                 # look here, ask, then connect\nshield connect C:\\bank-apps    # look in another folder\nshield connect --check         # only list, change nothing\nshield connect --undo          # put every changed file back")),
-    h("div", { class: "status" }, h("i", { style: { background: S.live ? P.ok : P.no } }),
-      S.live ? t.live(num(S.steps.length)) : t.dead),
-    samplePanel()));
+    h("div", { class: "cx-top" },
+      h("div", null, h("h1", { class: "title" }, t.title), h("p", { class: "lede" }, t.lede)),
+      h("div", { class: "cx-tabs", dir: "ltr", role: "group", "aria-label": t.lang }, lang("en", "EN"), lang("fr", "FR"), lang("ar", "AR"))),
+    h("section", { class: "sheet" },
+      h("div", { class: "cx-head" }, h("h2", { class: "h2", style: "margin:0" }, t.here(H)),
+        h("span", { class: "status" }, h("i", { style: { background: S.live ? P.ok : P.no } }), S.live ? t.live(num(S.steps.length)) : t.dead)),
+      h("div", { class: "cx-plugs" }, systems.map(([axis, name, , port]) => h("div", { class: "cx-plug" },
+        h("div", null, h("span", { style: "font-weight:600" }, name), h("span", { class: "dim", dir: "ltr", style: "margin:0 8px;font-weight:400" }, ":" + port)), status(axis)))),
+      h("div", { class: "cx-body" }, h("p", { class: "cx-label" }, t.start),
+        tabs("start", [["docker", t.docker, "docker compose up -d"], ["uv", t.noDocker, "uv run --env-file .env python -m shield.main"]]))),
+    h("section", { class: "sheet" },
+      h("div", { class: "cx-head" }, h("h2", { class: "h2", style: "margin:0" }, t.cli)),
+      h("div", { class: "cx-body" },
+        h("p", { class: "dim", style: "margin:0 0 14px;max-width:70ch" }, t.cliLede),
+        h("p", { class: "cx-label" }, t.cliInstall), code("cli:install", "uv tool install --editable ."),
+        h("p", { class: "cx-label", style: "margin-top:14px" }, t.cliRun),
+        code("cli:run", "shield connect                 # look here, ask, then connect\nshield connect C:\\bank-apps    # look in another folder\nshield connect --check         # only list, change nothing\nshield connect --dry-run       # show the changes, write nothing\nshield connect --undo          # put every changed file back"))),
+    h("section", null,
+      h("h2", { class: "h2", style: "margin:0" }, t.point),
+      h("p", { class: "dim", style: "margin:4px 0 12px" }, t.pointLede),
+      h("div", { class: "cx-systems" }, systems.map(([axis, name, does, port]) => h("section", { class: "sheet" },
+        h("div", { class: "cx-head" }, h("h3", { class: "cx-h3" }, name, h("span", { class: "dim", dir: "ltr", style: "margin:0 8px;font-weight:400" }, ":" + port))),
+        h("div", { class: "cx-body" }, h("p", { class: "dim", style: "margin:0 0 12px;max-width:70ch" }, does), tabs(axis, SN[axis](t))))))),
+    h("div", { class: "cx-team" }, samplePanel())));
 }
 function samplePanel() {
   return h("section", { class: "sheet", dir: "ltr", style: "padding:16px 20px" },
