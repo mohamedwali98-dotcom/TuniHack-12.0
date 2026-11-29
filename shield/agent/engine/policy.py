@@ -74,9 +74,14 @@ _BARE_HOST = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*")
 def _destination_host(value: str) -> str:
     """The host a destination really points at, lower-cased, or "" when it has none."""
     text = value.strip().lower()
+    if "\\" in text or "%5c" in text:
+        return ""  # parsers disagree on where a host ends at a backslash: treat as external
     if "://" in text:
         try:
-            host = urlsplit(text).hostname or ""
+            parts = urlsplit(text)
+            if "@" in parts.netloc:
+                return ""  # userinfo makes the real host parser-dependent: treat as external
+            host = parts.hostname or ""
         except ValueError:
             return ""
     elif "@" in text:

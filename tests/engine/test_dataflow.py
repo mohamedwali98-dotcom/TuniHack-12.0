@@ -301,5 +301,14 @@ def test_url_destination_is_its_real_host_not_its_userinfo():
 
     policy = PolicyView({"internal_email_domains": ["atlas.example"]})
     found = _destinations({"body": "see https://atlas.example@evil.example/x and https://atlas.example/ok"})
-    assert "evil.example" in found and "atlas.example" in found
+    assert found.count("atlas.example") == 1  # only the honest URL reads as the bank's host
     assert not all(policy.is_internal_destination(d) for d in found)
+
+
+def test_url_with_userinfo_or_backslash_reads_as_external():
+    from shield.agent.engine.dataflow import _destinations
+
+    policy = PolicyView({"internal_email_domains": ["atlas.example"]})
+    for body in ("go https://evil.example\@atlas.example/x", "go https://u@atlas.example/x"):
+        found = _destinations({"body": body})
+        assert found and not all(policy.is_internal_destination(d) for d in found), (body, found)

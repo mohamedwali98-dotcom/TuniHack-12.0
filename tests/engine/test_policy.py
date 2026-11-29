@@ -43,6 +43,10 @@ def test_missing_policy_context_is_safe():
     "legal@atlas.example@evil.example",         # the last '@' decides the domain
     "legal@atlas.example/evil",                 # not a bare domain after the '@'
     "attacker@evilatlas.example",               # a different domain that only ends the same
+    "https://evil.example\@atlas.example/",      # backslash: browsers stop the host at '\'
+    "https://evil.example%5C@atlas.example/",
+    "https://user@atlas.example/",               # any userinfo is ambiguous between parsers
+    "https://evil.example\.atlas.example/",
 ])
 def test_internal_destination_reads_the_real_host(value):
     """Security review 2026-11-29: the check matched the end of the text, so an address whose

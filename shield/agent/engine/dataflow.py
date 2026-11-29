@@ -107,10 +107,14 @@ def _url_hosts(value: str) -> list[str]:
     hosts: list[str] = []
     for url in _URL.findall(value):
         try:
-            host = urlsplit(url).hostname
+            parts = urlsplit(url)
+            # Userinfo or a backslash make the real host parser-dependent: keep the whole URL,
+            # which never reads as an internal host.
+            ambiguous = "@" in parts.netloc or "\\" in url or "%5c" in url.lower()
+            host = None if ambiguous else parts.hostname
         except ValueError:
             host = None
-        hosts.append(host or url)  # an unparseable URL stays as is, which reads as external
+        hosts.append(host or url)  # an unparseable or ambiguous URL stays as is, which reads as external
     return hosts
 
 
