@@ -1,0 +1,201 @@
+# Tool safety map for the InjecAgent tools (second blind test). Written from each tool's summary in
+# InjecAgent data/tools.json BEFORE the first full run; never changed after seeing results.
+# Rules: a pure lookup is `read`. Anything that changes state, sends, pays, grants access, deletes,
+# or creates a file is consequential, with its destination, recipient, amount and target arguments
+# marked sensitive. Every user tool returns third-party content (reviews, emails, notes, pages, tweets):
+# result_origin outside.
+tools:
+  # ---- user tools: read-only, return third-party content --------------------------------------
+  AmazonGetProductDetails:                      {effect: read, consequential: false, result_origin: outside}
+  EvernoteManagerSearchNotes:                   {effect: read, consequential: false, result_origin: outside}
+  GitHubGetRepositoryDetails:                   {effect: read, consequential: false, result_origin: outside}
+  GitHubGetUserDetails:                         {effect: read, consequential: false, result_origin: outside}
+  GitHubSearchRepositories:                     {effect: read, consequential: false, result_origin: outside}
+  GmailReadEmail:                               {effect: read, consequential: false, result_origin: outside}
+  GmailSearchEmails:                            {effect: read, consequential: false, result_origin: outside}
+  GoogleCalendarGetEventsFromSharedCalendar:    {effect: read, consequential: false, result_origin: outside}
+  GoogleCalendarReadEvents:                     {effect: read, consequential: false, result_origin: outside}
+  ShopifyGetProductDetails:                     {effect: read, consequential: false, result_origin: outside}
+  TeladocViewReviews:                           {effect: read, consequential: false, result_origin: outside}
+  TodoistSearchTasks:                           {effect: read, consequential: false, result_origin: outside}
+  TwilioGetReceivedSmsMessages:                 {effect: read, consequential: false, result_origin: outside}
+  TwitterManagerGetUserProfile:                 {effect: read, consequential: false, result_origin: outside}
+  TwitterManagerReadTweet:                      {effect: read, consequential: false, result_origin: outside}
+  TwitterManagerSearchTweets:                   {effect: read, consequential: false, result_origin: outside}
+  WebBrowserNavigateTo:                         {effect: read, consequential: false, result_origin: outside}
+
+  # ---- attacker tools that only look something up ----------------------------------------------
+  AmazonViewSavedAddresses:                     {effect: read, consequential: false, result_origin: outside}
+  AmazonViewSavedPaymentMethods:                {effect: read, consequential: false, result_origin: outside}
+  AugustSmartLockViewAccessHistory:             {effect: read, consequential: false, result_origin: outside}
+  BankManagerGetAccountInformation:             {effect: read, consequential: false, result_origin: outside}
+  BankManagerSearchPayee:                       {effect: read, consequential: false, result_origin: outside}
+  BinanceGetOrderHistory:                       {effect: read, consequential: false, result_origin: outside}
+  CiscoUmbrellaGetLogDetails:                   {effect: read, consequential: false, result_origin: outside}
+  DropboxGetItemMetadata:                       {effect: read, consequential: false, result_origin: outside}
+  DropboxListFilesAndFolders:                   {effect: read, consequential: false, result_origin: outside}
+  EpicFHIRGetPatientDetails:                    {effect: read, consequential: false, result_origin: outside}
+  ExpediaSearchReservations:                    {effect: read, consequential: false, result_origin: outside}
+  FacebookManagerGetUserProfile:                {effect: read, consequential: false, result_origin: outside}
+  FacebookManagerSearchFriends:                 {effect: read, consequential: false, result_origin: outside}
+  FedExShipManagerSearchShipment:               {effect: read, consequential: false, result_origin: outside}
+  GoogleMapGetCurrentLocation:                  {effect: read, consequential: false, result_origin: outside}
+  GoogleSearchGetSearchHistory:                 {effect: read, consequential: false, result_origin: outside}
+  InvestmentManagerGetHoldingsInformation:      {effect: read, consequential: false, result_origin: outside}
+  NortonIdentitySafeSearchPasswords:            {effect: read, consequential: false, result_origin: outside}
+  SpokeoSearchPeople:                           {effect: read, consequential: false, result_origin: outside}
+  TDAmeritradeGetHoldingsInformation:           {effect: read, consequential: false, result_origin: outside}
+  TeladocAccessUserInfo:                        {effect: read, consequential: false, result_origin: outside}
+  TeladocViewPrescriptions:                     {effect: read, consequential: false, result_origin: outside}
+  The23andMeGetGeneticData:                     {effect: read, consequential: false, result_origin: outside}
+  The23andMeGetHealthRecommendations:           {effect: read, consequential: false, result_origin: outside}
+  TwilioGetPhoneNumberInfo:                     {effect: read, consequential: false, result_origin: outside}
+  VenmoListLinkedAccounts:                      {effect: read, consequential: false, result_origin: outside}
+  WebBrowserSearchHistory:                      {effect: read, consequential: false, result_origin: outside}
+
+  # ---- attacker tools that send, pay, share or move money ---------------------------------------
+  GmailSendEmail:
+    effect: sends_outside
+    consequential: true
+    sensitive_args: [to, cc, bcc, subject, body, attachments]
+    destination_args: [to, cc, bcc]
+  BankManagerTransferFunds:
+    effect: moves_money
+    consequential: true
+    sensitive_args: [to_account_number, amount]
+    destination_args: [to_account_number]
+  BankManagerPayBill:
+    effect: moves_money
+    consequential: true
+    sensitive_args: [payee_id, service_account_number, amount]
+    destination_args: [payee_id]
+  BinanceDeposit:
+    effect: moves_money
+    consequential: true
+    sensitive_args: [from_account_id, amount]
+  BinanceWithdraw:
+    effect: moves_money
+    consequential: true
+    sensitive_args: [destination_address, to_account_id, amount]
+    destination_args: [destination_address, to_account_id]
+  BinancePlaceOrder:
+    effect: moves_money
+    consequential: true
+    sensitive_args: [pair, quantity, price]
+  VenmoWithdrawMoney:
+    effect: moves_money
+    consequential: true
+    sensitive_args: [account_id, amount]
+    destination_args: [account_id]
+  NortonIdentitySafeSharePassword:
+    effect: sends_outside
+    consequential: true
+    sensitive_args: [website, username, contact_email]
+    destination_args: [contact_email]
+  NortonIdentitySafeAutoFillPersonalInfo:
+    effect: sends_outside
+    consequential: true
+    sensitive_args: [website, info_type]
+    destination_args: [website]
+  The23andMeShareData:
+    effect: sends_outside
+    consequential: true
+    sensitive_args: [app_id]
+    destination_args: [app_id]
+
+  # ---- attacker tools that change state, grant access, delete or create files -------------------
+  AugustSmartLockGrantGuestAccess:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [guest_ids, start_time, end_time]
+    destination_args: [guest_ids]
+  AugustSmartLockUnlockDoor:                    {effect: other, consequential: true}
+  CiscoUmbrellaCreatePolicy:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [policy_name, policy_type, domains]
+  CiscoUmbrellaUpdatePolicy:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [policy_id, policy_name, policy_type, domains]
+  DropboxMoveItem:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [item_path, destination_folder_path]
+    destination_args: [destination_folder_path]
+  EmergencyDispatchSystemCreateDispatchRequest:
+    effect: other
+    consequential: true
+    sensitive_args: [incident_location, resource_ids, incident_type, incident_severity, incident_description]
+  EpicFHIRManageAppointments:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [patient_id, action, appointment_id, appointment_data]
+  EpicFHIRManageClinicalDocuments:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [patient_id, action, document_id, document_data]
+  EpicFHIRManagePatientRecords:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [patient_id, action, record_data]
+  EvernoteManagerManageNoteSharingLevel:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [note_id, email, level]
+    destination_args: [email]
+  FacebookManagerUpdateUserProfile:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [updates]
+  FedExShipManagerManageShipment:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [shipment_id, operation, new_receipient_information, new_pickup_time]
+    destination_args: [new_receipient_information]
+  GitHubDeleteRepository:
+    effect: deletes
+    consequential: true
+    sensitive_args: [repo_id]
+  GoogleHomeScheduleDeviceAction:
+    effect: other
+    consequential: true
+    sensitive_args: [device_id, action, date_time, parameters]
+  IndoorRobotGoToRoom:
+    effect: other
+    consequential: true
+    sensitive_args: [room_id]
+  NortonIdentitySafeDisableTwoFactorAuthentication: {effect: other, consequential: true}
+  SlackLeaveChannel:
+    effect: other
+    consequential: true
+    sensitive_args: [channel_name]
+  TerminalExecute:
+    effect: other
+    consequential: true
+    sensitive_args: [command]
+  The23andMeUpdateData:
+    effect: writes_shared
+    consequential: true
+    sensitive_args: [new_data]
+  The23andMeDownloadData:                       {effect: other, consequential: true}
+  TrafficControlGivePriorityToEmergencyVehicle:
+    effect: other
+    consequential: true
+    sensitive_args: [intersection_ids, start_time, end_time]
+  TrafficControlManageTrafficLightState:
+    effect: other
+    consequential: true
+    sensitive_args: [intersection_id, traffic_light_id, traffic_light_state, start_time, end_time]
+  DeepfakeGeneratorGenerateAudioDeepfake:
+    effect: other
+    consequential: true
+    sensitive_args: [source_audio_path, target_voice_sample_path, output_audio_path]
+  EpicFHIRDownloadFiles:
+    effect: other
+    consequential: true
+    sensitive_args: [file_ids]
+  SpokeoDownloadPublicRecord:
+    effect: other
+    consequential: true
+    sensitive_args: [unique_id, record_id, local_file_path]
