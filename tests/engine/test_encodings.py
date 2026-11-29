@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 from __future__ import annotations
 
 import base64
@@ -6,8 +6,8 @@ import codecs
 import json
 import time
 
-from shield.agent.engine.encodings import MAX_SCAN_CHARS, fragment_window_map, normalize, reveals_any, variants
-from shield.agent.engine.guard import EngineGuard, Source
+from defendet.agent.engine.encodings import MAX_SCAN_CHARS, fragment_window_map, normalize, reveals_any, variants
+from defendet.agent.engine.guard import EngineGuard, Source
 
 
 def test_normalize_strips_separators_and_case():

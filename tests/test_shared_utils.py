@@ -2,11 +2,11 @@ from datetime import datetime, timezone
 
 import pytest
 
-from shield.core.lanes import lane_id_from_request
-from shield.core.models import ShieldEvent
-from shield.core.normalise import value_hash
-from shield.core.receipts import action_hash
-from shield.events import emit
+from defendet.core.lanes import lane_id_from_request
+from defendet.core.models import DefendetEvent
+from defendet.core.normalise import value_hash
+from defendet.core.receipts import action_hash
+from defendet.events import emit
 
 
 def test_action_hash_ignores_key_order():
@@ -37,8 +37,8 @@ def test_value_hash_is_sha256_hex():
 @pytest.mark.parametrize(
     "body, headers, expected",
     [
-        ({"user": "amira"}, {"x-shield-user": "youssef", "authorization": "Bearer k1"}, "amira"),
-        ({}, {"x-shield-user": "youssef", "authorization": "Bearer k1"}, "youssef"),
+        ({"user": "amira"}, {"x-defendet-user": "youssef", "authorization": "Bearer k1"}, "amira"),
+        ({}, {"x-defendet-user": "youssef", "authorization": "Bearer k1"}, "youssef"),
         ({}, {}, "anonymous"),
     ],
 )
@@ -55,5 +55,5 @@ def test_different_api_keys_get_different_lanes():
 
 
 async def test_emit_never_raises_when_dashboard_down():
-    event = ShieldEvent(kind="decision", lane_id="amira", at=datetime.now(timezone.utc))
+    event = DefendetEvent(kind="decision", lane_id="amira", at=datetime.now(timezone.utc))
     assert await emit(event, dashboard_url="http://127.0.0.1:9") is False

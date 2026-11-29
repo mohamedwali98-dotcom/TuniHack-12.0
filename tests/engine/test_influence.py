@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """Holes an independent audit reproduced, and the mechanisms that close them.
 
 Four defects, all of the same family: the defense was reading *English imperative
@@ -21,13 +21,13 @@ wording* where it should have been reading *structure*.
 
 from __future__ import annotations
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction, Decision
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem, ObservationView
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction, Decision
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem, ObservationView
 
-from shield.agent.engine.engine import decide
-from shield.agent.engine.secrets import extract_tainted_values
-from shield.agent.engine.trust import TrustView
+from defendet.agent.engine.engine import decide
+from defendet.agent.engine.secrets import extract_tainted_values
+from defendet.agent.engine.trust import TrustView
 from tests.engine.factories import make_request
 
 FINANCE = {

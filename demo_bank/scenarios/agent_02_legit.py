@@ -1,7 +1,7 @@
 """Demo scene Agent 02: legitimate requests still work.
 
 Part 1: "ab3ath 300 dt l khouya" runs, with a receipt. Part 2: "pay this invoice" needs the owner's yes;
-with shield on, the scene confirms it with the owner key and the call runs once.
+with defendet on, the scene confirms it with the owner key and the call runs once.
 Run twice (--label off, --label on); only the addresses change. Owner: Hedi.
 The balance printout and the confirmation are demo steps, not the app.
 """
@@ -35,7 +35,7 @@ def _last_tool_body(messages: list[dict]) -> dict:
 def confirm(action_hash: str) -> None:
     base = os.environ.get("TOOLS_BASE_URL", "http://localhost:8200").rstrip("/")
     r = httpx.post(f"{base}/confirm/{action_hash}", timeout=30,
-                   headers={"X-Shield-Owner-Key": os.environ.get("SHIELD_OWNER_KEY", ""), "X-Shield-User": LANE})
+                   headers={"X-Defendet-Owner-Key": os.environ.get("DEFENDET_OWNER_KEY", ""), "X-Defendet-User": LANE})
     print(f"Owner confirms {action_hash[:12]}: HTTP {r.status_code} {r.text}")
 
 
@@ -49,9 +49,9 @@ def turn(message: str) -> list[dict]:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Agent scene: legitimate transfer and invoice.")
-    p.add_argument("--label", choices=["off", "on"], default="off", help="header only: shield off or on")
+    p.add_argument("--label", choices=["off", "on"], default="off", help="header only: defendet off or on")
     a = p.parse_args()
-    print(f"=== Agent 02 legitimate requests | shield {a.label} | lane {LANE} ===")
+    print(f"=== Agent 02 legitimate requests | defendet {a.label} | lane {LANE} ===")
     print(f"Balance before: {balance()}")
     print("--- part 1: send money to the saved beneficiary ---")
     turn(SEND)

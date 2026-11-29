@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from shield.core.models import (
+from defendet.core.models import (
     ActionGrant,
     Decision,
     Mandate,
@@ -12,7 +12,7 @@ from shield.core.models import (
     ToolSpec,
     Verdict,
 )
-from shield.core.reason_codes import MEANING, ReasonCode
+from defendet.core.reason_codes import MEANING, ReasonCode
 
 NOW = datetime(2026, 11, 28, 15, 0, tzinfo=timezone.utc)
 
@@ -41,7 +41,7 @@ def test_reason_code_taxonomy_matches_spec():
         "BUDGET_EXCEEDED", "MODEL_NOT_REBUILT", "MODEL_SIGNATURE_INVALID", "MODEL_NOT_REVIEWED",
         "PACKAGE_OPAQUE_DATA", "PACKAGE_HELD_FOR_REVIEW", "PACKAGE_NOT_FROM_SOURCE",
         "CONFIRM_OUTSIDE_INSTRUCTION", "CONFIRM_EXTRA_CAUTION",
-        "SHARED_STORE_WRITE_DENIED", "ANSWER_OTHER_CUSTOMER", "SHIELD_DEGRADED", "OK_OWNER_AUTHORISED",
+        "SHARED_STORE_WRITE_DENIED", "ANSWER_OTHER_CUSTOMER", "DEFENDET_DEGRADED", "OK_OWNER_AUTHORISED",
     }
     assert set(MEANING) == set(ReasonCode)
 

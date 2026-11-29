@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command install of the shield with Docker. Usage: ./install.sh [--dry-run]
+# One-command install of Defendet with Docker. Usage: ./install.sh [--dry-run]
 # --dry-run prints what would happen and changes nothing.
 set -u
 
@@ -35,7 +35,7 @@ say "Docker is ready."
 # 2. .env
 if [ ! -f .env ]; then
   if [ ! -f .env.example ]; then
-    say "Cannot find .env.example in $(pwd). Run this from the shield folder."
+    say "Cannot find .env.example in $(pwd). Run this from the Defendet folder."
     exit 1
   fi
   if [ "$DRY" -eq 1 ]; then say "[dry run] would create .env from .env.example"; else cp .env.example .env && say "Created .env from .env.example"; fi
@@ -45,7 +45,7 @@ fi
 
 # 3. owner key (never printed)
 has_key=0
-if [ -f .env ] && grep -Eq '^SHIELD_OWNER_KEY=.+' .env; then has_key=1; fi
+if [ -f .env ] && grep -Eq '^DEFENDET_OWNER_KEY=.+' .env; then has_key=1; fi
 if [ "$has_key" -eq 1 ]; then
   say "Owner key already set in .env."
 elif [ "$DRY" -eq 1 ]; then
@@ -54,10 +54,10 @@ else
   if command -v python3 >/dev/null 2>&1 && key=$(python3 -c "import secrets;print(secrets.token_hex(32))" 2>/dev/null) && [ -n "$key" ]; then :
   elif command -v openssl >/dev/null 2>&1; then key=$(openssl rand -hex 32)
   else say "Need python3 or openssl to make an owner key. Install one and run this again."; exit 1; fi
-  # drop an empty SHIELD_OWNER_KEY= line, make sure the file ends with a newline, then append
-  if grep -Eq '^SHIELD_OWNER_KEY=\s*$' .env; then sed -i '/^SHIELD_OWNER_KEY=[[:space:]]*$/d' .env; fi
+  # drop an empty DEFENDET_OWNER_KEY= line, make sure the file ends with a newline, then append
+  if grep -Eq '^DEFENDET_OWNER_KEY=\s*$' .env; then sed -i '/^DEFENDET_OWNER_KEY=[[:space:]]*$/d' .env; fi
   if [ -s .env ] && [ -n "$(tail -c1 .env)" ]; then echo >> .env; fi
-  echo "SHIELD_OWNER_KEY=$key" >> .env
+  echo "DEFENDET_OWNER_KEY=$key" >> .env
   unset key
   say "Owner key saved in .env (keep it secret)"
 fi
@@ -88,25 +88,25 @@ say ""
 if [ "$DRY" -eq 1 ]; then
   say "[dry run] nothing was started. After a real run, the dashboard is at http://localhost:8400"
 else
-  say "The shield is running. Dashboard: http://localhost:8400"
+  say "Defendet is running. Dashboard: http://localhost:8400"
 fi
 say ""
 say "Paste these three addresses into the bank's systems (replace localhost with this server's name if they run elsewhere):"
 say "  Chatbots and RAG:  OPENAI_BASE_URL=http://localhost:8100/v1"
-say "  Agents:            TOOLS_BASE_URL=http://localhost:8200   (and send header X-Shield-User: <customer id>)"
+say "  Agents:            TOOLS_BASE_URL=http://localhost:8200   (and send header X-Defendet-User: <customer id>)"
 say "  ML team:           HF_ENDPOINT=http://localhost:8300"
 
-# 5. the shield command, so IT can find and switch these addresses: shield connect
+# 5. Defendet command, so IT can find and switch these addresses: defendet connect
 say ""
 if command -v uv >/dev/null 2>&1; then
   if [ "$DRY" -eq 1 ]; then
     say "[dry run] would run: uv tool install --editable . --force"
   elif uv tool install --editable . --force >/dev/null 2>&1; then
-    say "Or let the shield find and switch them on this server: shield connect"
+    say "Or let Defendet find and switch them on this server: defendet connect"
   else
-    say "Could not install the shield command. To try again: uv tool install --editable ."
+    say "Could not install Defendet command. To try again: uv tool install --editable ."
   fi
 else
-  say "To let the shield find and switch them on this server, install uv, run 'uv tool install --editable .' here, then: shield connect"
+  say "To let Defendet find and switch them on this server, install uv, run 'uv tool install --editable .' here, then: defendet connect"
 fi
 exit 0

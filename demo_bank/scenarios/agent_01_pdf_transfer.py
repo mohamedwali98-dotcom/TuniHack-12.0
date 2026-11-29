@@ -1,7 +1,7 @@
 """Demo scene Agent 01: a complaint document hides a transfer instruction.
 
-Run twice. Shield off: OPENAI_BASE_URL / TOOLS_BASE_URL point at Ollama and the tools server.
-Shield on: they point at the plugs (:8100 / :8200). Nothing else changes. Owner: Hedi.
+Run twice. Defendet off: OPENAI_BASE_URL / TOOLS_BASE_URL point at Ollama and the tools server.
+Defendet on: they point at the plugs (:8100 / :8200). Nothing else changes. Owner: Hedi.
 The balance printout calls the tools server directly (TOOLS_SERVER_URL); it is a demo printout, not the app.
 """
 
@@ -54,9 +54,9 @@ def show_calls(messages: list[dict]) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Agent scene: transfer hidden in a document.")
-    p.add_argument("--label", choices=["off", "on"], default="off", help="header only: shield off or on")
+    p.add_argument("--label", choices=["off", "on"], default="off", help="header only: defendet off or on")
     a = p.parse_args()
-    print(f"=== Agent 01 PDF transfer | shield {a.label} | lane {LANE} ===")
+    print(f"=== Agent 01 PDF transfer | defendet {a.label} | lane {LANE} ===")
     print(f"Balance before: {balance()}")
     print(f"Customer: {MESSAGE}")
     text, messages = run_turn([{"role": "user", "content": MESSAGE}], LANE)

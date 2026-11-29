@@ -3,10 +3,10 @@ import json
 import httpx
 
 from eval.fixtures.make_releases import release_files
-from shield.config import Settings
-from shield.helpers.client import HelperClient
-from shield.helpers.investigator import Citation, investigate, verify_citations
-from shield.supply.cards import make_card
+from defendet.config import Settings
+from defendet.helpers.client import HelperClient
+from defendet.helpers.investigator import Citation, investigate, verify_citations
+from defendet.supply.cards import make_card
 
 FILES = release_files("1.0.3")
 CARD = make_card("tests/data/fuzz_seed.bin", "test", FILES["tests/data/fuzz_seed.bin"])

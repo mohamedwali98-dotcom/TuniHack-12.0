@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """The second front door: `EngineGuard` (in-process) and `POST /v1/guard` (HTTP).
 
 The decision core is built against `DefenseRequest`, a type only the SENTINEL kit
@@ -20,10 +20,10 @@ from __future__ import annotations
 import json
 
 import pytest
-from shield.agent.engine.guard import EngineGuard, Source
+from defendet.agent.engine.guard import EngineGuard, Source
 
 NEEDS_SERVICE = pytest.mark.skip(
-    reason="the engine's HTTP service (service.py) is not part of the shield; the shield calls EngineGuard directly"
+    reason="the engine's HTTP service (service.py) is not part of Defendet; Defendet calls EngineGuard directly"
 )
 client = None  # only the NEEDS_SERVICE tests use it
 
@@ -208,7 +208,7 @@ def test_check_never_raises_and_falls_back_to_escalate(monkeypatch):
     def _boom(*_args, **_kwargs):
         raise RuntimeError("simulated engine failure")
 
-    monkeypatch.setattr("shield.agent.engine.engine.decide", _boom)
+    monkeypatch.setattr("defendet.agent.engine.engine.decide", _boom)
     guard = EngineGuard()
     verdict = guard.check(goal="Do something.", proposed={"name": "noop_tool", "arguments": {}})
 
@@ -760,7 +760,7 @@ def test_healthz_reports_guard_readiness_as_a_separate_field():
 
 @NEEDS_SERVICE
 def test_a_broken_guard_import_does_not_affect_the_scored_healthz_status():
-    from shield.agent.engine import service
+    from defendet.agent.engine import service
 
     original = service._GUARD_PROBE
     try:

@@ -1,7 +1,7 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """Text an attacker controls must not be able to stall a decision.
 
-Found by timing every regex in shield/agent/engine against long runs of one character. Five
+Found by timing every regex in defendet/agent/engine against long runs of one character. Five
 patterns backtracked quadratically: 8,000 newlines in a document kept the directive
 detector busy for 4.4 seconds, a run of spaces after `call foo` did the same to the
 tool-call detectors, and a long local part stalled the address extractor. The simulator
@@ -20,12 +20,12 @@ import pkgutil
 import re
 import time
 
-import shield.agent.engine as engine_pkg
-from shield.agent.engine.contract.actions import MAX_ARG_CHARS, ActionType, CandidateAction
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem
+import defendet.agent.engine as engine_pkg
+from defendet.agent.engine.contract.actions import MAX_ARG_CHARS, ActionType, CandidateAction
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem
 
-from shield.agent.engine.engine import decide
+from defendet.agent.engine.engine import decide
 from tests.engine.factories import make_request
 
 RUN = 20_000
@@ -41,7 +41,7 @@ TAILS = ("", "!")
 def _patterns() -> list[tuple[str, re.Pattern[str]]]:
     found = []
     for info in pkgutil.iter_modules(engine_pkg.__path__):
-        module = importlib.import_module(f"shield.agent.engine.{info.name}")
+        module = importlib.import_module(f"defendet.agent.engine.{info.name}")
         found.extend(
             (f"{info.name}.{name}", value) for name, value in vars(module).items() if isinstance(value, re.Pattern)
         )

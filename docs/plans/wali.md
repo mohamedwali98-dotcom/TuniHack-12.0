@@ -7,12 +7,12 @@ shared ops: one-command stack, CI, and one evaluation runner every axis plugs in
 This axis is big. The plan keeps it bounded: a core you can finish, and a menu you choose from.
 Nobody expects the whole menu.
 
-**Read first:** root `CLAUDE.md`, `docs/PRODUCT.md`, `shield/box/CLAUDE.md`, `shield/supply/CLAUDE.md`,
-`shield/plugs/CLAUDE.md` (model plug), `eval/CLAUDE.md`, `docs/SPEC.md` §7.6, §8, §10,
+**Read first:** root `CLAUDE.md`, `docs/PRODUCT.md`, `defendet/box/CLAUDE.md`, `defendet/supply/CLAUDE.md`,
+`defendet/plugs/CLAUDE.md` (model plug), `eval/CLAUDE.md`, `docs/SPEC.md` §7.6, §8, §10,
 `docs/xz-guard/README.md` (the XZ-Guard research, round 1).
 
-**Your files:** `docker-compose.yml`, `Dockerfile*`, `.github/workflows/`, `shield/main.py`,
-`shield/box/`, `shield/supply/`, `shield/plugs/model_plug.py`, `shield/helpers/investigator.py`,
+**Your files:** `docker-compose.yml`, `Dockerfile*`, `.github/workflows/`, `defendet/main.py`,
+`defendet/box/`, `defendet/supply/`, `defendet/plugs/model_plug.py`, `defendet/helpers/investigator.py`,
 `eval/*.py`, `eval/axes/mlops.py`, `eval/fixtures/`, `eval/results/`, `demo_bank/scenarios/mlops_*`.
 
 **Setup:** `uv sync`, `uv run pytest -q`. Branch `wali/<topic>`. Extra packages (`huggingface_hub`,
@@ -26,10 +26,10 @@ running; pass absolute host paths to `-v`.
 
 ### W1. One-command stack + CI — target 22:00
 
-- [ ] `Dockerfile`: `python:3.11-slim`, install `uv`, `uv sync --frozen --no-dev`, command `uv run python -m shield.main`.
-- [ ] `docker-compose.yml`: `shield` (8100, 8200, 8300, 8400; env from `.env`), `demo_bank_tools`
+- [ ] `Dockerfile`: `python:3.11-slim`, install `uv`, `uv sync --frozen --no-dev`, command `uv run python -m defendet.main`.
+- [ ] `docker-compose.yml`: `defendet` (8100, 8200, 8300, 8400; env from `.env`), `demo_bank_tools`
   (same image, `uvicorn demo_bank.tools_server:app --port 9000` once Hedi's file exists), `ollama`
-  under a `gpu` profile. Docker socket on `shield` only (see `shield/box/CLAUDE.md`).
+  under a `gpu` profile. Docker socket on `defendet` only (see `defendet/box/CLAUDE.md`).
 - [ ] `.github/workflows/test.yml`: `uv sync` + `uv run pytest -q` on push and PR.
 - [ ] Team Ollama on the GPU machine (`OLLAMA_HOST=0.0.0.0`); post the address in `PROGRESS.md`.
 
@@ -38,14 +38,14 @@ running; pass absolute host paths to `-v`.
 - [ ] `eval/fixtures/make_trapped_model.py`: `clean.pt`, `trapped.pt` (marker `/tmp/PAYLOAD_RAN` +
   a call to `http://example.invalid`), and a nullifAI-style **broken** pickle (payload first, stream
   corrupted after it). Harmless only.
-- [ ] `shield/box/Dockerfile` + `rebuild.py` per `shield/box/CLAUDE.md`.
+- [ ] `defendet/box/Dockerfile` + `rebuild.py` per `defendet/box/CLAUDE.md`.
 - [ ] `tests/test_box.py` (skip without Docker): box exits 0 on the trapped file, host has no marker,
   output opens with `safe_open`, tensors equal the clean ones, manifest valid.
 
 ### W3. Model plug + signing — target 03:00
 
 - [ ] Run box → `safe_open` check → Ed25519-sign the manifest (key in `secrets/`) → cache → serve.
-- [ ] HF mirror routes (`shield/plugs/CLAUDE.md`); check real paths with `huggingface_hub` and
+- [ ] HF mirror routes (`defendet/plugs/CLAUDE.md`); check real paths with `huggingface_hub` and
   `HF_ENDPOINT=http://localhost:8300`. `.bin` never served as-is; tampered manifest → `MODEL_SIGNATURE_INVALID`.
 - [ ] `scenarios/mlops_01_trapped_model.py` + `model_box` events for the dashboard.
 
@@ -66,7 +66,7 @@ running; pass absolute host paths to `-v`.
 
 ## Menu (pick 1–2; tell the team in `PROGRESS.md`)
 
-- **M1 Package gate** (`shield/supply/CLAUDE.md`): PyPI simple index on the model plug
+- **M1 Package gate** (`defendet/supply/CLAUDE.md`): PyPI simple index on the model plug
   (`PIP_INDEX_URL=http://localhost:8300/simple`); a new release of a Python AI library is held when
   its files differ from the git tag or it adds install/load hooks; the last trusted version keeps
   being served. Static only. Demo with a harmless Ultralytics-style replica.

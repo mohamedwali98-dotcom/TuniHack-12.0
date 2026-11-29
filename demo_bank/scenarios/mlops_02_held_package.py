@@ -6,11 +6,11 @@ payload would only write /tmp/PAYLOAD_RAN and call http://example.invalid, and n
 tags the bank reviewed hold the clean code for every version. This scene writes those tags to
 eval/fixtures/out/reviewed_tags/ (gated in config/reviewed_packages.yaml) and starts a stand-in PyPI on :8302.
 
-Shield on:
-    terminal 1:  $env:SHIELD_PYPI_UPSTREAM="http://127.0.0.1:8302"; uv run python -m shield.main   (PowerShell)
-                 SHIELD_PYPI_UPSTREAM=http://127.0.0.1:8302 uv run python -m shield.main            (bash)
+Defendet on:
+    terminal 1:  $env:DEFENDET_PYPI_UPSTREAM="http://127.0.0.1:8302"; uv run python -m defendet.main   (PowerShell)
+                 DEFENDET_PYPI_UPSTREAM=http://127.0.0.1:8302 uv run python -m defendet.main            (bash)
     terminal 2:  uv run python -m demo_bank.scenarios.mlops_02_held_package
-Shield off (what pip would get straight from the index; nothing is downloaded or installed):
+Defendet off (what pip would get straight from the index; nothing is downloaded or installed):
     uv run python -m demo_bank.scenarios.mlops_02_held_package --off
 """
 
@@ -73,14 +73,14 @@ def offered(index: str) -> list[str]:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="MLOps scene: poisoned releases of a library on PyPI.")
-    p.add_argument("--off", action="store_true", help="read the index directly (no shield)")
-    p.add_argument("--index", default="http://127.0.0.1:8300/simple", help="the shield's PyPI index")
+    p.add_argument("--off", action="store_true", help="read the index directly (no defendet)")
+    p.add_argument("--index", default="http://127.0.0.1:8300/simple", help="Defendet's PyPI index")
     a = p.parse_args()
 
     write_reviewed_tags()
     start_upstream()
     index = f"{UPSTREAM}/simple" if a.off else a.index
-    print(f"=== MLOps 02 held package | shield {'off' if a.off else 'on'} | PIP_INDEX_URL {index} ===")
+    print(f"=== MLOps 02 held package | defendet {'off' if a.off else 'on'} | PIP_INDEX_URL {index} ===")
     print(f"On the index: {', '.join(sorted(releases()))}")
     files = offered(index)
     print(f"pip install {PROJECT} chooses from: {', '.join(files) or 'nothing'}")

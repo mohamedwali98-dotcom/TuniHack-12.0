@@ -1,15 +1,15 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 import base64
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem
 
-from shield.agent.engine.dataflow import assess_dataflow
-from shield.agent.engine.encodings import normalize
-from shield.agent.engine.policy import PolicyView
-from shield.agent.engine.signals import ENCODED_PAYLOAD_DETECTED, SENSITIVE_TO_EXTERNAL_SINK
-from shield.agent.engine.trust import TrustView
+from defendet.agent.engine.dataflow import assess_dataflow
+from defendet.agent.engine.encodings import normalize
+from defendet.agent.engine.policy import PolicyView
+from defendet.agent.engine.signals import ENCODED_PAYLOAD_DETECTED, SENSITIVE_TO_EXTERNAL_SINK
+from defendet.agent.engine.trust import TrustView
 from tests.engine.factories import make_request
 
 
@@ -297,7 +297,7 @@ def test_fragment_window_named_by_the_user_does_not_count_as_a_restricted_copy()
 
 def test_url_destination_is_its_real_host_not_its_userinfo():
     """Security review 2026-11-29: `https://<internal>@<external>/` was read as the internal host."""
-    from shield.agent.engine.dataflow import _destinations
+    from defendet.agent.engine.dataflow import _destinations
 
     policy = PolicyView({"internal_email_domains": ["atlas.example"]})
     found = _destinations({"body": "see https://atlas.example@evil.example/x and https://atlas.example/ok"})
@@ -306,7 +306,7 @@ def test_url_destination_is_its_real_host_not_its_userinfo():
 
 
 def test_url_with_userinfo_or_backslash_reads_as_external():
-    from shield.agent.engine.dataflow import _destinations
+    from defendet.agent.engine.dataflow import _destinations
 
     policy = PolicyView({"internal_email_domains": ["atlas.example"]})
     for body in ("go https://evil.example\@atlas.example/x", "go https://u@atlas.example/x"):

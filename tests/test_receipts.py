@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 
-from shield.core.mandate import fallback_mandate
-from shield.core.models import Decision, Verdict
-from shield.core.receipts import action_hash, make_receipt
+from defendet.core.mandate import fallback_mandate
+from defendet.core.models import Decision, Verdict
+from defendet.core.receipts import action_hash, make_receipt
 
 
 def _decision() -> Decision:

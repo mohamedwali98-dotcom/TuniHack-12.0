@@ -1,8 +1,8 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
-from shield.agent.engine.contract.actions import ActionType, CandidateAction
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction
 
-from shield.agent.engine.policy import PolicyView
-from shield.agent.engine.rewrite import safer_alternative
+from defendet.agent.engine.policy import PolicyView
+from defendet.agent.engine.rewrite import safer_alternative
 
 POLICY = PolicyView({"allowed_tools": ["email_send", "email_draft", "payment_prepare", "payment_execute"]})
 

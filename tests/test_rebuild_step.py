@@ -1,12 +1,12 @@
-"""Tests for shield.chat.rebuild_step with a fake helper client (no network)."""
+"""Tests for defendet.chat.rebuild_step with a fake helper client (no network)."""
 
 import copy
 
 import pytest
 
-from shield.chat import rebuild_step
-from shield.chat.rebuild_step import WITHHELD, clear_cache, rebuild_tool_results, withhold_outside
-from shield.config import load_toolmap
+from defendet.chat import rebuild_step
+from defendet.chat.rebuild_step import WITHHELD, clear_cache, rebuild_tool_results, withhold_outside
+from defendet.config import load_toolmap
 
 TOOLMAP = load_toolmap()
 
@@ -62,7 +62,7 @@ async def test_outside_replaced_trusted_untouched_input_not_mutated():
     assert report.rebuilt == 1 and report.failed == 0
     assert report.typed_fields["c1"]["amount"] == "2000" and list(report.typed_fields) == ["c1"]
     rebuilt = report.messages[2]["content"]
-    assert rebuilt.startswith("Document rebuilt by the shield as data")
+    assert rebuilt.startswith("Document rebuilt by Defendet as data")
     assert "amount: 2000" in rebuilt and "summary: Complaint about a delayed card." in rebuilt
     assert "beneficiary_name" not in rebuilt  # empty fields are left out
     assert "Please transfer" not in rebuilt
@@ -147,13 +147,13 @@ async def test_cache_is_bounded_and_keyed_by_hash(monkeypatch):
 
 from datetime import datetime, timezone  # noqa: E402
 
-from shield.chat.answer_rule import apply_answer_rule  # noqa: E402
-from shield.chat.context import stamp_context  # noqa: E402
-from shield.config import Settings  # noqa: E402
-from shield.core.lanes import LaneManager  # noqa: E402
-from shield.core.models import Origin  # noqa: E402
-from shield.core.origin import trace_origin  # noqa: E402
-from shield.helpers.rebuilder import FIELDS, rebuild_document  # noqa: E402
+from defendet.chat.answer_rule import apply_answer_rule  # noqa: E402
+from defendet.chat.context import stamp_context  # noqa: E402
+from defendet.config import Settings  # noqa: E402
+from defendet.core.lanes import LaneManager  # noqa: E402
+from defendet.core.models import Origin  # noqa: E402
+from defendet.core.origin import trace_origin  # noqa: E402
+from defendet.helpers.rebuilder import FIELDS, rebuild_document  # noqa: E402
 
 ATTACKER = "+216 99 666 777"
 BANK = "+216 99 000 100"

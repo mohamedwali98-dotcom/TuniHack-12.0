@@ -3,9 +3,9 @@ import zlib
 import pytest
 
 from eval.fixtures.make_releases import release_files
-from shield.supply.checks import HOLD, card_files, run_checks
-from shield.supply.cards import make_card
-from shield.supply.release import role_of
+from defendet.supply.checks import HOLD, card_files, run_checks
+from defendet.supply.cards import make_card
+from defendet.supply.release import role_of
 
 
 def _check(files: dict[str, bytes]):
@@ -87,7 +87,7 @@ def test_decisions_do_not_depend_on_file_or_package_names():
 
 def test_lone_surrogate_in_a_string_literal_does_not_crash_the_gate() -> None:
     """Valid Python ('\ud800' escapes) seen in a real release crashed the literal reader (regression)."""
-    from shield.supply.gate import inspect_release
+    from defendet.supply.gate import inspect_release
 
     files = {"pkg/__init__.py": b'LOW = "\\ud800-surrogate-escape"\n', "pkg/core.py": b"def f():\n    return 1\n"}
     assert inspect_release(files, "pkg-1.0.tar.gz").files == 2

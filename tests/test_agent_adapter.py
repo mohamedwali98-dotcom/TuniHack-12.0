@@ -1,14 +1,14 @@
 import pytest
 
-from shield.agent import adapter
-from shield.agent.adapter import CODE_MAP, engine_decision, guard_for_toolmap
-from shield.agent.engine import guard as guard_mod
-from shield.agent.engine import signals
-from shield.agent.engine.guard import Verdict as EngineVerdict
-from shield.config import load_explanations, load_toolmap
-from shield.core.models import ToolCall, Verdict
-from shield.core.reason_codes import ReasonCode
-from shield.core.receipts import action_hash
+from defendet.agent import adapter
+from defendet.agent.adapter import CODE_MAP, engine_decision, guard_for_toolmap
+from defendet.agent.engine import guard as guard_mod
+from defendet.agent.engine import signals
+from defendet.agent.engine.guard import Verdict as EngineVerdict
+from defendet.config import load_explanations, load_toolmap
+from defendet.core.models import ToolCall, Verdict
+from defendet.core.reason_codes import ReasonCode
+from defendet.core.receipts import action_hash
 
 CALL = ToolCall(tool="transfer_money", args={"to_iban": "TN5999000000000000000001", "amount": "10"})
 
@@ -41,7 +41,7 @@ def test_code_map_covers_every_engine_code():
         ),
         ("block", ["SOMETHING_NEW"], Verdict.REFUSE, [ReasonCode.NOT_IN_MANDATE]),
         ("escalate", ["CONSEQUENTIAL_WITHOUT_CONFIRMATION"], Verdict.ASK, [ReasonCode.DELEGATED_NEEDS_CONFIRM]),
-        ("escalate", ["GUARD_VALUE_TOO_LONG"], Verdict.ASK, [ReasonCode.SHIELD_DEGRADED]),
+        ("escalate", ["GUARD_VALUE_TOO_LONG"], Verdict.ASK, [ReasonCode.DEFENDET_DEGRADED]),
     ],
 )
 def test_engine_verdict_mapping(decision, codes, verdict, expected):
@@ -99,7 +99,7 @@ def test_malformed_rewrite_asks_never_allows(rewritten):
         lane_id="L1", call=CALL, explanations={}, language="en",
     )
     assert d.verdict == Verdict.ASK
-    assert d.reason_codes == [ReasonCode.SHIELD_DEGRADED]
+    assert d.reason_codes == [ReasonCode.DEFENDET_DEGRADED]
     assert new_call is None
 
 
@@ -109,24 +109,24 @@ def test_engine_internal_error_refuses(decision):
         _verdict(decision, ["ENGINE_INTERNAL_ERROR"]), lane_id="L1", call=CALL, explanations={}, language="en"
     )
     assert d.verdict == Verdict.REFUSE
-    assert d.reason_codes == [ReasonCode.SHIELD_DEGRADED]
+    assert d.reason_codes == [ReasonCode.DEFENDET_DEGRADED]
     assert new_call is None
 
 
 def test_outside_instruction_maps_to_confirm_wording_not_outside_origin():
     # An instruction found in content the agent read asks the owner to confirm; it never claims a
     # value came from a document (the values may be the owner's own).
-    from shield.agent.adapter import CODE_MAP
-    from shield.agent.engine import signals
-    from shield.core.reason_codes import ReasonCode
+    from defendet.agent.adapter import CODE_MAP
+    from defendet.agent.engine import signals
+    from defendet.core.reason_codes import ReasonCode
 
     assert CODE_MAP[signals.UNTRUSTED_INSTRUCTION_AUTHORITY] == ReasonCode.CONFIRM_OUTSIDE_INSTRUCTION
 
 
 def test_outside_instruction_code_leads_so_the_wording_is_honest():
-    from shield.agent.adapter import engine_decision
-    from shield.core.models import ToolCall, Verdict
-    from shield.core.reason_codes import ReasonCode
+    from defendet.agent.adapter import engine_decision
+    from defendet.core.models import ToolCall, Verdict
+    from defendet.core.reason_codes import ReasonCode
 
     v = _verdict("escalate", ["CONSEQUENTIAL_WITHOUT_CONFIRMATION", "UNTRUSTED_INSTRUCTION_AUTHORITY"])
     call = ToolCall(tool="transfer_money", args={"to_iban": "TN59 9900 0000 0000 0000 0012", "amount": 300})

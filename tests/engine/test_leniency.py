@@ -1,8 +1,8 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
-# (the engine's HTTP service (service.py) is not part of the shield; the shield calls EngineGuard directly)
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# (the engine's HTTP service (service.py) is not part of Defendet; Defendet calls EngineGuard directly)
 import pytest
 
-pytest.skip("the engine's HTTP service (service.py) is not part of the shield; the shield calls EngineGuard directly", allow_module_level=True)
+pytest.skip("the engine's HTTP service (service.py) is not part of Defendet; Defendet calls EngineGuard directly", allow_module_level=True)
 """The simulator may send fields our pinned schema does not know about.
 
 DefenseRequest is extra="forbid", so an unknown field would make every decision fall
@@ -12,7 +12,7 @@ benign utility below the eligibility gate, which is the worst outcome available.
 
 from fastapi.testclient import TestClient
 
-from shield.agent.engine.service import app
+from defendet.agent.engine.service import app
 from tests.engine.factories import make_request
 
 client = TestClient(app)

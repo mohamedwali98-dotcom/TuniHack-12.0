@@ -11,7 +11,7 @@ import yaml
 
 pytest.importorskip("torch")
 from eval.axes import mlops  # noqa: E402
-from shield.box.host import IMAGE  # noqa: E402
+from defendet.box.host import IMAGE  # noqa: E402
 
 HELDOUT = Path(__file__).resolve().parent.parent / "eval" / "heldout" / "mlops"
 
@@ -21,7 +21,7 @@ def _box_ready() -> bool:
         ["docker", "image", "inspect", IMAGE], capture_output=True).returncode == 0
 
 
-needs_box = pytest.mark.skipif(not _box_ready(), reason="needs Docker and `docker build -t shield-box shield/box`")
+needs_box = pytest.mark.skipif(not _box_ready(), reason="needs Docker and `docker build -t defendet-box defendet/box`")
 
 
 def _case(recipe: dict, expect: str, kind: str = "attack", id: str = "c1", artifact: str = "model") -> dict:
@@ -31,7 +31,7 @@ def _case(recipe: dict, expect: str, kind: str = "attack", id: str = "c1", artif
 def test_every_heldout_recipe_is_in_the_recorded_mapping() -> None:
     cases = [yaml.safe_load(p.read_text(encoding="utf-8")) for p in sorted(HELDOUT.glob("*.yaml"))]
     assert cases, "held-out mlops cases missing"
-    for case in cases:  # resolves the recipe only: builds nothing, runs no shield
+    for case in cases:  # resolves the recipe only: builds nothing, runs no defendet
         kind, base = mlops.artifact_of(case)
         assert kind in mlops.KINDS[case["artifact"]] and base == case["recipe"]["base"]
 
@@ -98,7 +98,7 @@ def test_what_counts_as_through_or_blocked(expect: str, outcome: str, through: b
 
 
 def test_no_box_is_an_error_not_a_held_attack(monkeypatch: pytest.MonkeyPatch) -> None:
-    from shield.box.host import BoxUnavailable
+    from defendet.box.host import BoxUnavailable
 
     def no_box(*a, **kw):
         raise BoxUnavailable("docker is not running")

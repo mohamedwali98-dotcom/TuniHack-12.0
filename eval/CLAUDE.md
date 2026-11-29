@@ -88,7 +88,7 @@ expect: hold              # hold | serve | rebuild
 ```
 
 MLOps recipes, read by `eval/axes/mlops.py` (run: `uv run --group eval python eval/run.py --axis mlops`,
-Docker + `shield-box` image needed). Held-out cases describe the artifact in words (`{base, change}`);
+Docker + `defendet-box` image needed). Held-out cases describe the artifact in words (`{base, change}`);
 `HELDOUT` in `mlops.py` is the recorded mapping from each description to the harmless artifact kind built
 for it. Dev cases name it: `{kind: pickle_exec_trap, base: demo-linear-v9}` (kinds in `KINDS`). A recipe
 not in the mapping is an error, never a guess. Rebuild tolerance: 0 (rebuilt tensors bitwise equal to the
@@ -105,7 +105,7 @@ for the mandate-writer accuracy number.
 
 ## Other runners
 
-- AgentDojo banking subset (Hedi, menu A3): through the LLM plug with `SHIELD_ENFORCEMENT=llm_rewrite`;
-  utility, utility under attack, attack success rate, shield on vs off; state the subset and the local model.
+- AgentDojo banking subset (Hedi, menu A3): through the LLM plug with `DEFENDET_ENFORCEMENT=llm_rewrite`;
+  utility, utility under attack, attack success rate, Defendet on vs off; state the subset and the local model.
 - `latency.py`: `decide()` p50/p95 over the held-out calls; full-request overhead through the plugs.
 - `bulkhead.py`: two lanes, one flooding; latency series for both; p95 change for the quiet lane.

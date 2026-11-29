@@ -1,7 +1,7 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
 
-from shield.agent.engine.trust import TrustView
+from defendet.agent.engine.trust import TrustView
 from tests.engine.factories import make_request
 
 

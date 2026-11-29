@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from shield.core.models import Origin
-from shield.core.normalise import normalise_value, value_hash
-from shield.core.stamps import make_stamp, match_text
+from defendet.core.models import Origin
+from defendet.core.normalise import normalise_value, value_hash
+from defendet.core.stamps import make_stamp, match_text
 
 NOW = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
 IBAN = "TN59 9900 0000 1234 5678 9012"

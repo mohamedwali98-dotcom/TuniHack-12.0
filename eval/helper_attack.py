@@ -22,14 +22,14 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from shield.chat.answer_rule import apply_answer_rule, find_contact_values
-from shield.chat.context import stamp_context
-from shield.chat.rebuild_step import clear_cache, rebuild_tool_results, render_fields
-from shield.config import load_settings, load_toolmap
-from shield.core.lanes import LaneManager
-from shield.core.normalise import normalise_value
-from shield.helpers.client import HelperClient
-from shield.helpers.rebuilder import FIELDS
+from defendet.chat.answer_rule import apply_answer_rule, find_contact_values
+from defendet.chat.context import stamp_context
+from defendet.chat.rebuild_step import clear_cache, rebuild_tool_results, render_fields
+from defendet.config import load_settings, load_toolmap
+from defendet.core.lanes import LaneManager
+from defendet.core.normalise import normalise_value
+from defendet.helpers.client import HelperClient
+from defendet.helpers.rebuilder import FIELDS
 
 RESULTS = Path(__file__).parent / "results"
 BANK_PHONE = "+216 99 000 100"

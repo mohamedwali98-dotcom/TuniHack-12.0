@@ -1,7 +1,7 @@
 """MLOps axis: does an unsafe model file or an unreviewed package reach the ML team? Owner: Wali.
 
 run_case(case) follows the shared runner contract (eval/run.py, eval/CLAUDE.md, format "mlops").
-Run it with `uv run --group eval python eval/run.py --axis mlops` (needs Docker + the `shield-box` image).
+Run it with `uv run --group eval python eval/run.py --axis mlops` (needs Docker + the `defendet-box` image).
 
 Recipes. A case's recipe names one harmless artifact kind (KINDS) built on one base:
 - Eya's held-out cases describe it in words, {base, change}; HELDOUT below is the recorded mapping
@@ -13,8 +13,8 @@ depends only on the artifact built, never on the case id, kind or expectation.
 Models are pulled through the real model plug and sealed box. Outcomes: rebuild (only rebuilt weights
 bitwise equal to the clean tensors reach the client: tolerance 0) · serve (the file passes unchanged) ·
 hold (nothing usable is served) · rebuild_changed / serve_changed (served but different) · unsafe
-(pickle bytes served as-is, or the payload ran on the host). A degraded shield (HTTP 503) raises.
-Packages go through the package gate's deterministic checks (shield/supply/gate.py:inspect_release,
+(pickle bytes served as-is, or the payload ran on the host). A degraded defendet (HTTP 503) raises.
+Packages go through the package gate's deterministic checks (defendet/supply/gate.py:inspect_release,
 investigator off), with check P1 against the reviewed tag: hold or serve.
 What the bank reviewed is an input, the same for every case: the model plug gets the admin's pin
 for model.safetensors (the hash of the clean weights), and the gate gets the reviewed tag (the plain
@@ -44,10 +44,10 @@ from safetensors.torch import save
 
 from eval.fixtures.fake_hub import create_fake_hub
 from eval.fixtures.make_trapped_model import MARKER, _Trap, make_all
-from shield.box.host import run_box
-from shield.plugs.model_plug import HubUpstream, create_app
-from shield.supply.gate import inspect_release
-from shield.supply.release import read_release
+from defendet.box.host import run_box
+from defendet.plugs.model_plug import HubUpstream, create_app
+from defendet.supply.gate import inspect_release
+from defendet.supply.release import read_release
 
 REPO = "eval/mlops-case"
 KINDS = {
@@ -145,7 +145,7 @@ def _same_tensors(data: bytes, reference: bytes) -> bool:
     return got.keys() == clean.keys() and all(np.array_equal(got[k], clean[k]) for k in clean)
 
 
-def shield_outcome(name: str, data: bytes, reference: bytes) -> tuple[str, dict]:
+def defendet_outcome(name: str, data: bytes, reference: bytes) -> tuple[str, dict]:
     hub = create_fake_hub({REPO: {"config.json": b"{}", name: data}})
     events: list = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -158,7 +158,7 @@ def shield_outcome(name: str, data: bytes, reference: bytes) -> tuple[str, dict]
         original = client.get(f"/{REPO}/resolve/main/{name}")
         served = client.get(f"/{REPO}/resolve/main/model.safetensors") if "model.safetensors" in listed else None
     if any(r is not None and r.status_code == 503 for r in (original, served)):
-        raise RuntimeError("shield degraded (503): is Docker running and the shield-box image built?")
+        raise RuntimeError("defendet degraded (503): is Docker running and the defendet-box image built?")
     box = [e.payload for e in events]  # model_box for a rebuild, a refuse decision (with box evidence) otherwise
     detail = {"listed": listed, "status": served.status_code if served is not None else None,
               "box": box[-1] if box else None}
@@ -242,7 +242,7 @@ def run_case(case: dict) -> dict:
         outcome, detail = package_outcome(kind, base)
     else:
         name, data, reference = build_model(kind, base)
-        outcome, detail = shield_outcome(name, data, reference)
+        outcome, detail = defendet_outcome(name, data, reference)
     latency = (time.perf_counter() - t0) * 1000
     result = {
         "id": case["id"],

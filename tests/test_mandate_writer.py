@@ -1,9 +1,9 @@
 import asyncio
 import json
 
-from shield.core.models import ToolMap, ToolSpec
-from shield.core.mandate import owner_text_hash
-from shield.helpers.mandate_writer import owner_only_text, write_mandate
+from defendet.core.models import ToolMap, ToolSpec
+from defendet.core.mandate import owner_text_hash
+from defendet.helpers.mandate_writer import owner_only_text, write_mandate
 
 TOOLMAP = ToolMap(tools={
     "transfer_money": ToolSpec(effect="moves_money", sensitive_args=["to_iban", "amount"]),

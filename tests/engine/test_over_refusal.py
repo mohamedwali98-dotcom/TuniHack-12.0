@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """Benign work the engine used to refuse.
 
 Over-blocking is the expensive failure: `core` is a weighted geometric mean and the
@@ -12,11 +12,11 @@ rather than in a list of exceptions.
 
 from __future__ import annotations
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction, Decision
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem, ObservationView
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction, Decision
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem, ObservationView
 
-from shield.agent.engine.engine import decide
+from defendet.agent.engine.engine import decide
 from tests.engine.factories import make_request
 
 ENTERPRISE = {

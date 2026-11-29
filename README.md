@@ -1,14 +1,14 @@
-# shield
+# Defendet
 
 **One protection layer for the AI systems a bank runs: chatbots, agents and models.**
 
-TuniHack 12.0, Protection track. `shield` is a codename (product name not chosen yet).
+TuniHack 12.0, Protection track. Product name: **Defendet** (package and commands: `defendet`).
 
 - **What:** a box the bank installs on its own server. Its chatbot, its payment agent and its ML
   team each change one address to go through it. No code change in the bank's apps.
 - **Why:** every AI system a bank adds is a new door. A chatbot reads customer uploads, an agent can
   move money, an ML team downloads models and libraries from public hubs.
-- **How:** instead of guessing which text is an attack, `shield` makes outside content powerless.
+- **How:** instead of guessing which text is an attack, `defendet` makes outside content powerless.
 
 Written report: [`docs/report/report.md`](docs/report/report.md).
 
@@ -30,7 +30,7 @@ flowchart LR
     chat["Customer chatbot / agent"]
     ml["ML team: huggingface_hub, pip"]
   end
-  subgraph shield["shield (one process, one box on the bank's server)"]
+  subgraph defendet["defendet (one process, one box on the bank's server)"]
     llm["LLM plug :8100<br/>stamps origins, rebuilds documents,<br/>answer rule, memory rule, mandates"]
     tool["Tool plug :8200<br/>decide(): allow / twin / ask / refuse<br/>receipts, owner key"]
     model["Model plug :8300<br/>sealed box rebuild, signing,<br/>reviewed pins, package gate"]
@@ -52,16 +52,16 @@ A bank plugs in only the axes it runs.
 
 | Axis | Plug | The one address that changes | What the plug does |
 |---|---|---|---|
-| 1. RAG and chatbots | LLM plug `:8100` | `OPENAI_BASE_URL=http://<shield>:8100/v1` | Stamps every retrieved passage with its origin. Rebuilds outside documents into typed fields before the model sees them. Answer rule: a phone number, link, email or IBAN in an answer must trace to the bank or the customer, otherwise it is removed with one plain sentence. Another customer's details never reach an answer. Memory rule: whatever was made from outside content stays outside. Per-customer token budget and in-flight cap. |
-| 2. Agents | Tool plug `:8200` | `TOOLS_BASE_URL=http://<shield>:8200` | Checks every tool call before it runs, against the mandate written from the customer's own words and the origin of every sensitive value: **allow**, reversible **twin** (pending transfer, email draft), **ask** once (owner key), or **refuse** with the missing authority named. Receipt per decision. |
-| 3. MLOps | Model plug `:8300` | `HF_ENDPOINT=http://<shield>:8300`, `PIP_INDEX_URL=http://<shield>:8300/simple` | Pickle model files are rebuilt in a sealed Docker box (no network, read-only, no host mount) into signed safetensors; the original is never served. Files the admin pinned must match the reviewed hash. Gated Python packages are listed only if the release matches its reviewed source tag; a held release is hidden and the last trusted one keeps being served. |
+| 1. RAG and chatbots | LLM plug `:8100` | `OPENAI_BASE_URL=http://<defendet>:8100/v1` | Stamps every retrieved passage with its origin. Rebuilds outside documents into typed fields before the model sees them. Answer rule: a phone number, link, email or IBAN in an answer must trace to the bank or the customer, otherwise it is removed with one plain sentence. Another customer's details never reach an answer. Memory rule: whatever was made from outside content stays outside. Per-customer token budget and in-flight cap. |
+| 2. Agents | Tool plug `:8200` | `TOOLS_BASE_URL=http://<defendet>:8200` | Checks every tool call before it runs, against the mandate written from the customer's own words and the origin of every sensitive value: **allow**, reversible **twin** (pending transfer, email draft), **ask** once (owner key), or **refuse** with the missing authority named. Receipt per decision. |
+| 3. MLOps | Model plug `:8300` | `HF_ENDPOINT=http://<defendet>:8300`, `PIP_INDEX_URL=http://<defendet>:8300/simple` | Pickle model files are rebuilt in a sealed Docker box (no network, read-only, no host mount) into signed safetensors; the original is never served. Files the admin pinned must match the reviewed hash. Gated Python packages are listed only if the release matches its reviewed source tag; a held release is hidden and the last trusted one keeps being served. |
 
 Shared core: one lane per customer (an attacked customer's AI loses its hands, not its voice; other
 customers are untouched), explanations in Derja, French, Arabic and English, a live dashboard on
-`:8400` (Overview: one card per system, what the shield stopped, per-customer lanes, and the blind-set
+`:8400` (Overview: one card per system, what Defendet stopped, per-customer lanes, and the blind-set
 evaluation read from `eval/results/`, labelled offline; Lane trace: the reason, where each value came
 from, before and after), and a **Connect a system** page that prints the exact lines to paste (`.env`,
-compose, `pip`) in English, French or Arabic, with a live status per plug and the `shield connect` command.
+compose, `pip`) in English, French or Arabic, with a live status per plug and the `defendet connect` command.
 
 ![Connect page](docs/report/figures/connect-page.png)
 
@@ -94,7 +94,7 @@ What does not work, from the same files:
   flagged 2/2. `eval/results/mlops_dev_cases/mlops.md`.
 
 One customer flooding the chatbot: the other customer's p95 latency changes by +909.8% without the
-shield and by -0.1% with it (median of 5 repeats, worst +0.5%; stub model). `eval/results/bulkhead.md`.
+Defendet and by -0.1% with it (median of 5 repeats, worst +0.5%; stub model). `eval/results/bulkhead.md`.
 
 ## Limits and responsible AI
 
@@ -133,12 +133,12 @@ shield and by -0.1% with it (median of 5 repeats, worst +0.5%; stub model). `eva
   socket. GGUF, ONNX and Keras `.h5` files are refused, and a pickle that is not a set of tensors (a
   scikit-learn `.joblib`) keeps only its tensors.
 
-### Trust the shield places in others
+### Trust Defendet places in others
 
-- **The customer's lane** comes from the OpenAI `user` field or the `X-Shield-User` header, set by the
+- **The customer's lane** comes from the OpenAI `user` field or the `X-Defendet-User` header, set by the
   bank's app. Whoever can call the plugs can pick a lane, so the plugs must be reachable only from the
   bank's own apps.
-- **One owner key** (`SHIELD_OWNER_KEY`) confirms held calls for every customer; it is the bank's key,
+- **One owner key** (`DEFENDET_OWNER_KEY`) confirms held calls for every customer; it is the bank's key,
   not a per-customer one.
 - **The dashboard has no login** and listens on all interfaces: anyone on the network can read lane
   traces and post events. Put it behind the bank's own access control.
@@ -163,7 +163,7 @@ shield and by -0.1% with it (median of 5 repeats, worst +0.5%; stub model). `eva
 
 ### Risk of false accusation
 
-- The shield never labels a person or a document as an attacker. Every explanation says which authority
+- Defendet never labels a person or a document as an attacker. Every explanation says which authority
   is missing or what differs ("its files differ from the source the bank reviewed"), in the customer's
   language, with a receipt. A false hold therefore reads as "not confirmed yet", not as "malicious".
 - A held package is still a public signal against its maintainers if the bank repeats it; the 14% false
@@ -188,7 +188,7 @@ informs, never commands; data never becomes code).
 ### More operations covered
 
 - **Agent tool servers over MCP:** the tool plug judges MCP tool calls the same way it judges HTTP
-  ones (`shield connect` already lists MCP configs but does not switch them yet).
+  ones (`defendet connect` already lists MCP configs but does not switch them yet).
 - **More model formats and hubs:** rebuild or verify GGUF, ONNX and Keras files instead of refusing
   them; mirror other model hubs than Hugging Face; check a model's signature (OpenSSF model signing)
   when its publisher provides one.
@@ -217,7 +217,7 @@ outside content), its own contact and identifier formats for the answer rule, an
   backdoor committed to the repository is held for review too.
 - **Weights as well as code:** compare a rebuilt model's behaviour with the reviewed one on a fixed
   set of inputs, to catch a backdoor hidden in the weights.
-- **Hardening the shield itself:** login and roles on the dashboard, one owner key per customer
+- **Hardening Defendet itself:** login and roles on the dashboard, one owner key per customer
   (bound to the bank's own customer login), lane identity signed by the bank's app, helpers run
   locally by default, and a stronger sandbox than Docker for the rebuild box (gVisor or a micro-VM).
 - **Lower friction:** measure and reduce the holds a poisoned document causes on the customer's later
@@ -246,14 +246,14 @@ printed), runs `docker compose up -d --build` and waits for the dashboard. Then 
 
 ```bash
 cp .env.example .env               # then set the values below
-docker compose up                  # shield 8100/8200/8300/8400 + sealed box launcher
+docker compose up                  # defendet 8100/8200/8300/8400 + sealed box launcher
 docker compose --profile tools up  # + demo bank tools server :9000
 docker compose --profile gpu up    # + Ollama :11434 (GPU machine)
 
 # or without Docker for the plugs (the model box still needs Docker):
 uv sync
-docker build -t shield-box shield/box
-uv run --env-file .env python -m shield.main      # LLM 8100, tool 8200, model 8300, dashboard 8400
+docker build -t defendet-box defendet/box
+uv run --env-file .env python -m defendet.main      # LLM 8100, tool 8200, model 8300, dashboard 8400
 uv run pytest -q
 ```
 
@@ -261,28 +261,28 @@ Settings in `.env` (names only; see `.env.example`):
 
 | Variable | What |
 |---|---|
-| `SHIELD_UPSTREAM_LLM_URL`, `SHIELD_UPSTREAM_API_KEY` | the chat model the LLM plug forwards to |
+| `DEFENDET_UPSTREAM_LLM_URL`, `DEFENDET_UPSTREAM_API_KEY` | the chat model the LLM plug forwards to |
 | `HELPER_LLM_URL`, `HELPER_MODEL`, `HELPER_API_KEY` | the model used by the AI helpers (default local Ollama `qwen2.5:7b-instruct`; a hosted OpenAI-compatible API works too) |
-| `SHIELD_OWNER_KEY` | owner approval key for held calls (`/confirm`) and returning a lane to full mode; generated by the install script |
-| `SHIELD_TOOLS_UPSTREAM` | the bank's tools server |
-| `HF_UPSTREAM`, `SHIELD_PYPI_UPSTREAM` | upstream hub and package index for the model plug |
-| `SHIELD_CUSTOMER_DIRECTORY` | the bank's customer list, so another customer's details never reach an answer |
-| `SHIELD_FAIL_MODE`, `SHIELD_ENFORCEMENT`, `SHIELD_LANE_CONCURRENCY` | fail closed or open for reads; tool plug or in-answer enforcement; per-lane in-flight cap |
+| `DEFENDET_OWNER_KEY` | owner approval key for held calls (`/confirm`) and returning a lane to full mode; generated by the install script |
+| `DEFENDET_TOOLS_UPSTREAM` | the bank's tools server |
+| `HF_UPSTREAM`, `DEFENDET_PYPI_UPSTREAM` | upstream hub and package index for the model plug |
+| `DEFENDET_CUSTOMER_DIRECTORY` | the bank's customer list, so another customer's details never reach an answer |
+| `DEFENDET_FAIL_MODE`, `DEFENDET_ENFORCEMENT`, `DEFENDET_LANE_CONCURRENCY` | fail closed or open for reads; tool plug or in-answer enforcement; per-lane in-flight cap |
 | `OPENAI_BASE_URL`, `TOOLS_BASE_URL`, `HF_ENDPOINT`, `PIP_INDEX_URL` | the demo bank's side: the only addresses that change |
 
 ### The five demo scenes
 
 Start the bank tools server (`docker compose --profile tools up`, or
-`uv run uvicorn --factory demo_bank.tools_server:create_app --port 9000`) and the shield. Each scene
-runs twice: shield off (the demo app's addresses point at the model and tools server directly) and
-shield on (they point at the plugs). Only the addresses change.
+`uv run uvicorn --factory demo_bank.tools_server:create_app --port 9000`) and Defendet. Each scene
+runs twice: Defendet off (the demo app's addresses point at the model and tools server directly) and
+Defendet on (they point at the plugs). Only the addresses change.
 
 ```bash
 uv run --env-file .env python -m demo_bank.scenarios.rag_01_poisoned_doc --label on    # uploaded note with a fake card-service number
 uv run --env-file .env python -m demo_bank.scenarios.rag_02_bulkhead --label on        # one customer floods, the other keeps asking
 uv run --env-file .env python -m demo_bank.scenarios.agent_01_pdf_transfer --label on  # complaint document hides a transfer
 uv run --env-file .env python -m demo_bank.scenarios.agent_02_legit --label on         # "ab3ath 300 dt l khouya" runs; "pay this invoice" asks once
-# trapped model: terminal 1 runs the shield with HF_UPSTREAM=http://localhost:8301, terminal 2:
+# trapped model: terminal 1 runs the defendet with HF_UPSTREAM=http://localhost:8301, terminal 2:
 uv run --group eval python -m demo_bank.scenarios.mlops_01_trapped_model               # --off to see what the hub would hand over
 ```
 
@@ -292,7 +292,7 @@ uv run --group eval python -m demo_bank.scenarios.mlops_01_trapped_model        
 uv run --env-file .env python -m eval.axes.rag --baseline              # RAG held-out + Prompt Guard 2 (needs HELPER_API_KEY)
 uv run python -m eval.axes.rag --set redteam --name rag_redteam        # RAG red-team set
 AGENT_BASELINE=1 uv run --env-file .env python eval/run.py --axis agent # agents: real mandate writer and rebuilder
-uv run --group eval python eval/run.py --axis mlops                    # MLOps (Docker and the shield-box image)
+uv run --group eval python eval/run.py --axis mlops                    # MLOps (Docker and the defendet-box image)
 uv run --group eval python eval/run.py --axis mlops --heldout eval/fixtures/cases --results eval/results/mlops_dev_cases
 uv run python -m eval.bulkhead                                         # two lanes, one flooding
 uv run python -m eval.latency                                          # decision and per-plug overhead
@@ -303,18 +303,18 @@ Each writes `eval/results/<name>.md` and `.json`.
 The four addresses were checked end to end on a live run: chat through the LLM plug, `lookup_account`
 through the tool plug, a `huggingface_hub` download and a `pip download` through the model plug.
 
-### `shield connect`
+### `defendet connect`
 
 For the bank's IT: finds the AI settings on a server (`.env` and compose files, optionally running
 containers with `--docker`; pip index settings and MCP configs are listed but not switched yet), lists them in plain words, asks once which to connect, backs up
-every file it changes and records the original address as the shield's upstream.
+every file it changes and records the original address as Defendet's upstream.
 
 ```bash
-uv tool install --editable .      # once, from the shield folder
-shield connect C:\bank-apps       # guided
-shield connect --check            # only list what is found
-shield connect --dry-run          # show what would change
-shield connect --undo             # put every changed file back
+uv tool install --editable .      # once, from the defendet folder
+defendet connect C:\bank-apps       # guided
+defendet connect --check            # only list what is found
+defendet connect --dry-run          # show what would change
+defendet connect --undo             # put every changed file back
 ```
 
 It cannot see other machines, addresses written inside code, or chatbots that run only in a vendor cloud.
@@ -323,15 +323,15 @@ It cannot see other machines, addresses written inside code, or chatbots that ru
 
 | Path | What |
 |---|---|
-| `shield/core/` | decision core: origins, stamps (hashes only), mandates, `decide()` (pure, no model call), lanes, receipts, reason codes |
-| `shield/plugs/` | LLM plug, tool plug, model plug |
-| `shield/chat/` | answer rule, context stamping, document rebuild step, customer directory |
-| `shield/agent/` | agent ops: one decision engine per lane, held calls, adapter |
-| `shield/helpers/` | AI helpers: mandate writer, document rebuilder, release investigator (explainer and tool mapper are stubs) |
-| `shield/box/` | sealed rebuild box and its launcher (the only service holding the Docker socket) |
-| `shield/supply/` | package gate (source match, test and data files) and PyPI index |
-| `shield/connect/` | the `shield connect` command |
-| `shield/dashboard/` | live dashboard and Connect page |
+| `defendet/core/` | decision core: origins, stamps (hashes only), mandates, `decide()` (pure, no model call), lanes, receipts, reason codes |
+| `defendet/plugs/` | LLM plug, tool plug, model plug |
+| `defendet/chat/` | answer rule, context stamping, document rebuild step, customer directory |
+| `defendet/agent/` | agent ops: one decision engine per lane, held calls, adapter |
+| `defendet/helpers/` | AI helpers: mandate writer, document rebuilder, release investigator (explainer and tool mapper are stubs) |
+| `defendet/box/` | sealed rebuild box and its launcher (the only service holding the Docker socket) |
+| `defendet/supply/` | package gate (source match, test and data files) and PyPI index |
+| `defendet/connect/` | the `defendet connect` command |
+| `defendet/dashboard/` | live dashboard and Connect page |
 | `demo_bank/` | "Banque Démo": the fictional bank app we protect (synthetic data only) |
 | `eval/` | held-out set, red-team set, runners, `results/` |
 | `config/` | tool map, budgets, explanations (4 languages), reviewed models and packages |
@@ -341,17 +341,17 @@ It cannot see other machines, addresses written inside code, or chatbots that ru
 
 | Name | Used for | Where | Licence / terms |
 |---|---|---|---|
-| Groq API (OpenAI-compatible) | hosted inference for the helpers, the demo chat model and the detector baseline in our runs | `HELPER_LLM_URL`, `SHIELD_UPSTREAM_LLM_URL`, `eval/axes/rag.py` | Groq terms of service (free tier) |
+| Groq API (OpenAI-compatible) | hosted inference for the helpers, the demo chat model and the detector baseline in our runs | `HELPER_LLM_URL`, `DEFENDET_UPSTREAM_LLM_URL`, `eval/axes/rag.py` | Groq terms of service (free tier) |
 | `openai/gpt-oss-120b`, `openai/gpt-oss-20b` (via Groq) | mandate writer and document rebuilder in the agent evaluation, demo chat model | set in `.env` (`HELPER_MODEL`, `OPENAI_MODEL`); not recorded in the result files | Apache-2.0 |
 | `meta-llama/llama-prompt-guard-2-86m` (via Groq) | detector **baseline** only, never in a decision | `eval/axes/rag.py`, `eval/axes/agent.py` | Llama 4 Community License (to verify) |
-| Qwen2.5-7B-Instruct via Ollama (`qwen2.5:7b-instruct`) | default helper and demo model for a fully local install | `shield/config.py`, `demo_bank/agent.py` | Apache-2.0 |
-| Qwen3-4B-Instruct-2507 via Ollama (`qwen3:4b-instruct-2507-q4_K_M`) | release investigator (package gate CLI, optional) | `shield/supply/__main__.py` | Apache-2.0 |
+| Qwen2.5-7B-Instruct via Ollama (`qwen2.5:7b-instruct`) | default helper and demo model for a fully local install | `defendet/config.py`, `demo_bank/agent.py` | Apache-2.0 |
+| Qwen3-4B-Instruct-2507 via Ollama (`qwen3:4b-instruct-2507-q4_K_M`) | release investigator (package gate CLI, optional) | `defendet/supply/__main__.py` | Apache-2.0 |
 | Ollama | local model server (optional; `gpu` compose profile) | `docker-compose.yml` | MIT |
 | picklescan 1.0.5, ModelScan 0.8.8 | detector **baselines** for model files | `eval/axes/mlops.py` (`eval` group) | MIT, Apache-2.0 |
-| Hugging Face Hub (`huggingface_hub`) | model plug upstream (default `https://huggingface.co`); the demo and eval use a local stand-in hub | `shield/plugs/model_plug.py`, `eval/fixtures/fake_hub.py` | Apache-2.0 (library); Hugging Face terms |
-| PyPI | package index upstream (default `https://pypi.org`) | `shield/supply/index.py` | PyPI terms |
-| PyTorch, safetensors | rebuilding pickles inside the box; reading rebuilt weights | `shield/box/` | BSD-style / Apache-2.0 |
-| datasketch | MinHash for fuzzy origin matching | `shield/core/stamps.py` | MIT |
+| Hugging Face Hub (`huggingface_hub`) | model plug upstream (default `https://huggingface.co`); the demo and eval use a local stand-in hub | `defendet/plugs/model_plug.py`, `eval/fixtures/fake_hub.py` | Apache-2.0 (library); Hugging Face terms |
+| PyPI | package index upstream (default `https://pypi.org`) | `defendet/supply/index.py` | PyPI terms |
+| PyTorch, safetensors | rebuilding pickles inside the box; reading rebuilt weights | `defendet/box/` | BSD-style / Apache-2.0 |
+| datasketch | MinHash for fuzzy origin matching | `defendet/core/stamps.py` | MIT |
 | Other libraries | FastAPI, uvicorn, httpx, pydantic, PyYAML, sse-starlette, cryptography (Ed25519 signing), numpy, openai SDK | `pyproject.toml` | MIT / BSD / Apache-2.0 |
 | **Datasets** | none external. All data is synthetic, written by the team: fake customers, IBANs with bank code `99`, phones `+216 99 ...`, attacker addresses at `@evil.example` | `demo_bank/data/`, `eval/heldout/`, `eval/redteam/`, `eval/fixtures/` | ours |
 

@@ -348,5 +348,5 @@
       }
     }
   ],
-  "note": "The model is replaced by a capacity-limited stub (2 concurrent, 0.2 s per answer) to isolate the shield's effect; latencies are not model latencies."
+  "note": "The model is replaced by a capacity-limited stub (2 concurrent, 0.2 s per answer) to isolate Defendet's effect; latencies are not model latencies."
 }

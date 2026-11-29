@@ -1,4 +1,4 @@
-# PyPI projects the bank's admin gates (model plug /simple index, shield/supply/index.py).
+# PyPI projects the bank's admin gates (model plug /simple index, defendet/supply/index.py).
 # project -> folder (relative to the repository root) holding one reviewed source tag per version:
 #   <folder>/<version>/...   (the files of the git tag the admin reviewed for that version)
 # A gated release is listed for pip only if the package gate admits it against that tag; a version

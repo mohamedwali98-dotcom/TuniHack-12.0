@@ -99,7 +99,7 @@ ANSWER_OTHER_CUSTOMER:
   fr: "J’ai retiré cette information de ma réponse : elle appartient à un autre client, et lui seul peut la voir."
   derja: "Na77it el ma3louma hedhi men jweb: mta3 client ekher, w ken howa ynajem ychoufha."
   ar: "حذفتُ هذه المعلومة من إجابتي: تخص عميلًا آخر، ولا يطّلع عليها إلا هو."
-SHIELD_DEGRADED:
+DEFENDET_DEGRADED:
   en: "A protection component is unavailable, so this action is held until it is back."
   fr: "L’action reste en attente jusqu’au rétablissement du service de protection."
   derja: "El 3amaliya testanna lin yerja3 yekhdem service el 7imeya."

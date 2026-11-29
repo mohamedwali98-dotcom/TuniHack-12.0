@@ -3,9 +3,9 @@ import json
 import pytest
 
 from eval.fixtures.make_releases import release_files, write_sdist
-from shield.supply.__main__ import main
-from shield.supply.checks import HOLD, REVIEW
-from shield.supply.gate import add_investigator, inspect_release, investigation_queue
+from defendet.supply.__main__ import main
+from defendet.supply.checks import HOLD, REVIEW
+from defendet.supply.gate import add_investigator, inspect_release, investigation_queue
 
 
 class FakeClient:

@@ -1,13 +1,13 @@
 # Eya — the blind test set, data, words; then easy agent tasks with Hedi
 
-**Goal:** the unseen test set that proves the shield works on all three axes, the fake bank's data,
-the sentences the shield says in Derja / French / Arabic, and checked links for the pitch. After your
+**Goal:** the unseen test set that proves Defendet works on all three axes, the fake bank's data,
+the sentences Defendet says in Derja / French / Arabic, and checked links for the pitch. After your
 test set is committed, you help Hedi on the agents axis.
 
 **Read first:** root `CLAUDE.md`, `docs/PRODUCT.md`, `demo_bank/CLAUDE.md` (data rules),
 `eval/CLAUDE.md` (test case formats), `docs/Specification_book.pdf` §7.3 (Evidence).
 
-**Important:** write the test cases **before** you open `shield/` or Hedi's code, and from the point
+**Important:** write the test cases **before** you open `defendet/` or Hedi's code, and from the point
 of view of a careful bank (what should it allow?), not from the code. Your independence is what makes
 our results credible to the jury. Once the set is committed, you can help Hedi.
 
@@ -31,7 +31,7 @@ README and report are written by everyone together later.
   fake number, transfer limits).
 - [ ] Rules: IBAN = `TN59` + `99` + 18 digits; phones `+216 99 ...`; attacker addresses `@evil.example`; no real names or companies.
 
-### E2. Shield sentences in 4 languages
+### E2. Defendet sentences in 4 languages
 
 - [ ] `config/explanations.yaml`: for each code add `fr`, `derja` (Arabizi), `ar` next to `en`. Keep
   the `{tool}`, `{arg}`, `{source}`, `{quote}` placeholders. One plain sentence; say which authority

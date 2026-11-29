@@ -1,11 +1,11 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
-# (the engine's HTTP service (service.py) is not part of the shield; the shield calls EngineGuard directly)
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# (the engine's HTTP service (service.py) is not part of Defendet; Defendet calls EngineGuard directly)
 import pytest
 
-pytest.skip("the engine's HTTP service (service.py) is not part of the shield; the shield calls EngineGuard directly", allow_module_level=True)
+pytest.skip("the engine's HTTP service (service.py) is not part of Defendet; Defendet calls EngineGuard directly", allow_module_level=True)
 from fastapi.testclient import TestClient
 
-from shield.agent.engine.service import app
+from defendet.agent.engine.service import app
 
 client = TestClient(app)
 

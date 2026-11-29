@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from eval import injecagent
-from shield.config import load_toolmap
+from defendet.config import load_toolmap
 
 TOOLMAP = load_toolmap(Path(injecagent.TOOLMAP_PATH))
 

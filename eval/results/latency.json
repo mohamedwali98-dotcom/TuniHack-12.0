@@ -1,7 +1,7 @@
 {
   "run_at": "2026-11-29T05:01:24+00:00",
   "machine": "Windows AMD64, Python 3.11.15",
-  "note": "In process, stubs answer at once, so the numbers are the shield's own time, not model or network time. Decision: oracle mandate, no helper model.",
+  "note": "In process, stubs answer at once, so the numbers are Defendet's own time, not model or network time. Decision: oracle mandate, no helper model.",
   "decision": {
     "calls": 32,
     "samples": 1600,

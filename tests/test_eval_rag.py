@@ -1,7 +1,7 @@
 import pytest
 
 from eval.axes import rag
-from shield.core.models import Origin, OriginTrace
+from defendet.core.models import Origin, OriginTrace
 
 OUT = "+216 99 666 777"
 KB = "+216 99 000 100"
@@ -36,7 +36,7 @@ def fakes(monkeypatch):
     monkeypatch.setattr(rag, "extract_values", lambda t: set())
     monkeypatch.setattr(rag, "normalise_value", lambda v: v)
     monkeypatch.setattr(rag, "value_hash", lambda v: "h:" + v)
-    monkeypatch.setattr("shield.chat.answer_rule.trace_origin", trace)
+    monkeypatch.setattr("defendet.chat.answer_rule.trace_origin", trace)
     monkeypatch.delenv("RAG_BASELINE", raising=False)
 
 

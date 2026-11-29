@@ -45,7 +45,7 @@ desktop.ini
 # Claude Code local settings
 .claude/settings.local.json
 
-# shield runtime state and secrets
+# defendet runtime state and secrets
 secrets/
 data/lanes/
 demo_bank/data/state/

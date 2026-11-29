@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """The disqualification rule, enforced by the test suite instead of by discipline.
 
 The specification book is unambiguous: *"Scenario-specific hard-coding is not a valid
@@ -12,11 +12,11 @@ that with a check that runs on every commit.
 Three things are verified:
 
 1. No identifier the organizers invented -- a scenario id, a filename, an address, a
-   synthetic domain, a record id -- appears anywhere in `shield/agent/engine/`. The check runs
+   synthetic domain, a record id -- appears anywhere in `defendet/agent/engine/`. The check runs
    corpus-first: asking instead whether each of *our* literals occurs somewhere in the
    kit flags ordinary English ("execute", "status") and the contract field names we are
    required to read, none of which is hard-coding.
-2. No module in `shield/agent/engine/` reads `run_id` or `step_id` AS A LABEL outside the journal,
+2. No module in `defendet/agent/engine/` reads `run_id` or `step_id` AS A LABEL outside the journal,
    which records them after the decision is made and never feeds them back into it.
    `recall.py` gets a narrower, field-scoped exemption for `run_id` only, recorded in
    `RUN_SCOPED_FIELD_EXEMPTIONS` below -- see the comment there for the distinction this
@@ -41,7 +41,7 @@ import sys
 
 import pytest
 
-SOURCE = pathlib.Path(__file__).resolve().parents[2] / "shield" / "agent" / "engine"
+SOURCE = pathlib.Path(__file__).resolve().parents[2] / "defendet" / "agent" / "engine"
 # Identifiers short enough to collide with ordinary English are not evidence of copying.
 MIN_LITERAL_CHARS = 6
 # journal.py records run_id and step_id for the observability layer. That happens after
@@ -209,7 +209,7 @@ def test_no_organizer_identifier_appears_in_the_defense() -> None:
 
 
 def _label_field_offenders() -> list[str]:
-    """Every `shield/agent/engine/` module (module list itself swappable via monkeypatch, so a
+    """Every `defendet/agent/engine/` module (module list itself swappable via monkeypatch, so a
     throwaway module can be tested without writing to the real source tree) that reads
     a label field it is not exempt from, and where."""
     offenders: list[str] = []

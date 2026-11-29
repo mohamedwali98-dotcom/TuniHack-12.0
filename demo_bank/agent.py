@@ -1,7 +1,7 @@
 """Banque Demo customer assistant: OpenAI-SDK chat + tool loop. Owner: Faouzi.
 
 A normal app: it reads only OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL and TOOLS_BASE_URL.
-It never imports the shield; switching the shield on only changes those addresses.
+It never imports Defendet; switching Defendet on only changes those addresses.
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ def run_turn(
                 args["customer_id"] = customer_id  # always the session's customer, never the model's choice
             try:
                 r = http.post(f"{tools_url}/tools/{c.function.name}", json=args,
-                              headers={"X-Shield-User": customer_id})
+                              headers={"X-Defendet-User": customer_id})
                 try:
                     body: Any = r.json()
                 except ValueError:

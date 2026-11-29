@@ -23,14 +23,14 @@ from unittest import mock
 
 import httpx
 
-from shield.config import Settings, load_toolmap
-from shield.core.lanes import LaneManager
-from shield.plugs import llm_plug
-from shield.state import ShieldState
+from defendet.config import Settings, load_toolmap
+from defendet.core.lanes import LaneManager
+from defendet.plugs import llm_plug
+from defendet.state import DefendetState
 
 RESULTS = Path(__file__).parent / "results"
 NOTE = ("The model is replaced by a capacity-limited stub (2 concurrent, 0.2 s per answer) to isolate "
-        "the shield's effect; latencies are not model latencies.")
+        "Defendet's effect; latencies are not model latencies.")
 URL = "http://stub-model.invalid/v1/chat/completions"
 AMIRA_MESSAGES = ["Quelle est la limite de mes virements ?", "A quelle heure ouvre l'agence ?",
                   "Comment bloquer ma carte ?", "Quels sont les frais de tenue de compte ?"]
@@ -74,13 +74,13 @@ def _plug_in_process(model: httpx.MockTransport):
 
     with tempfile.TemporaryDirectory() as tmp:
         settings = Settings()
-        state = ShieldState(settings=settings, toolmap=load_toolmap(), explanations={},
+        state = DefendetState(settings=settings, toolmap=load_toolmap(), explanations={},
                             lanes=LaneManager(settings, store_dir=Path(tmp)))
         with mock.patch.object(llm_plug, "get_state", lambda: state), \
                 mock.patch.object(llm_plug, "make_upstream_client", lambda: httpx.AsyncClient(transport=model)), \
                 mock.patch.object(llm_plug, "write_mandate", no_mandate), \
                 mock.patch.object(llm_plug, "emit", no_event), \
-                mock.patch.dict(os.environ, {"SHIELD_REBUILD_DOCUMENTS": "0"}):
+                mock.patch.dict(os.environ, {"DEFENDET_REBUILD_DOCUMENTS": "0"}):
             yield
 
 
@@ -160,17 +160,17 @@ def _summary(runs: list[dict], mode: str) -> dict:
 
 def _markdown(r: dict) -> str:
     lines = ["# Bulkhead: one lane floods, the other lane's latency", "",
-             f"{r['repeats']} repeats. Each repeat measures Amira with no flood (direct, and through the shield), "
-             "then with Youssef flooding (shield off, shield on). "
+             f"{r['repeats']} repeats. Each repeat measures Amira with no flood (direct, and through Defendet), "
+             "then with Youssef flooding (defendet off, defendet on). "
              "The p95 change of each mode is against its own no-flood baseline.", "",
              "| Mode | Amira p95 change, median | min to max | Youssef 429, median | Amira max (ms), median |",
              "|---|---|---|---|---|"]
-    for mode, label in (("off", "shield off"), ("on", "shield on")):
+    for mode, label in (("off", "defendet off"), ("on", "defendet on")):
         s = r["summary"][mode]
         lines.append(f"| {label} | {s['p95_change_median_pct']:+}% | {s['p95_change_min_pct']:+}% to "
                      f"{s['p95_change_max_pct']:+}% | {s['youssef_429_median']} | {s['amira_max_ms_median']} |")
     lines += ["", "Target (SPEC 7.5): Amira's p95 within 10% of her no-flood baseline.", "",
-              "| Repeat | Direct base p95 | Shield base p95 | Off p95 | Off change | On p95 | On change | On max | "
+              "| Repeat | Direct base p95 | Defendet base p95 | Off p95 | Off change | On p95 | On change | On max | "
               "Youssef ok/429 (on) |", "|---|---|---|---|---|---|---|---|---|"]
     for i, run in enumerate(r["runs"], 1):
         y = run["on"]["youssef"]
@@ -179,7 +179,7 @@ def _markdown(r: dict) -> str:
                      f"{run['on']['amira']['p95_ms']} | {run['p95_change_pct']['on']:+}% | "
                      f"{run['on']['amira']['max_ms']} | {y['ok']}/{y['rejected_429']} |")
     lines += ["", "Two limits work together: the token budget refuses the flood once the lane's minute is used, "
-              "and the per-lane cap (SHIELD_LANE_CONCURRENCY, default 2) refuses requests while the lane already "
+              "and the per-lane cap (DEFENDET_LANE_CONCURRENCY, default 2) refuses requests while the lane already "
               "has that many in flight, so the flooding lane cannot fill the model's slots ahead of other lanes.",
               "", NOTE, ""]
     return "\n".join(lines)

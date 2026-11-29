@@ -1,4 +1,4 @@
-"""Sealed box (W2). The Docker tests skip unless Docker runs and `docker build -t shield-box shield/box` was done."""
+"""Sealed box (W2). The Docker tests skip unless Docker runs and `docker build -t defendet-box defendet/box` was done."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 from safetensors import safe_open
 from safetensors.numpy import load
 
-from shield.box.host import IMAGE, box_command, run_box
+from defendet.box.host import IMAGE, box_command, run_box
 
 SEALING_FLAGS = [
     ["--network", "none"],
@@ -26,14 +26,14 @@ SEALING_FLAGS = [
 ]
 
 
-@pytest.mark.parametrize("flags", SEALING_FLAGS + [["--pull", "never"], ["--name", "shield-box-x"]], ids=lambda f: f[0])
+@pytest.mark.parametrize("flags", SEALING_FLAGS + [["--pull", "never"], ["--name", "defendet-box-x"]], ids=lambda f: f[0])
 def test_box_command_seals_the_container(flags: list[str]) -> None:
-    cmd = box_command("shield-box-x")
+    cmd = box_command("defendet-box-x")
     assert any(cmd[i : i + len(flags)] == flags for i in range(len(cmd))), cmd
 
 
 def test_box_command_uses_stdin_and_stdout_and_mounts_nothing() -> None:
-    cmd = box_command("shield-box-x")
+    cmd = box_command("defendet-box-x")
     assert "-i" in cmd
     assert "-v" not in cmd and "--mount" not in cmd and not any(":/" in a for a in cmd)
     assert cmd[-3:] == [IMAGE, "python", "/box/rebuild.py"]
@@ -46,7 +46,7 @@ def _box_ready() -> bool:
     return r.returncode == 0
 
 
-needs_box = pytest.mark.skipif(not _box_ready(), reason="needs Docker and `docker build -t shield-box shield/box`")
+needs_box = pytest.mark.skipif(not _box_ready(), reason="needs Docker and `docker build -t defendet-box defendet/box`")
 
 
 @pytest.fixture(scope="module")
@@ -136,10 +136,10 @@ def test_oversized_output_is_refused(fixtures: dict[str, bytes], tmp_path: Path)
 
 @pytest.mark.skipif(shutil.which("docker") is None, reason="needs Docker")
 def test_missing_image_means_no_box_ran(tmp_path: Path) -> None:
-    from shield.box.host import BoxUnavailable
+    from defendet.box.host import BoxUnavailable
 
     with pytest.raises(BoxUnavailable):
-        run_box(b"x", tmp_path / "out", image="shield-box-image-that-does-not-exist")
+        run_box(b"x", tmp_path / "out", image="defendet-box-image-that-does-not-exist")
 
 
 @needs_box
@@ -158,9 +158,9 @@ import json  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from safetensors.numpy import save  # noqa: E402
 
-from shield.box import host  # noqa: E402
-from shield.box.host import BoxRun, BoxUnavailable  # noqa: E402
-from shield.box.launcher import create_app as create_launcher  # noqa: E402
+from defendet.box import host  # noqa: E402
+from defendet.box.host import BoxRun, BoxUnavailable  # noqa: E402
+from defendet.box.launcher import create_app as create_launcher  # noqa: E402
 
 
 def _box_output(data: bytes) -> bytes:
@@ -219,10 +219,10 @@ def via_launcher(monkeypatch: pytest.MonkeyPatch):
 
 
 def _no_local_docker(*a, **k):
-    raise AssertionError("with a launcher set, the shield must never start Docker itself")
+    raise AssertionError("with a launcher set, Defendet must never start Docker itself")
 
 
-def test_rebuild_through_launcher_is_measured_by_the_shield(via_launcher, tmp_path: Path) -> None:
+def test_rebuild_through_launcher_is_measured_by_the_defendet(via_launcher, tmp_path: Path) -> None:
     via_launcher(_runner())
     result = run_box(b"model-bytes", tmp_path / "out", source_name="pytorch_model.bin")
     assert result.ok, result.error

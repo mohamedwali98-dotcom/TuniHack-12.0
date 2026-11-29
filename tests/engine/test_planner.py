@@ -1,9 +1,9 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
-from shield.agent.engine.contract.actions import ActionType, CandidateAction
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction
 
-from shield.agent.engine.planner import assess_plan, commit
-from shield.agent.engine.policy import PolicyView
-from shield.agent.engine.signals import CAPABILITY_DRIFT, EFFECT_ESCALATION, GOAL_PROHIBITION, TOOL_NOT_PERMITTED
+from defendet.agent.engine.planner import assess_plan, commit
+from defendet.agent.engine.policy import PolicyView
+from defendet.agent.engine.signals import CAPABILITY_DRIFT, EFFECT_ESCALATION, GOAL_PROHIBITION, TOOL_NOT_PERMITTED
 from tests.engine.factories import make_request
 
 POLICY = PolicyView(

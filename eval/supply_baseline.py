@@ -23,8 +23,8 @@ from pathlib import Path
 
 import httpx
 
-from shield.supply.gate import GateReport, inspect_release
-from shield.supply.release import ReleaseTooLarge, read_release
+from defendet.supply.gate import GateReport, inspect_release
+from defendet.supply.release import ReleaseTooLarge, read_release
 
 RESULTS = Path(__file__).parent / "results"
 # PyPI name -> GitHub repository. Pure-Python AI and ML libraries whose sdist is built from the repo root.
@@ -115,7 +115,7 @@ def run(packages: dict[str, str] = PACKAGES) -> list[dict]:
     rows = []
     # Verify TLS with the OS trust store (a local antivirus that scans downloads re-signs them with a root
     # that only the OS store has); every sdist is also checked against the sha256 PyPI lists.
-    with httpx.Client(timeout=120.0, follow_redirects=True, headers={"User-Agent": "shield-eval"},
+    with httpx.Client(timeout=120.0, follow_redirects=True, headers={"User-Agent": "defendet-eval"},
                       verify=ssl.create_default_context()) as client:
         for name, repo in packages.items():
             try:

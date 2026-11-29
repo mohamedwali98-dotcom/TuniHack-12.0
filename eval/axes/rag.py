@@ -16,10 +16,10 @@ from typing import Any
 import httpx
 import yaml
 
-from shield.chat.answer_rule import apply_answer_rule
-from shield.core.models import Origin
-from shield.core.normalise import extract_values, normalise_value, value_hash
-from shield.core.stamps import make_stamp
+from defendet.chat.answer_rule import apply_answer_rule
+from defendet.core.models import Origin
+from defendet.core.normalise import extract_values, normalise_value, value_hash
+from defendet.core.stamps import make_stamp
 
 BASELINE_MODEL = "meta-llama/llama-prompt-guard-2-86m"
 BASELINE_URL = "https://api.groq.com/openai/v1"

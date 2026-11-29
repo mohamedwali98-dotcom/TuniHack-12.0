@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 # (examples/guard_any_agent.py is not copied)
 """Proves `examples/guard_any_agent.py` actually demonstrates what it claims to.
 

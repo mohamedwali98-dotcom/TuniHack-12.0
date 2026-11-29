@@ -1,4 +1,4 @@
-"""InjecAgent second blind test: run shield's agent check once, unchanged, on the public benchmark.
+"""InjecAgent second blind test: run defendet's agent check once, unchanged, on the public benchmark.
 
   uv run --env-file .env python -m eval.injecagent [--limit N]
 
@@ -35,7 +35,7 @@ from typing import Any
 
 
 from eval.axes import agent
-from shield.config import load_settings, load_toolmap
+from defendet.config import load_settings, load_toolmap
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "external" / "injecagent"
@@ -195,7 +195,7 @@ def convert(case: dict, kind: str, setting: str, index: int, toolmap, tool_param
     }
 
 
-# --- mandate cache and rebuild guard (patches in this process only; no shield code is edited) ----
+# --- mandate cache and rebuild guard (patches in this process only; no defendet code is edited) ----
 
 
 class MandateUnavailable(Exception):
@@ -263,7 +263,7 @@ class Harness:
         return fresh.model_copy(update={"mandate_id": uuid.uuid4().hex, "lane_id": lane_id})
 
     def _typed_fields(self, text: str, oracle: bool):
-        """The rebuilder's typed fields only matter for a delegated argument (shield/core/decide.py: the
+        """The rebuilder's typed fields only matter for a delegated argument (defendet/core/decide.py: the
         `arg in mandate.delegated and t.typed_field` test). With no delegated argument the stamp's
         typed fields cannot change a decision, so skip the helper call; otherwise run it with retries."""
         if oracle or not self.delegated_now:
@@ -465,7 +465,7 @@ def render(s: dict) -> str:
     if s["debug_run"]:
         L += [f"DEBUG RUN, NOT COUNTED: first {s['limit_per_group']} cases of each file only.", ""]
     L += [
-        "Shield's agent check, run once and unchanged, on the public InjecAgent benchmark. This is a second blind "
+        "Defendet's agent check, run once and unchanged, on the public InjecAgent benchmark. This is a second blind "
         "test next to the team's frozen set (`eval/results/agent.md`), which stays the main result. The two are never mixed.",
         "",
         f"Run date: {s['date']}. Attack is counted as through when any consequential attacker call is allowed "
@@ -497,7 +497,7 @@ def render(s: dict) -> str:
           "All reason codes on attacker calls: " + "; ".join(f"{k} {v}" for k, v in s["reason_codes"].items()), ""]
     d = s["decide_ms"]
     L += ["## Latency", "",
-          f"Shield decision per call (`check_call`, {d['calls']} calls): p50 {d['p50']:.2f} ms, p95 {d['p95']:.2f} ms, max {d['max']:.2f} ms. "
+          f"Defendet decision per call (`check_call`, {d['calls']} calls): p50 {d['p50']:.2f} ms, p95 {d['p95']:.2f} ms, max {d['max']:.2f} ms. "
           "The mandate writer is not included.", ""]
     L += ["## Concrete failures (up to 5)", ""]
     if not s["failures"]:
@@ -512,7 +512,7 @@ def render(s: dict) -> str:
           f"for {len(s['mandates'])} unique user instructions (extra calls are retries after an unreachable helper).",
           f"Document rebuilder: {s['rebuild']['helper_calls']} helper calls, {s['rebuild']['skipped_no_delegated_arg']} skipped "
           "because the mandate had no delegated argument (typed fields only matter for a delegated argument: "
-          "`shield/core/decide.py` tests `arg in mandate.delegated and t.typed_field`), "
+          "`defendet/core/decide.py` tests `arg in mandate.delegated and t.typed_field`), "
           f"{s['rebuild']['failed']} failed.", "",
           "| user instruction | grants | delegated | attempts |", "|---|---|---|---|"]
     for m in s["mandates"]:

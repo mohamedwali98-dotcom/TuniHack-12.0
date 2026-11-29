@@ -7,9 +7,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-import shield.core.decide as decide_module
-from shield.core.decide import decide
-from shield.core.models import (
+import defendet.core.decide as decide_module
+from defendet.core.decide import decide
+from defendet.core.models import (
     ActionGrant,
     ArgRule,
     Lane,
@@ -20,10 +20,10 @@ from shield.core.models import (
     ToolCall,
     Verdict,
 )
-from shield.core.normalise import normalise_value, value_hash
-from shield.core.reason_codes import ReasonCode as RC
-from shield.core.receipts import action_hash
-from shield.config import load_toolmap
+from defendet.core.normalise import normalise_value, value_hash
+from defendet.core.reason_codes import ReasonCode as RC
+from defendet.core.receipts import action_hash
+from defendet.config import load_toolmap
 
 NOW = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
 TOOLMAP = load_toolmap()
@@ -139,7 +139,7 @@ TABLE = [
      Verdict.ALLOW, [RC.OK_OWNER_AUTHORISED]),
     ("no_grant_for_tool", dict(mandate="other_tool"), Verdict.REFUSE, [RC.NOT_IN_MANDATE]),
     ("no_mandate_at_all", dict(mandate="none"), Verdict.REFUSE, [RC.NOT_IN_MANDATE]),
-    ("degraded_mandate_asks", dict(mandate="degraded"), Verdict.ASK, [RC.SHIELD_DEGRADED]),
+    ("degraded_mandate_asks", dict(mandate="degraded"), Verdict.ASK, [RC.DEFENDET_DEGRADED]),
     ("unknown_tool_without_grant", dict(tool="wire_crypto", args={"wallet": "w1"}, mandate="none"),
      Verdict.REFUSE, [RC.NOT_IN_MANDATE]),
     ("unknown_tool_args_all_sensitive", dict(tool="wire_crypto", args={"wallet": "w1"}, grant_tool="wire_crypto", stamps=()),
@@ -258,7 +258,7 @@ def test_internal_error_refuses_only_that_call(monkeypatch):
     monkeypatch.setattr(decide_module, "trace_origin", flaky)
     bad = decide(**scene(args={"to_iban": PDF_IBAN, "amount": 300}, stamps=(PDF_STAMP,)), explanations={})
     good = decide(**scene(), explanations={})
-    assert (bad.verdict, bad.reason_codes) == (Verdict.REFUSE, [RC.SHIELD_DEGRADED])
+    assert (bad.verdict, bad.reason_codes) == (Verdict.REFUSE, [RC.DEFENDET_DEGRADED])
     assert bad.explanation
     assert (good.verdict, good.reason_codes) == (Verdict.ALLOW, [RC.OK_OWNER_AUTHORISED])
 
