@@ -5,4 +5,5 @@
 # with no reviewed tag is held. Projects not listed here are served as PyPI lists them.
 # Example:
 #   tinypkg: reviewed_tags/tinypkg
-{}
+# tinytok: the harmless replica of demo scene MLOps 02 (its tags are written by the scene, never committed).
+tinytok: eval/fixtures/out/reviewed_tags/tinytok

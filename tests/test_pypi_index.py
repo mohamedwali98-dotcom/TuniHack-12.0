@@ -14,9 +14,10 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fastapi import FastAPI, Response
+from fastapi import Response
 from fastapi.testclient import TestClient
 
+from eval.fixtures.fake_pypi import create_fake_pypi as fake_pypi
 from shield.core.models import ShieldEvent
 from shield.plugs.model_plug import create_app
 
@@ -36,26 +37,6 @@ def sdist(name: str, version: str, files: dict[str, bytes]) -> bytes:
             info.size, info.mtime = len(data), 1_700_000_000
             tar.addfile(info, io.BytesIO(data))
     return buf.getvalue()
-
-
-def fake_pypi(projects: dict[str, dict[str, bytes]], base: str = "http://pypi.test") -> FastAPI:
-    """PEP 691 JSON listing plus the files, like pypi.org/simple and files.pythonhosted.org."""
-    app = FastAPI()
-    blobs = {f: data for files in projects.values() for f, data in files.items()}
-
-    @app.get("/simple/{project}/")
-    def listing(project: str):
-        if project not in projects:
-            return Response(status_code=404)
-        return {"meta": {"api-version": "1.1"}, "name": project, "files": [
-            {"filename": f, "url": f"{base}/files/{f}", "hashes": {"sha256": hashlib.sha256(d).hexdigest()}}
-            for f, d in projects[project].items()]}
-
-    @app.get("/files/{filename}")
-    def file(filename: str):
-        return Response(blobs[filename], media_type="application/octet-stream")
-
-    return app
 
 
 @pytest.fixture

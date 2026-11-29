@@ -28,6 +28,7 @@ files, plus the investigator. Design, checks and demo releases in `DESIGN.md`; r
 PyPI index (`index.py`, served by the model plug at `/simple/{project}/`): projects gated in
 `config/reviewed_packages.yaml` list only admitted files (with `#sha256`); held files send a `decision`
 event (verdict `hold`), so pip installs the last trusted version. Ungated projects pass through.
+Demo: `demo_bank/scenarios/mlops_02_held_package.py` (shield on: `SHIELD_PYPI_UPSTREAM=http://127.0.0.1:8302`).
 
 New reason codes go through a `contract:` PR (`shield/core/reason_codes.py` is a shared contract).
 Weak signals never hold a release on their own; they add notes for the investigator.
