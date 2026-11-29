@@ -59,3 +59,21 @@ def test_cli_holds_a_release_that_differs_from_the_tag(tmp_path, capsys):
     assert main([str(tmp_path / "release"), "--no-llm", "--tag", str(tmp_path / "tag")]) == 1
     assert SOURCE in capsys.readouterr().out
     assert main([str(tmp_path / "tag"), "--no-llm", "--tag", str(tmp_path / "tag")]) == 0
+
+
+EGG = b"\n[egg_info]\ntag_build = \ntag_date = 0\n\n"  # what setuptools' sdist appends to setup.cfg
+
+
+@pytest.mark.parametrize("released, tagged, held", [
+    (b"[metadata]\nname = x\n" + EGG, b"[metadata]\nname = x\n", False),  # the build added [egg_info]
+    (EGG.lstrip(), None, False),  # setup.cfg created by the build, holding only [egg_info]
+    (b"[flake8]\nexclude = \n\tsrc/a\n\tsrc/b\n" + EGG, b"[flake8]\nexclude =\n    src/a\n    src/b\n", False),  # re-serialised
+    (b"[flake8]\nexclude = \n\tsrc/a\n" + EGG, b"[flake8]\nexclude =\n    src/a\n    src/b\n", True),  # a value changed
+    (b"[metadata]\nname = y\n" + EGG, b"[metadata]\nname = x\n", True),  # a reviewed line changed too
+    (b"[egg_info]\negg_base = /tmp/x\n", None, True),  # an [egg_info] key setuptools does not write
+    (b"[options]\nscripts = evil\n" + EGG, None, True),  # more than [egg_info] in a file the tag lacks
+])
+def test_setup_cfg_build_stanza_is_not_a_source_difference(released: bytes, tagged: bytes | None, held: bool) -> None:
+    tag = {"pkg/__init__.py": b""} | ({"setup.cfg": tagged} if tagged is not None else {})
+    findings = source_findings({"pkg/__init__.py": b"", "setup.cfg": released}, tag)
+    assert bool(findings) is held
