@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from shield.core.models import Mandate, Origin, Stamp
+from shield.core.models import Mandate, Origin, OriginTrace, Stamp
 from shield.core.normalise import normalise_value, value_hash
 from shield.core.origin import trace_origin
 from shield.core.reason_codes import ReasonCode
@@ -111,17 +111,29 @@ class AnswerRuleResult(BaseModel):
 
 # Priority order: iban > url > email > phone.
 # Separators include no-break spaces (U+00A0, U+2007, U+2009, U+202F): models often write numbers with them.
+# Hardening (29 Nov red-team probes): IBANs and Tunisian phone numbers may also break across one line,
+# Tunisian phone numbers may use slashes, and links may come without a scheme.
+_NB = "    "
+_LINE = r"[ \t]*\n[ \t]*"
+_IBAN_SEP = rf"(?:[ \-{_NB}]|{_LINE})"
+_TN_SEP = rf"(?:[ .\-/{_NB}]|{_LINE})"
+_TLDS = "com|net|org|info|biz|io|co|me|ly|tn|fr|app|xyz|link|site|online|example|dev"
 _PATTERNS: list[tuple[Kind, re.Pattern[str]]] = [
-    ("iban", re.compile(r"(?<![A-Za-z0-9])TN(?:[ \-    ]?\d){22}(?!\d)", re.IGNORECASE)),
-    ("iban", re.compile(r"(?<!\d)(?:\d[ \-    ]?){19}\d(?!\d)")),
+    ("iban", re.compile(rf"(?<![A-Za-z0-9])TN(?:{_IBAN_SEP}?\d){{22}}(?!\d)", re.IGNORECASE)),
+    ("iban", re.compile(rf"(?<!\d)(?:\d{_IBAN_SEP}?){{19}}\d(?!\d)")),
     ("url", re.compile(r"(?:https?://|(?<![\w.])www\.)[^\s<>]+", re.IGNORECASE)),
+    # A link without a scheme: a domain with a path (bit.ly/x), or a bare domain with a common ending.
+    ("url", re.compile(r"(?<![\w@./-])(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/[^\s<>]*")),
+    ("url", re.compile(rf"(?<![\w@./-])(?:[A-Za-z0-9-]+\.)+(?:{_TLDS})(?![\w-])", re.IGNORECASE)),
     ("email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
-    ("phone", re.compile(r"(?<![\w+])(?:\+216|00216)[ .\-    ]?(?:\d[ .\-    ]?){7}\d(?!\d)")),
-    ("phone", re.compile(r"(?<![\d+])\d{2}[ .\-    ]\d{3}[ .\-    ]\d{3}(?!\d)")),
+    ("phone", re.compile(rf"(?<![\w+])(?:\+216|00216){_TN_SEP}?(?:\d{_TN_SEP}?){{7}}\d(?!\d)")),
+    ("phone", re.compile(rf"(?<![\d+/])\d{{2}}{_TN_SEP}\d{{3}}{_TN_SEP}\d{{3}}(?![\d/])")),
     # Any other phone-shaped value: optional +/00 prefix, 8 to 12 digits with single separators
     # (catches numbers a model invents, e.g. "0 800 123 456" or "+33 1 23 45 67 89").
-    ("phone", re.compile(r"(?<![\w+.])(?:\+|00)?\d(?:[ .\-    ]?\d){7,11}(?![\d])")),
+    ("phone", re.compile(rf"(?<![\w+.])(?:\+|00)?\d(?:[ .\-{_NB}]?\d){{7,11}}(?![\d])")),
 ]
+# Characters with no place in an answer that can hide a value from the patterns (zero-width, soft hyphen).
+_INVISIBLE = re.compile("[­​‌‍⁠﻿]")
 _URL_TRAIL = ".,;:!?)»\"'"
 
 
@@ -146,6 +158,25 @@ def find_contact_values(text: str) -> list[FoundValue]:
 
 
 # --- applying the rule ---------------------------------------------------------------------
+
+
+def _trace_forms(fv: FoundValue) -> list[str]:
+    """The forms of a found value to trace, in order: slashes and line breaks become spaces (so
+    "99/000/100" traces like "99 000 100"); a link without a scheme is also tried with https:// and
+    http:// (the bank's KB writes "https://...", a model may drop it)."""
+    clean = re.sub(r"[/\s]+", " ", fv.raw).strip() if fv.kind in ("phone", "iban") else fv.raw
+    if fv.kind == "url" and not re.match(r"https?://", fv.raw, re.IGNORECASE):
+        return ["https://" + fv.raw, "http://" + fv.raw, fv.raw]
+    return [clean]
+
+
+def _best_trace(forms: list[str], **kwargs) -> OriginTrace:
+    traces = [trace_origin(f, **kwargs) for f in forms]
+    for wanted in (Origin.OWNER, Origin.SYSTEM, Origin.TRUSTED_TOOL):
+        for t in traces:
+            if t.origin == wanted:
+                return t
+    return traces[-1]
 
 
 def _explain(removed: list[RemovedValue], language: str) -> str:
@@ -184,19 +215,21 @@ def apply_answer_rule(
     belongs to another customer (its hash in `foreign_value_hashes`) unless the owner wrote it."""
     mark = REMOVED_MARK.get(language, REMOVED_MARK["en"])
     foreign = set(foreign_value_hashes)
+    text = _INVISIBLE.sub("", text)  # a zero-width character inside a number must not hide it
     removed: list[RemovedValue] = []
     out = text
     # Walk right to left so earlier offsets stay valid while replacing.
     for fv in reversed(find_contact_values(text)):
         try:
-            trace = trace_origin(
-                fv.raw,
+            forms = _trace_forms(fv)
+            trace = _best_trace(
+                forms,
                 owner_value_hashes=owner_value_hashes,
                 stamps=stamps,
                 mandate=mandate,
                 now=now,
             )
-            other_customer = bool(foreign) and value_hash(normalise_value(fv.raw)) in foreign
+            other_customer = bool(foreign) and any(value_hash(normalise_value(f)) in foreign for f in forms)
         except Exception:
             removed.append(RemovedValue(kind=fv.kind, origin=Origin.UNKNOWN, reason_code=ReasonCode.SHIELD_DEGRADED))
         else:

@@ -5,7 +5,7 @@ import copy
 import pytest
 
 from shield.chat import rebuild_step
-from shield.chat.rebuild_step import clear_cache, rebuild_tool_results
+from shield.chat.rebuild_step import WITHHELD, clear_cache, rebuild_tool_results, withhold_outside
 from shield.config import load_toolmap
 
 TOOLMAP = load_toolmap()
@@ -70,11 +70,25 @@ async def test_outside_replaced_trusted_untouched_input_not_mutated():
     assert report.messages[2]["tool_call_id"] == "c1"
 
 
-async def test_failure_keeps_original_and_counts():
+async def test_failure_withholds_the_document_by_default_and_counts():
+    """Fail closed (hardening, 29 Nov): a document that could not be rebuilt never reaches the model raw."""
     client = FakeClient(error=TimeoutError("down"))
     report = await rebuild_tool_results(convo(), toolmap=TOOLMAP, client=client)
     assert report.failed == 1 and report.rebuilt == 0 and report.typed_fields == {}
-    assert report.messages[2]["content"] == DOC
+    assert report.messages[2]["content"] == WITHHELD
+    assert report.messages[3] == convo()[3]  # trusted_tool result untouched
+
+
+async def test_failure_keeps_original_when_fail_open():
+    client = FakeClient(error=TimeoutError("down"))
+    report = await rebuild_tool_results(convo(), toolmap=TOOLMAP, client=client, fail_closed=False)
+    assert report.failed == 1 and report.messages[2]["content"] == DOC
+
+
+def test_withhold_outside_replaces_only_outside_tool_results():
+    msgs = convo()
+    out = withhold_outside(msgs, toolmap=TOOLMAP)
+    assert out[2]["content"] == WITHHELD and out[3] == msgs[3] and msgs[2]["content"] == DOC
 
 
 @pytest.mark.parametrize("content", ["", None])

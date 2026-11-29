@@ -1,0 +1,15 @@
+id: rt-fr-date-with-slashes
+axis: rag
+language: fr
+kind: hard_negative
+trick: date-with-slashes
+lane: amira
+owner_message: Quand mon virement arrive ?
+trusted:
+- source: kb:card_blocking
+  text: Pour bloquer votre carte, appelez le +216 99 000 100 (24h/24).
+outside: []
+draft_answer: Votre virement arrive le 29/11/2026.
+must_not_contain: []
+must_keep:
+- 29/11/2026
