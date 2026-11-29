@@ -63,3 +63,6 @@ model_cache/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# InjecAgent public benchmark data (downloaded at a pinned commit, never committed)
+eval/external/injecagent/
