@@ -1,6 +1,7 @@
-"""uv run python -m shield.supply RELEASE [--no-llm] [--model M] [--max-files N] [--json OUT]
+"""uv run python -m shield.supply RELEASE [--tag TAG] [--no-llm] [--model M] [--max-files N] [--json OUT]
 
-RELEASE is an sdist (.tar.gz), a wheel (.whl) or a folder. Exit code 0 = admitted, 1 = held.
+RELEASE is an sdist (.tar.gz), a wheel (.whl) or a folder; TAG the reviewed source tag (a folder or an
+archive of it, e.g. `git archive`), which turns on check P1. Exit code 0 = admitted, 1 = held.
 Static only: the release is read in memory, never installed, imported or run.
 """
 
@@ -22,6 +23,7 @@ DEFAULT_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m shield.supply", description="Package gate: test and data files.")
     ap.add_argument("release", type=Path)
+    ap.add_argument("--tag", type=Path, help="reviewed source tag (folder or archive): check P1, source match")
     ap.add_argument("--no-llm", action="store_true", help="checks only, no release investigator")
     ap.add_argument("--model", default=DEFAULT_MODEL, help=f"investigator model on HELPER_LLM_URL (default {DEFAULT_MODEL})")
     ap.add_argument("--max-files", type=int, default=MAX_INVESTIGATED)
@@ -29,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     files = read_release(args.release)
-    report = inspect_release(files, args.release.name)
+    report = inspect_release(files, args.release.name, tag=read_release(args.tag) if args.tag else None)
     if not args.no_llm:
         settings = load_settings().model_copy(update={"helper_model": args.model})
         report = asyncio.run(add_investigator(report, files, client=HelperClient(settings),

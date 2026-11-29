@@ -1,0 +1,6 @@
+# Model files the bank's admin reviewed (model plug :8300). Owner: Wali.
+#   <repo_id>:
+#     <file name>: <sha256 of the upstream bytes the admin reviewed>
+# A listed file is served (or rebuilt) only when its upstream bytes have this hash; otherwise the
+# plug refuses it with MODEL_NOT_REVIEWED. Files not listed keep the default rules. Empty: nothing pinned.
+{}

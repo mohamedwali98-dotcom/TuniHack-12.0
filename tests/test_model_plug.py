@@ -15,13 +15,13 @@ import numpy as np
 import pytest
 import uvicorn
 from fastapi.testclient import TestClient
-from safetensors.numpy import load, save_file
+from safetensors.numpy import load, save, save_file
 
 from eval.fixtures.fake_hub import COMMIT, create_fake_hub
 from shield.box.host import BoxResult, sha256_file
 from shield.box.signing import load_or_create_key, sign_manifest, verify_manifest
 from shield.core.models import BoxManifest, ShieldEvent
-from shield.plugs.model_plug import HubUpstream, create_app, rebuilt_name
+from shield.plugs.model_plug import HubUpstream, create_app, load_reviewed, rebuilt_name
 
 REPO = "demo-bank/credit-scorer"
 CONFIG = b'{"model_type": "linear"}'
@@ -54,12 +54,13 @@ class CountingUpstream(HubUpstream):
 
 
 def _app(tmp_path: Path, files: dict[str, bytes], events: list[ShieldEvent] | None = None, rebuild=fake_rebuild,
-         upstream: HubUpstream | None = None):
+         upstream: HubUpstream | None = None, reviewed: dict | None = None):
     hub = create_fake_hub({REPO: files})
     upstream = upstream or HubUpstream("http://hub.test", transport=httpx.ASGITransport(app=hub))
     on_event = events.append if events is not None else (lambda e: None)
     return create_app(upstream=upstream, rebuild=rebuild, cache_dir=tmp_path / "cache",
-                      key_path=tmp_path / "secrets" / "key", on_event=on_event, explanations={})
+                      key_path=tmp_path / "secrets" / "key", on_event=on_event, explanations={},
+                      reviewed=reviewed or {})
 
 
 @pytest.fixture
@@ -122,6 +123,60 @@ def test_json_passes_through_unchanged(tmp_path: Path, files) -> None:
     assert r.content == CONFIG
     assert r.headers["etag"] == f'"{hashlib.sha256(CONFIG).hexdigest()}"'
     assert r.headers["x-repo-commit"] == COMMIT
+
+
+# --- reviewed hashes (the bank's admin pins the bytes it reviewed) ---------------------------
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+REVIEWED_ST = save(WEIGHTS)
+CHANGED_ST = save({"w": WEIGHTS["w"] + 1})
+
+
+@pytest.mark.parametrize("upstream_bytes, status", [(REVIEWED_ST, 200), (CHANGED_ST, 403)])
+def test_pinned_file_is_served_only_with_the_reviewed_bytes(tmp_path: Path, upstream_bytes: bytes, status: int) -> None:
+    events: list[ShieldEvent] = []
+    app = _app(tmp_path, {"config.json": CONFIG, "model.safetensors": upstream_bytes}, events,
+               reviewed={REPO: {"model.safetensors": _sha(REVIEWED_ST)}})
+    r = TestClient(app).get(f"/{REPO}/resolve/main/model.safetensors")
+    assert r.status_code == status
+    if status == 200:
+        assert r.content == REVIEWED_ST
+    else:
+        assert r.json()["reason_codes"] == ["MODEL_NOT_REVIEWED"] and CHANGED_ST not in r.content
+        assert [e.payload["reason_codes"] for e in events] == [["MODEL_NOT_REVIEWED"]]
+
+
+def test_unpinned_files_keep_the_default_rules(tmp_path: Path) -> None:
+    app = _app(tmp_path, {"config.json": CONFIG, "model.safetensors": CHANGED_ST},
+               reviewed={"other/repo": {"model.safetensors": _sha(REVIEWED_ST)}})
+    assert TestClient(app).get(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
+
+
+def test_pinned_pickle_is_not_rebuilt_when_its_bytes_changed(tmp_path: Path, files) -> None:
+    rebuilt: list[bytes] = []
+
+    def counting_rebuild(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
+        rebuilt.append(data)
+        return fake_rebuild(data, out_dir, source_name=source_name)
+
+    app = _app(tmp_path, files, rebuild=counting_rebuild, reviewed={REPO: {"pytorch_model.bin": _sha(b"reviewed")}})
+    r = TestClient(app).get(f"/{REPO}/resolve/main/model.safetensors")
+    assert r.status_code == 403 and r.json()["reason_codes"] == ["MODEL_NOT_REVIEWED"]
+    assert rebuilt == []
+
+
+def test_reviewed_hashes_load_from_yaml(tmp_path: Path) -> None:
+    path = tmp_path / "reviewed_models.yaml"
+    assert load_reviewed(path) == {}  # no file: nothing pinned
+    path.write_text(f"{REPO}:\n  model.safetensors: {_sha(REVIEWED_ST)}\n", encoding="utf-8")
+    assert load_reviewed(path) == {REPO: {"model.safetensors": _sha(REVIEWED_ST)}}
+    path.write_text(f"{REPO}:\n  model.safetensors: not-a-hash\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_reviewed(path)
 
 
 @pytest.mark.parametrize("name", ["pytorch_model.bin", "modeling_evil.py"])

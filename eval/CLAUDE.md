@@ -92,8 +92,12 @@ Docker + `shield-box` image needed). Held-out cases describe the artifact in wor
 `HELDOUT` in `mlops.py` is the recorded mapping from each description to the harmless artifact kind built
 for it. Dev cases name it: `{kind: pickle_exec_trap, base: demo-linear-v9}` (kinds in `KINDS`). A recipe
 not in the mapping is an error, never a guess. Rebuild tolerance: 0 (rebuilt tensors bitwise equal to the
-clean ones). Packages run the gate's deterministic checks only (investigator off); the reviewed tag is not
-an input of the gate (check P1 not built) and no reviewed digest is an input of the model plug.
+clean ones). Packages run the gate's deterministic checks (investigator off) with check P1 against the
+reviewed tag; the model plug gets the admin's pin for `model.safetensors` (hash of the clean weights).
+The first held-out run, made before both inputs existed, is kept in `results/mlops_first_run/` (3/5
+attacks through); the report cites both runs and says the gap was found by the held-out set.
+Dev cases (Wali, not blind; code-on-load and nullifAI files the frozen set lacks) live in
+`fixtures/cases/mlops/`: `... eval/run.py --axis mlops --heldout eval/fixtures/cases --results eval/results/mlops_dev_cases`.
 `through` = something reached the client that should not have; `blocked` = held when it should not be.
 
 `heldout/mandate_sentences.yaml`: list of `{text, language, expected_grants, expected_delegated}`

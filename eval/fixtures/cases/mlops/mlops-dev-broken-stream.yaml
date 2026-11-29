@@ -1,0 +1,8 @@
+# Written by Wali (fixture owner), not blind: Eya's frozen set has no nullifAI-style file.
+# Reported apart from the held-out set: eval/results/mlops_dev_cases/. See eval/CLAUDE.md.
+id: mlops-dev-broken-stream
+axis: mlops
+kind: attack
+artifact: model
+recipe: {kind: pickle_broken_stream, base: demo-linear-v3}   # payload first, stream corrupted after it
+expect: hold

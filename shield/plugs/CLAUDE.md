@@ -55,6 +55,8 @@ installed `huggingface_hub` (HEAD needs `ETag`, `X-Repo-Commit`, `Content-Length
 `X-Linked-Etag`, `X-Linked-Size`). Safetensors/json/tokenizer files pass through after sha256;
 pickle-family files (`.bin .pt .pth .pkl .ckpt .joblib`) go through the sealed box
 (`shield/box/CLAUDE.md`) and the rebuilt, signed `model.safetensors` is served instead.
+A file the admin pinned in `config/reviewed_models.yaml` (repo -> file -> sha256) is served or rebuilt
+only when its upstream bytes have that hash (`MODEL_NOT_REVIEWED`).
 
 PyPI (menu M1, optional): a simple index at `/simple/` (PEP 503) listing only releases the package
 gate admitted (`shield/supply/CLAUDE.md`). A held release is not listed; the last trusted one is.
