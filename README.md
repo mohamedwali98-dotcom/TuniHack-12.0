@@ -180,6 +180,52 @@ shield and by -0.1% with it (median of 5 repeats, worst +0.5%; stub model). `eva
 - Adaptive attacks against our own helpers are untested: the helper attack test is 5 documents on one
   model (`eval/results/helper_attack.md`).
 
+## Future work
+
+Planned, not built. Each item answers a limit above or extends the same principle (outside content
+informs, never commands; data never becomes code).
+
+### More operations covered
+
+- **Agent tool servers over MCP:** the tool plug judges MCP tool calls the same way it judges HTTP
+  ones (`shield connect` already lists MCP configs but does not switch them yet).
+- **More model formats and hubs:** rebuild or verify GGUF, ONNX and Keras files instead of refusing
+  them; mirror other model hubs than Hugging Face; check a model's signature (OpenSSF model signing)
+  when its publisher provides one.
+- **More package ecosystems:** the same source match for npm, conda and container images, and for
+  every dependency a gated package pulls in, not only the projects the admin lists.
+- **Build and data pipelines:** the same origin labels on training data and fine-tuning sets, so
+  outside data can feed a model only through a step the admin reviewed.
+- **Streaming chat answers,** with the answer rule applied as the text arrives.
+
+### Other fields than finance
+
+We plan to extend to sectors where AI systems read outside content and can act: health (patient
+portals, appointment and prescription agents), telecom and utilities (customer care agents that change
+plans or accounts), government services, insurance claims, and e-commerce. The principle and the three
+plugs do not change; each sector needs its own sensitive arguments (what an agent must never fill from
+outside content), its own contact and identifier formats for the answer rule, and its own held-out set.
+
+### A more protective layer
+
+- **Protection that does not depend on the bank's other systems:** read who owns each value from the
+  bank's records, so another customer's data is removed even when it arrives as a trusted result.
+- **A wider answer rule:** amounts, dates and account references from outside content, not only
+  contact details, and new disguises found by a red-team set the developers have not seen.
+- **Checks on the content of the source itself:** read test and data files in releases (prototype on
+  `wali/supply-test-files`) and flag code that differs from the project's usual patterns, so a
+  backdoor committed to the repository is held for review too.
+- **Weights as well as code:** compare a rebuilt model's behaviour with the reviewed one on a fixed
+  set of inputs, to catch a backdoor hidden in the weights.
+- **Hardening the shield itself:** login and roles on the dashboard, one owner key per customer
+  (bound to the bank's own customer login), lane identity signed by the bank's app, helpers run
+  locally by default, and a stronger sandbox than Docker for the rebuild box (gVisor or a micro-VM).
+- **Lower friction:** measure and reduce the holds a poisoned document causes on the customer's later
+  legitimate calls (52.9% on InjecAgent), for example by holding only the calls that touch values the
+  document could have influenced.
+- **Larger and independent evaluation:** bigger held-out sets per language, AgentDojo, and adaptive
+  attacks against our own helpers by people outside the team.
+
 ## Run it
 
 Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), Docker (for the model box and the
