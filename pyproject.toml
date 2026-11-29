@@ -18,6 +18,9 @@ dependencies = [
     "openai>=1.40",
 ]
 
+[project.scripts]
+shield = "shield.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",

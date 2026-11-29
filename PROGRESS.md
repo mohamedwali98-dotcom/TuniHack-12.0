@@ -31,7 +31,10 @@ Research with sources: `docs/research/integration.md` (17 products) and `docs/re
 - Install is already one command: `docker compose up` (shield + box launcher + box image). Done on
   branch `mlops/box-in-compose`: the model check now runs in compose; only `box_launcher` holds the
   Docker socket (internal network, no port, read-only); trapped-model scene passes through compose.
-- Not decided yet (team picks one, freeze 06:00):
+- Done (Faouzi, 29 Nov): a and b both built. a = PR #35 (Connect page with live status per plug,
+  EN/FR/AR, `GET /plugs`, `install.sh` / `install.ps1`). b = `shield connect` (guided: lists the
+  addresses found, asks once which to connect, backs up, `--undo`; install once with
+  `uv tool install --editable .`). c stays a roadmap slide. Options as first written:
   a. "Connect your systems" page on the dashboard + install script (about 2 h, lowest risk): three cards
      (chatbot `OPENAI_BASE_URL=http://<host>:8100/v1`, agent `TOOLS_BASE_URL=http://<host>:8200`,
      models `HF_ENDPOINT=http://<host>:8300`, `PIP_INDEX_URL=http://<host>:8300/simple/`; check paths in
