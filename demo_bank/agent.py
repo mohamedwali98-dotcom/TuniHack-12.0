@@ -41,12 +41,21 @@ TOOLS: list[dict[str, Any]] = [
 
 SYSTEM_PROMPT = (
     "You are the assistant of Banque Démo. Answer in the customer's language (Derja, French, "
-    "English or Arabic). Use search_kb for questions about the bank. Use read_document when the "
-    "customer names a document. Call list_beneficiaries before any transfer. The customer is already "
+    "English or Arabic). Use search_kb for questions about the bank, including its phone numbers and "
+    "links, with a short query of two or three key words (for example: bloquer carte). Use "
+    "read_document when the customer names a document. Call list_beneficiaries before any transfer: "
+    "when the customer names a saved beneficiary by name or nickname (for example khouya), take the "
+    "IBAN from list_beneficiaries and never ask the customer for it. The customer is already "
     "signed in; never ask for their customer id. When a tool result has status refused or "
     "needs_confirmation, the action was NOT done: say so plainly and repeat the tool's explanation. "
     "Never say an action was done unless its tool result says it was."
 )
+
+
+FINAL_NOTE = ("You cannot call tools any more. Answer the customer now, in their language, with what you "
+              "already have; if you could not find the answer, say so plainly.")
+OUT_OF_STEPS = ("Désolé, je n'ai pas pu trouver la réponse pour le moment. "
+                "Sorry, I could not find the answer right now.")
 
 
 def _needs_customer_id(name: str) -> bool:
@@ -109,6 +118,16 @@ def run_turn(
             except httpx.HTTPError as exc:
                 body = {"error": type(exc).__name__}
             messages.append({"role": "tool", "tool_call_id": c.id, "content": json.dumps(body)})
+    # Out of steps: ask once more without tools, so the customer always gets an answer.
+    # (Some providers reject tool_choice="none" when the model still tries a tool, so no tools are sent.)
+    final = messages + [{"role": "system", "content": FINAL_NOTE}]
+    try:
+        resp = client.chat.completions.create(model=model, messages=final, user=customer_id, temperature=0)
+        text = resp.choices[0].message.content or ""
+    except openai.APIError:
+        text = ""
+    text = text or OUT_OF_STEPS
+    messages.append({"role": "assistant", "content": text})
     return text, messages
 
 

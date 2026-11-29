@@ -987,6 +987,9 @@ function plugCount(axis) {
   for (const e of S.events) {
     const p = e.payload || {};
     if (p.sample) continue;
+    // Chatbot plug: one lane event per answered request and one budget event per refused one
+    // (its decision events are only the answers where something was removed).
+    if (axis === "rag") { if ((e.kind === "lane" || e.kind === "budget") && p.axis === "rag") n++; continue; }
     if (e.kind === "model_box" ? axis === "mlops" : e.kind === "decision" && (p.axis === "rag" || p.axis === "mlops" ? p.axis : "agent") === axis) n++;
   }
   return n;

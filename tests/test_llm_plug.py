@@ -627,3 +627,62 @@ def test_unreadable_directory_still_answers_and_marks_degraded(monkeypatch, tmp_
     assert r.status_code == 200
     lane_event = next(e for e in events if e.kind == "lane")
     assert lane_event.payload["degraded"] is True
+
+
+# --- per-lane cap on simultaneous requests (rehearsal 29 Nov: admitted flood requests queued at the model) --
+
+async def test_lane_over_its_concurrency_cap_gets_429_other_lane_still_served(monkeypatch, lanes, events,
+                                                                                upstream_requests):
+    import asyncio
+
+    install(monkeypatch, lanes, events, upstream_requests)
+    monkeypatch.setenv("SHIELD_LANE_CONCURRENCY", "1")
+    release = asyncio.Event()
+
+    async def slow(request):
+        if json.loads(request.content).get("user") == "youssef":
+            await release.wait()
+        return httpx.Response(200, json={"id": "c", "object": "chat.completion", "model": "m", "choices": [
+            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}]})
+
+    set_upstream(monkeypatch, upstream_requests, handler=slow)
+    body = lambda user: {"model": "m", "messages": [{"role": "user", "content": "x"}], "user": user}  # noqa: E731
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=llm_plug.app), base_url="http://plug") as c:
+        first = asyncio.create_task(c.post("/v1/chat/completions", json=body("youssef")))
+        for _ in range(50):  # let the first request reach the model
+            await asyncio.sleep(0.01)
+            if llm_plug._in_flight.get("youssef"):
+                break
+        second = await c.post("/v1/chat/completions", json=body("youssef"))
+        other = await c.post("/v1/chat/completions", json=body("amira"))
+        release.set()
+        assert (await first).status_code == 200
+    assert second.status_code == 429 and second.json()["error"]["type"] == "lane_busy"
+    assert other.status_code == 200
+    assert llm_plug._in_flight.get("youssef", 0) == 0  # the slot is given back
+    budget = [e for e in events if e.kind == "budget" and e.lane_id == "youssef"]
+    assert budget and budget[0].payload["kind"] == "concurrency"
+
+
+def test_concurrency_cap_zero_means_no_cap(monkeypatch, client):
+    monkeypatch.setenv("SHIELD_LANE_CONCURRENCY", "0")
+    assert llm_plug._lane_cap() is None
+    monkeypatch.setenv("SHIELD_LANE_CONCURRENCY", "not a number")
+    assert llm_plug._lane_cap() == 2
+
+
+def test_decision_latency_is_the_rule_not_the_model(monkeypatch, client, events, upstream_requests):
+    """Live check 29 Nov: the dashboard's "p95 decision" showed 2.3 s because the event carried the whole
+    request time, model answer included. latency_ms is now the answer rule; the rest is reported apart."""
+    import asyncio
+
+    async def slow(request):
+        await asyncio.sleep(0.3)
+        return httpx.Response(200, json={"id": "c", "object": "chat.completion", "model": "m", "choices": [
+            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": f"Appelez {PHONE_OUTSIDE}"}}]})
+
+    set_upstream(monkeypatch, upstream_requests, handler=slow)
+    chat(client, [{"role": "user", "content": "numero ?"}])
+    p = next(e for e in events if e.kind == "decision").payload
+    assert p["request_ms"] >= 300
+    assert p["latency_ms"] < 100 and p["latency_ms"] <= p["overhead_ms"] < p["request_ms"]
