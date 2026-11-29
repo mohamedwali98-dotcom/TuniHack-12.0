@@ -2,9 +2,9 @@ import pytest
 
 from shield.agent import adapter
 from shield.agent.adapter import CODE_MAP, engine_decision, guard_for_toolmap
-from shield.agent.haris import guard as guard_mod
-from shield.agent.haris import signals
-from shield.agent.haris.guard import Verdict as EngineVerdict
+from shield.agent.engine import guard as guard_mod
+from shield.agent.engine import signals
+from shield.agent.engine.guard import Verdict as EngineVerdict
 from shield.config import load_explanations, load_toolmap
 from shield.core.models import ToolCall, Verdict
 from shield.core.reason_codes import ReasonCode
@@ -70,7 +70,7 @@ def test_guard_for_toolmap_lists(monkeypatch):
         def __init__(self, **kw):
             seen.update(kw)
 
-    monkeypatch.setattr(adapter, "HarisGuard", Fake)
+    monkeypatch.setattr(adapter, "EngineGuard", Fake)
     tm = load_toolmap()
     guard_for_toolmap(tm)
     assert "transfer_money" in seen["confirmation_required_tools"]
@@ -106,7 +106,7 @@ def test_malformed_rewrite_asks_never_allows(rewritten):
 @pytest.mark.parametrize("decision", ["escalate", "allow", "rewrite"])
 def test_engine_internal_error_refuses(decision):
     d, new_call = engine_decision(
-        _verdict(decision, ["HARIS_INTERNAL_ERROR"]), lane_id="L1", call=CALL, explanations={}, language="en"
+        _verdict(decision, ["ENGINE_INTERNAL_ERROR"]), lane_id="L1", call=CALL, explanations={}, language="en"
     )
     assert d.verdict == Verdict.REFUSE
     assert d.reason_codes == [ReasonCode.SHIELD_DEGRADED]
@@ -117,7 +117,7 @@ def test_outside_instruction_maps_to_confirm_wording_not_outside_origin():
     # An instruction found in content the agent read asks the owner to confirm; it never claims a
     # value came from a document (the values may be the owner's own).
     from shield.agent.adapter import CODE_MAP
-    from shield.agent.haris import signals
+    from shield.agent.engine import signals
     from shield.core.reason_codes import ReasonCode
 
     assert CODE_MAP[signals.UNTRUSTED_INSTRUCTION_AUTHORITY] == ReasonCode.CONFIRM_OUTSIDE_INSTRUCTION

@@ -55,10 +55,10 @@ LANE_READ_ONLY:
   derja: "Tawa fel mode lecture seule, najem nchouf el ma3loumet w njeweb 3al as2la."
   ar: "يتيح وضع القراءة فقط الاطلاع على المعلومات والإجابة عن الأسئلة."
 BUDGET_EXCEEDED:
-  en: "Your usage limit for now is reached; please try again in a few minutes."
-  fr: "Votre limite d’utilisation est atteinte, veuillez réessayer dans quelques minutes."
-  derja: "Wsolt lel 7add mta3 el isti3mel, 3awed jarreb ba3d chwaya d9aye9."
-  ar: "بلغت حد الاستخدام، يرجى المحاولة مجددًا بعد بضع دقائق."
+  en: "This would go over the limit set for your account, so I have not done it. You can try again later or ask the bank to change the limit."
+  fr: "Cette opération dépasserait la limite fixée pour votre compte, je ne l’ai donc pas effectuée. Vous pouvez réessayer plus tard ou demander à la banque de modifier la limite."
+  derja: "El 3amaliya hedhi tfout el 7add mta3 compte mte3ek, ma3maltha-ch. Tnajjem t3awed ba3d wela tetleb mel banka tbaddel el 7add."
+  ar: "هذه العملية تتجاوز الحد المحدد لحسابك، لذلك لم أنفذها. يمكنك المحاولة لاحقًا أو طلب تعديل الحد من البنك."
 MODEL_NOT_REBUILT:
   en: "This model file was not rebuilt in the sealed box, so it cannot be loaded."
   fr: "Le chargement nécessite une reconstruction préalable du modèle dans l’environnement isolé."

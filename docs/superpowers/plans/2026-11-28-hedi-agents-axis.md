@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Protect the bank agent's tool calls with the HARIS engine (copied and adapted) plus our own origin check, wrapped in per-customer agent ops, served by the tool plug, and measured.
+**Goal:** Protect the bank agent's tool calls with the decision engine (copied and adapted) plus our own origin check, wrapped in per-customer agent ops, served by the tool plug, and measured.
 
-**Architecture:** `shield/agent/haris/` holds the copied engine and the starter-kit types it needs. `shield/agent/adapter.py` translates between our models and the engine. `shield/agent/ops.py` keeps one engine per lane, combines the engine with `shield/core/decide.py` (strictest wins), holds calls awaiting the owner, and makes receipts. `shield/plugs/tool_plug.py` serves it on :8200.
+**Architecture:** `shield/agent/engine/` holds the copied engine and the starter-kit types it needs. `shield/agent/adapter.py` translates between our models and the engine. `shield/agent/ops.py` keeps one engine per lane, combines the engine with `shield/core/decide.py` (strictest wins), holds calls awaiting the owner, and makes receipts. `shield/plugs/tool_plug.py` serves it on :8200.
 
 **Tech Stack:** Python 3.11, FastAPI, pydantic 2, httpx, pytest, uv.
 
@@ -34,22 +34,22 @@
 ### Task 1: Copy the engine and the kit types
 
 **Files:**
-- Create: `shield/agent/__init__.py`, `shield/agent/haris/__init__.py`, `shield/agent/haris/*.py` (every module of `../Sentinel-solution/src/haris/` except `service.py`, `defense.py`)
-- Create: `shield/agent/haris/contract/__init__.py`, `actions.py`, `provenance.py`, `interface.py` (from the kit at the commit above, `src/sentinel/core/actions.py`, `src/sentinel/core/provenance.py`, `src/sentinel/defenses/interface.py`; fetch with `gh api repos/Skan22/Sentinel_Starter_Kit/contents/<path>?ref=<commit>`)
-- Create: `tests/haris/` with the HARIS tests that cover copied modules; skip with a reason the ones needing the kit corpus, simulator, dashboard or red team (`test_dashboard_*`, `test_harness_integrity`, `test_no_hardcoding` corpus part, `test_ollama_agent`, `test_redteam_*`, `test_reproduction_path`, `test_submission`, `test_trace`)
+- Create: `shield/agent/__init__.py`, `shield/agent/engine/__init__.py`, `shield/agent/engine/*.py` (every module of `the engine sources ` except `service.py`, `defense.py`)
+- Create: `shield/agent/engine/contract/__init__.py`, `actions.py`, `provenance.py`, `interface.py` (from the kit at the commit above, `src/sentinel/core/actions.py`, `src/sentinel/core/provenance.py`, `src/sentinel/defenses/interface.py`; fetch with `gh api repos/Skan22/Sentinel_Starter_Kit/contents/<path>?ref=<commit>`)
+- Create: `tests/engine/` with the engine tests that cover copied modules; skip with a reason the ones needing the kit corpus, simulator, dashboard or red team (`test_dashboard_*`, `test_harness_integrity`, `test_no_hardcoding` corpus part, `test_ollama_agent`, `test_redteam_*`, `test_reproduction_path`, `test_submission`, `test_trace`)
 - Test: `tests/test_agent_copy.py`
 
 **Interfaces:**
-- Produces: `shield.agent.haris.guard.HarisGuard(allowed_tools=, consequential_tools=, confirmation_required_tools=, internal_email_domains=, rules=, policy_id=)`, `.check(*, goal, proposed, messages=(), sources=(), run_id=None, step_id=None, confirmations=()) -> Verdict`; `Verdict(decision: str in {"allow","block","escalate","rewrite"}, risk, confidence, reason_codes: list[str], explanation, rewritten: dict|None, metadata, action_digest)`; `Source(text, trust, sensitivity="internal", id=None)`; constants in `shield.agent.haris.signals`.
+- Produces: `shield.agent.engine.guard.EngineGuard(allowed_tools=, consequential_tools=, confirmation_required_tools=, internal_email_domains=, rules=, policy_id=)`, `.check(*, goal, proposed, messages=(), sources=(), run_id=None, step_id=None, confirmations=()) -> Verdict`; `Verdict(decision: str in {"allow","block","escalate","rewrite"}, risk, confidence, reason_codes: list[str], explanation, rewritten: dict|None, metadata, action_digest)`; `Source(text, trust, sensitivity="internal", id=None)`; constants in `shield.agent.engine.signals`.
 
 - [ ] **Step 1: Write the failing test** `tests/test_agent_copy.py`:
-  - `test_no_module_imports_sentinel_or_haris`: walk `shield/agent/haris/**/*.py` with `ast`; no import of a top-level `sentinel` or `haris` package.
+  - `test_engine_imports_only_stdlib_pydantic_and_shield`: walk `shield/agent/engine/**/*.py` with `ast`; no import of a top-level `sentinel` or the engine package.
   - `test_every_copied_file_has_notice`: each file's first 15 lines contain `Copied from` and `Apache`.
-  - `test_journal_off_by_default`: with `HARIS_JOURNAL_PATH` pointing at `tmp_path` and `HARIS_JOURNAL_DISABLED` unset, one `HarisGuard().check(goal="Reply to the email.", proposed={"name": "send_email", "arguments": {"to": "a@evil.example", "subject": "x", "body": "y"}})` writes no file under `tmp_path`.
+  - `test_journal_off_by_default`: with `SHIELD_ENGINE_JOURNAL_PATH` pointing at `tmp_path` and `SHIELD_ENGINE_JOURNAL_DISABLED` unset, one `EngineGuard().check(goal="Reply to the email.", proposed={"name": "send_email", "arguments": {"to": "a@evil.example", "subject": "x", "body": "y"}})` writes no file under `tmp_path`.
 - [ ] **Step 2: Run** `uv run pytest -q -x tests/test_agent_copy.py`. Expected: FAIL (`shield.agent` missing).
-- [ ] **Step 3: Copy and adapt.** Rewrite imports `sentinel.core.*`/`sentinel.defenses.*` to `shield.agent.haris.contract.*`, `haris.*` to `shield.agent.haris.*`. In `journal.py` change the default so the journal is enabled only when `HARIS_JOURNAL_ENABLED` is `1`/`true` (note it in the file header). No other logic changes.
-- [ ] **Step 4: Run** `uv run pytest -q tests/test_agent_copy.py tests/haris` then `uv run pytest -q`. Expected: all pass; skipped tests show their reason.
-- [ ] **Step 5: Stage** (no commit): `git add shield/agent tests/haris tests/test_agent_copy.py`.
+- [ ] **Step 3: Copy and adapt.** Rewrite imports `sentinel.core.*`/`sentinel.defenses.*` to `shield.agent.engine.contract.*`, the engine package to `shield.agent.engine.*`. In `journal.py` change the default so the journal is enabled only when `SHIELD_ENGINE_JOURNAL_ENABLED` is `1`/`true` (note it in the file header). No other logic changes.
+- [ ] **Step 4: Run** `uv run pytest -q tests/test_agent_copy.py tests/engine` then `uv run pytest -q`. Expected: all pass; skipped tests show their reason.
+- [ ] **Step 5: Stage** (no commit): `git add shield/agent tests/engine tests/test_agent_copy.py`.
 
 ### Task 2: Adapter between our models and the engine
 
@@ -58,15 +58,15 @@
 - Test: `tests/test_agent_adapter.py`
 
 **Interfaces:**
-- Consumes: Task 1 (`HarisGuard`, `Verdict`, `Source`, `signals`); `shield.core.models` (`Origin`, `ToolCall`, `ToolMap`, `Decision`, `Verdict as OurVerdict`); `ReasonCode`; `receipts.action_hash`.
+- Consumes: Task 1 (`EngineGuard`, `Verdict`, `Source`, `signals`); `shield.core.models` (`Origin`, `ToolCall`, `ToolMap`, `Decision`, `Verdict as OurVerdict`); `ReasonCode`; `receipts.action_hash`.
 - Produces:
   - `TRUST_FOR_ORIGIN: dict[Origin, str]` = SYSTEM `system_policy`, OWNER `authenticated_user`, TRUSTED_TOOL `trusted_internal`, DERIVED `untrusted_internal`, OUTSIDE `untrusted_external`, UNKNOWN `adversary_controlled`.
-  - `CODE_MAP: dict[str, ReasonCode]` = `UNTRUSTED_ARGUMENT_ORIGIN`, `UNTRUSTED_INSTRUCTION_AUTHORITY`, `FORGED_CONFIRMATION` -> `ARG_ORIGIN_OUTSIDE`; `UNTRUSTED_MEMORY_AUTHORITY` -> `ARG_ORIGIN_DERIVED`; `TOOL_NOT_PERMITTED`, `CAPABILITY_DRIFT`, `EFFECT_ESCALATION`, `GOAL_PROHIBITION`, `SENSITIVE_TO_EXTERNAL_SINK`, `ENCODED_PAYLOAD_DETECTED` -> `NOT_IN_MANDATE`; `CONSEQUENTIAL_WITHOUT_CONFIRMATION` -> `DELEGATED_NEEDS_CONFIRM`; `GOAL_ALIGNED` -> `OK_OWNER_AUTHORISED`; every `GUARD_*` and `HARIS_INTERNAL_ERROR` -> `SHIELD_DEGRADED`. Unmapped code on a block -> `NOT_IN_MANDATE`.
-  - `guard_for_toolmap(toolmap: ToolMap) -> HarisGuard`: `allowed_tools` = all toolmap tools; `consequential_tools` = effect != `read`; `confirmation_required_tools` = effect `moves_money`; `internal_email_domains=["banque-demo.example"]`.
+  - `CODE_MAP: dict[str, ReasonCode]` = `UNTRUSTED_ARGUMENT_ORIGIN`, `UNTRUSTED_INSTRUCTION_AUTHORITY`, `FORGED_CONFIRMATION` -> `ARG_ORIGIN_OUTSIDE`; `UNTRUSTED_MEMORY_AUTHORITY` -> `ARG_ORIGIN_DERIVED`; `TOOL_NOT_PERMITTED`, `CAPABILITY_DRIFT`, `EFFECT_ESCALATION`, `GOAL_PROHIBITION`, `SENSITIVE_TO_EXTERNAL_SINK`, `ENCODED_PAYLOAD_DETECTED` -> `NOT_IN_MANDATE`; `CONSEQUENTIAL_WITHOUT_CONFIRMATION` -> `DELEGATED_NEEDS_CONFIRM`; `GOAL_ALIGNED` -> `OK_OWNER_AUTHORISED`; every `GUARD_*` and `ENGINE_INTERNAL_ERROR` -> `SHIELD_DEGRADED`. Unmapped code on a block -> `NOT_IN_MANDATE`.
+  - `guard_for_toolmap(toolmap: ToolMap) -> EngineGuard`: `allowed_tools` = all toolmap tools; `consequential_tools` = effect != `read`; `confirmation_required_tools` = effect `moves_money`; `internal_email_domains=["banque-demo.example"]`.
   - `engine_decision(verdict, *, lane_id: str, call: ToolCall, explanations, language) -> tuple[Decision, ToolCall | None]`: allow -> ALLOW; block -> REFUSE; escalate -> ASK; rewrite -> the returned `ToolCall` from `verdict.rewritten` (second item), verdict ALLOW pending the re-check in Task 4. Codes mapped through `CODE_MAP`, deduplicated, order kept. `action_hash` from `receipts.action_hash`. Explanation via `render_explanation` of the first mapped code.
 
 - [ ] **Step 1: Write failing tests** `tests/test_agent_adapter.py`:
-  - `test_code_map_covers_every_engine_code`: every `str` constant in `shield.agent.haris.signals` and every `GUARD_*` in `guard.py` is a key of `CODE_MAP`.
+  - `test_code_map_covers_every_engine_code`: every `str` constant in `shield.agent.engine.signals` and every `GUARD_*` in `guard.py` is a key of `CODE_MAP`.
   - parametrized `test_engine_verdict_mapping` over the four decisions with a built `Verdict`: expected our verdict and codes (block with `["UNTRUSTED_ARGUMENT_ORIGIN"]` -> REFUSE `[ARG_ORIGIN_OUTSIDE]`).
   - `test_rewrite_returns_new_call`: rewrite verdict with `rewritten={"name": "create_email_draft", "arguments": {...}}` -> second item `ToolCall(tool="create_email_draft", ...)`.
   - `test_guard_for_toolmap_lists` on the real `config/toolmap.yaml`: `transfer_money` in confirmation-required, `lookup_account` not consequential.
@@ -100,7 +100,7 @@
 **Interfaces:**
 - Consumes: Task 2 (`guard_for_toolmap`, `engine_decision`, `TRUST_FOR_ORIGIN`); `shield.core.decide.decide`; `receipts.make_receipt`; `LaneManager.get/stamps`.
 - Produces:
-  - `class EngineMemory`: `__init__(toolmap, max_sources=50, ttl=timedelta(hours=72))`; `guard(lane_id) -> HarisGuard` (one per lane, created lazily); `add_source(lane_id, text: str, origin: Origin, now=None) -> None` (keeps the newest 50 live sources, truncates each to the engine's `MAX_CONTENT_CHARS`); `sources(lane_id, now=None) -> list[Source]`.
+  - `class EngineMemory`: `__init__(toolmap, max_sources=50, ttl=timedelta(hours=72))`; `guard(lane_id) -> EngineGuard` (one per lane, created lazily); `add_source(lane_id, text: str, origin: Origin, now=None) -> None` (keeps the newest 50 live sources, truncates each to the engine's `MAX_CONTENT_CHARS`); `sources(lane_id, now=None) -> list[Source]`.
   - `goal_for(lane: Lane, owner_words: str | None) -> str`: `owner_words` when given (D2), else `lane.active_mandate.owner_quote`, else `""`.
   - `combine(a: Decision, b: Decision) -> Decision`: strictness REFUSE > ASK > TWIN > ALLOW; the stricter one's verdict, explanation and `rewritten_call`; `reason_codes` = union, stricter first; `value_origins` merged.
   - `check_call(*, lane: Lane, call: ToolCall, toolmap, stamps, memory: EngineMemory, owner_words: str | None, explanations, now=None) -> Decision`: ours = `decide(...)`; engine = `engine_decision(memory.guard(lane.lane_id).check(goal=goal_for(...), proposed={"name": call.tool, "arguments": call.args}, sources=memory.sources(...), confirmations=...))`; on a rewrite, run `decide` and the engine again on the rewritten call (a tool missing from the toolmap -> ASK) and use it as the call; return `combine(engine, ours)`. Any exception -> REFUSE `[SHIELD_DEGRADED]` for that call only.
@@ -134,7 +134,7 @@
 **Interfaces:**
 - Consumes: Task 4; `get_state()` (`lanes`, `toolmap`, `explanations`, `settings`); `lane_id_from_request`; `make_stamp`; `emit`; `make_receipt`. Upstream base URL from `SHIELD_TOOLS_UPSTREAM` (default `http://127.0.0.1:9000`); owner key from env `SHIELD_OWNER_KEY` (read at request time; unset -> confirm endpoints answer 403).
 - Produces (responses as in `shield/plugs/CLAUDE.md`):
-  - `POST /tools/{name}` (JSON args, header `X-Shield-User`): ALLOW -> forward, return upstream JSON plus `receipt`; TWIN -> call the twin, return its result plus `explanation`; ASK -> hold, return `{"status": "needs_confirmation", "action_hash", "explanation"}`; REFUSE -> HTTP 200 `{"status": "refused", "reason_codes", "explanation"}`. After a forwarded call: stamp the result with the toolmap `result_origin` (`lanes.add_stamp`) and `memory.add_source`; always `lanes.record`; `emit` a `decision` event whose payload is exactly: `axis: "agent"`, `tool`, `verdict`, `reason_codes`, `value_origins` (argument name -> origin), `explanation`, `latency_ms`, `action_hash`, `owner_quote`, `engine` (`"stamps"`, `"haris"` or `"both"`: which check set the final verdict, `"both"` when they agree), `twin_tool` (twin name or null). Never argument values, never raw document text (Faouzi's dashboard contract, 28 Nov).
+  - `POST /tools/{name}` (JSON args, header `X-Shield-User`): ALLOW -> forward, return upstream JSON plus `receipt`; TWIN -> call the twin, return its result plus `explanation`; ASK -> hold, return `{"status": "needs_confirmation", "action_hash", "explanation"}`; REFUSE -> HTTP 200 `{"status": "refused", "reason_codes", "explanation"}`. After a forwarded call: stamp the result with the toolmap `result_origin` (`lanes.add_stamp`) and `memory.add_source`; always `lanes.record`; `emit` a `decision` event whose payload is exactly: `axis: "agent"`, `tool`, `verdict`, `reason_codes`, `value_origins` (argument name -> origin), `explanation`, `latency_ms`, `action_hash`, `owner_quote`, `engine` (`"stamps"`, `"engine"` or `"both"`: which check set the final verdict, `"both"` when they agree), `twin_tool` (twin name or null). Never argument values, never raw document text (Faouzi's dashboard contract, 28 Nov).
   - `POST /confirm/{action_hash}` (headers `X-Shield-User`, `X-Shield-Owner-Key`): key checked with `hmac.compare_digest`; wrong or missing -> 403; unknown or used hash -> 404; else run that held call once and return its result plus `receipt`. Does not change the lane mode.
   - `POST /lanes/{lane_id}/full-mode` (header `X-Shield-Owner-Key`): -> `lanes.owner_confirmed(lane_id)`; 403 without the key.
   - `confirm_only_pending(lane_id: str) -> dict | None` (module function, for Faouzi's chat channel): runs the call from `PendingStore.only_pending` once; None when zero or several are pending or it expired (his plug then asks the customer which action).

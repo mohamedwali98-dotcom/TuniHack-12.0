@@ -13,8 +13,7 @@ Owner: **Faouzi**. Spec: `docs/SPEC.md` §7.8, §9, `docs/PRODUCT.md`. Port 8400
 
 ## Design
 
-`static/index.html` keeps the structure of the HARIS trace viewer (`../Sentinel-hardening/dashboard/static/index.html`,
-IndabaX 2026): collapsible sidebar, trace graph (one node per step, origin note left, decision
+`static/index.html` layout: collapsible sidebar, trace graph (one node per step, origin note left, decision
 card right), inspector that detaches into a movable window. The look is a bank statement and a
 teller's stamp: light "statement" theme by default (projector), dark "night" toggle; Bahnschrift
 for headings and figures, Segoe UI for text, monospace only for code and raw JSON; the verdict

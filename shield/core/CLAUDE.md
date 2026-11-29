@@ -73,21 +73,16 @@ Free-text arguments (`send_email.body`): trace the values found by `extract_valu
 argument takes the lowest origin among them; no values found → OWNER only if the mandate grants
 the tool, otherwise UNKNOWN. Write this choice into a test.
 
-## Normalisation (port from HARIS)
+## Normalisation
 
-HARIS repo: clone it next to this one, read-only reference, never imported:
-`git clone https://github.com/Faouzi-Blibech/Sentinel-solution ../Sentinel-solution`
-(paths below are inside that clone). Copy the code you need into `shield/core/`.
+The decision engine in `shield/agent/engine/` already solves the same problems; reuse its approach:
 
-| Need | HARIS source |
+| Need | Engine source |
 |---|---|
-| Unicode/hidden-char cleanup | `src/haris/encodings.py` `normalize()` |
-| value extraction (IBAN, email, ...) | `src/haris/secrets.py` `extract_tainted_values()`, `_is_identifier_like()` |
-| recipients / destinations from args | `src/haris/dataflow.py` `_recipients()`, `_destinations()` |
-| redaction for drafts (maybe) | `src/haris/rewrite.py` |
-
-Port only what the stubs need. Note in each ported function's docstring: "ported from HARIS <file>".
-The README must list which parts are reused (fill the HARIS table in `PROGRESS.md` from your docstrings).
+| Unicode/hidden-char cleanup | `encodings.py` `normalize()` |
+| value extraction (IBAN, email, ...) | `secrets.py` `extract_tainted_values()`, `_is_identifier_like()` |
+| recipients / destinations from args | `dataflow.py` `_recipients()`, `_destinations()` |
+| redaction for drafts (maybe) | `rewrite.py` |
 
 Tunisian specifics: IBAN `TN59` + 20 digits; RIB is those 20 digits; Arabic-Indic digits
 (٠١٢٣٤٥٦٧٨٩) map to 0-9; amounts like "2.000 DT", "2000 dinars", "300dt", "300 د.ت". SPEC says

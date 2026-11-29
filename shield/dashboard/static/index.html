@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>shield, Banque Démo</title>
 <style>
-/* Structure ported from the HARIS trace viewer (IndabaX Tunisia 2026): sidebar, trace graph,
+/* Structure: sidebar, trace graph,
    inspector that detaches into a window. Look: a bank statement and a teller's stamp. */
 :root, [data-theme="statement"] {
   --display: "Bahnschrift", "DIN Alternate", "DIN 2014", "Segoe UI", sans-serif;
@@ -772,7 +772,7 @@ function tabBox(s) {
 }
 const tabRaw = s => h("pre", { class: "raw" }, JSON.stringify(s.raw, null, 2));
 
-// ------------------------------------------------------------------ inspector window (from HARIS)
+// ------------------------------------------------------------------ inspector window
 const MIN_W = 380, MIN_H = 280;
 const dockWidth = () => Math.min(780, Math.max(540, innerWidth * 0.40));
 function clampWin(r) {
