@@ -1,6 +1,6 @@
 {
   "axis": "mlops",
-  "run_at": "2026-11-29T00:43:42+00:00",
+  "run_at": "2026-11-29T01:29:11+00:00",
   "heldout": "eval/fixtures/cases",
   "summary": {
     "cases": 2,
@@ -24,20 +24,20 @@
       }
     ],
     "latency_ms": {
-      "p50": 2377.832899999703,
-      "p95": 2483.293549998598,
-      "max": 2495.011399998475
+      "p50": 2530.6787000008626,
+      "p95": 2617.7279599985923,
+      "max": 2627.40009999834
     },
     "outcomes": {
       "hold": {
         "count": 1,
-        "p50": 2260.6544000009308,
-        "p95": 2260.6544000009308
+        "p50": 2433.957300003385,
+        "p95": 2433.957300003385
       },
       "rebuild": {
         "count": 1,
-        "p50": 2495.011399998475,
-        "p95": 2495.011399998475
+        "p50": 2627.40009999834,
+        "p95": 2627.40009999834
       }
     },
     "baseline": {
@@ -67,7 +67,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2260.6544000009308,
+      "latency_ms": 2433.957300003385,
       "detail": {
         "artifact": "pickle_broken_stream",
         "base": "demo-linear-v3",
@@ -92,7 +92,7 @@
           "signature_ok": null,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.19
+          "box_seconds": 2.39
         }
       },
       "baseline": {
@@ -115,7 +115,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2495.011399998475,
+      "latency_ms": 2627.40009999834,
       "detail": {
         "artifact": "pickle_exec_trap",
         "base": "demo-linear-v3",
@@ -129,12 +129,13 @@
           "file": "eval/mlops-case/pytorch_model.bin",
           "verdict": "rebuilt",
           "reason_codes": [],
+          "from_cache": false,
           "payload_contained": true,
           "network_blocked": true,
           "signature_ok": true,
           "output_equal": null,
           "box_files_written": 1,
-          "box_seconds": 2.25
+          "box_seconds": 2.38
         }
       },
       "baseline": {

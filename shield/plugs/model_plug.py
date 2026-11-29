@@ -179,6 +179,7 @@ class ModelPlug:
         self._locks: dict[str, asyncio.Lock] = {}
         self._box_slots = asyncio.Semaphore(1)  # one sealed box at a time (each may use 2 CPUs, 6 GB)
         self._sources: dict[tuple[str, str, str], str] = {}  # (repo, commit, file) -> source sha256
+        self._shown: set[str] = set()  # source sha256 of rebuilds the dashboard was told about by this process
 
     @property
     def upstream(self) -> HubUpstream:
@@ -222,10 +223,12 @@ class ModelPlug:
             **_box_evidence(result, signature_ok)}))
         return self.refuse(403, code, **extra)
 
-    def _rebuilt_event(self, file: str, result: BoxResult, signature_ok: bool) -> None:
+    def _rebuilt_event(self, file: str, src_sha: str, result: BoxResult | None, signature_ok: bool) -> None:
+        """result=None: rebuilt by an earlier run of the shield and served from the disk cache."""
+        self._shown.add(src_sha)
         self._on_event(ShieldEvent(kind="model_box", at=datetime.now(timezone.utc), payload={
             "axis": "mlops", "file": file[:200], "verdict": "rebuilt", "reason_codes": [],
-            **_box_evidence(result, signature_ok)}))
+            "from_cache": result is None, **_box_evidence(result, signature_ok)}))
 
     async def info(self, repo_id: str, revision: str) -> dict:
         info = await self.upstream.info(repo_id, revision)
@@ -272,6 +275,8 @@ class ModelPlug:
         served = await asyncio.to_thread(self._verified, self._cache / src_sha, src_sha)
         if served is None:
             return self.refused(file, ReasonCode.MODEL_SIGNATURE_INVALID, signature_ok=False)
+        if src_sha not in self._shown:  # rebuilt before a restart: show it once, after its signature passed
+            self._rebuilt_event(file, src_sha, None, True)
         return await _file(served, commit, head)
 
     async def _rebuild_once(self, data: bytes, src_sha: str, file: str, source: str) -> Response | None:
@@ -293,7 +298,7 @@ class ModelPlug:
                 shutil.rmtree(staging, ignore_errors=True)
                 if not (entry / "manifest.json").exists():
                     raise
-            self._rebuilt_event(file, result, verify_manifest(signed, self.key.public_key()))
+            self._rebuilt_event(file, src_sha, result, verify_manifest(signed, self.key.public_key()))
         return None
 
     def _verified(self, entry: Path, src_sha: str) -> bytes | None:
