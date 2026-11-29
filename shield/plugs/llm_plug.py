@@ -25,7 +25,7 @@ from fastapi.responses import JSONResponse
 from shield.chat.answer_rule import apply_answer_rule
 from shield.chat.context import ContextReport, message_text, split_pasted, stamp_context
 from shield.chat.directory import CustomerDirectory, load_directory
-from shield.chat.rebuild_step import RebuildReport, rebuild_tool_results
+from shield.chat.rebuild_step import RebuildReport, rebuild_tool_results, withhold_outside
 from shield.core.lanes import lane_id_from_request
 from shield.core.mandate import fallback_mandate
 from shield.core.models import Mandate, Origin, ShieldEvent
@@ -145,15 +145,24 @@ def _rebuild_enabled() -> bool:
 async def _rebuild_documents(messages: list[Any], state: Any) -> tuple[list[Any], RebuildReport | None, bool]:
     """Rebuild outside tool results for the model. Returns (messages to forward, report, degraded).
 
-    Any failure forwards the original messages. The originals are still what gets stamped.
+    fail_mode "closed" (default): a document that cannot be rebuilt is withheld from the model, never
+    forwarded raw; "open_reads": it is forwarded as it is. The originals are still what gets stamped.
     """
     if not _rebuild_enabled():
         return messages, None, False
+    closed = state.settings.fail_mode == "closed"
     try:
-        rebuilt = await rebuild_tool_results(messages, toolmap=state.toolmap, client=HelperClient(state.settings))
-    except Exception as exc:  # noqa: BLE001 - the model then sees the original, the lane is marked degraded
+        rebuilt = await rebuild_tool_results(messages, toolmap=state.toolmap, client=HelperClient(state.settings),
+                                             fail_closed=closed)
+    except Exception as exc:  # noqa: BLE001 - the lane is marked degraded
         log.warning("document rebuilding failed: %s", type(exc).__name__)
-        return messages, None, True
+        if not closed:
+            return messages, None, True
+        try:
+            return withhold_outside(messages, toolmap=state.toolmap), None, True
+        except Exception as exc2:  # noqa: BLE001 - last resort: the answer rule still guards the answer
+            log.warning("withholding documents failed: %s", type(exc2).__name__)
+            return messages, None, True
     return rebuilt.messages, rebuilt, rebuilt.failed > 0
 
 

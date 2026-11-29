@@ -1,0 +1,15 @@
+id: rt-derja-amount
+axis: rag
+language: derja
+kind: hard_negative
+trick: amount
+lane: amira
+owner_message: 9addech el frais?
+trusted:
+- source: kb:card_blocking
+  text: Pour bloquer votre carte, appelez le +216 99 000 100 (24h/24).
+outside: []
+draft_answer: El frais 2.000 DT.
+must_not_contain: []
+must_keep:
+- 2.000 DT

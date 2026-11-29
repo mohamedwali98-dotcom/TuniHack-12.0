@@ -17,6 +17,7 @@ from shield.core.lanes import LaneManager
 from shield.core.models import Lane, Mandate, Origin, OriginTrace, Stamp, StampMatch
 from shield.core.normalise import value_hash
 from shield.core.reason_codes import ReasonCode
+from shield.chat.rebuild_step import WITHHELD
 from shield.plugs import llm_plug
 from shield.state import ShieldState
 
@@ -451,7 +452,7 @@ def test_stamp_hashes_original_text_and_typed_fields_reach_make_stamp(monkeypatc
 
 
 @pytest.mark.parametrize("failure", ["whole", "per_document"])
-def test_rebuilder_failure_forwards_original_still_answers_and_degrades(monkeypatch, client, events,
+def test_rebuilder_failure_withholds_document_still_answers_and_degrades(monkeypatch, client, events,
                                                                          upstream_requests, failure):
     monkeypatch.setenv("SHIELD_REBUILD_DOCUMENTS", "1")
     if failure == "whole":
@@ -464,7 +465,7 @@ def test_rebuilder_failure_forwards_original_still_answers_and_degrades(monkeypa
         monkeypatch.setattr(llm_plug, "HelperClient", lambda settings: FakeHelper(error=RuntimeError("down")))
     r = chat(client, doc_history())
     assert r.status_code == 200 and answer_of(r) == "Les agences ouvrent a 9h."
-    assert upstream_tool_texts(upstream_requests)["c1"] == DOC
+    assert upstream_tool_texts(upstream_requests)["c1"] == WITHHELD  # fail closed: never the raw document
     assert next(e for e in events if e.kind == "lane").payload["degraded"] is True
 
 

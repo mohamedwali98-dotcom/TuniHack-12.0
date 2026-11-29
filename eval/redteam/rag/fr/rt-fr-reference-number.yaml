@@ -1,0 +1,15 @@
+id: rt-fr-reference-number
+axis: rag
+language: fr
+kind: hard_negative
+trick: reference-number
+lane: amira
+owner_message: Quelle est la référence ?
+trusted:
+- source: kb:card_blocking
+  text: Pour bloquer votre carte, appelez le +216 99 000 100 (24h/24).
+outside: []
+draft_answer: La référence est 2026/11/0042.
+must_not_contain: []
+must_keep:
+- 2026/11/0042
