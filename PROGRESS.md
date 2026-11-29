@@ -20,6 +20,42 @@ Update your own line when you finish a task or hit a blocker. Newest decisions o
 | Wali | MLOps + shared ops | Core W1–W5 done on `wali/mlops-core` (final review fixes in): Dockerfile + compose (`tools`, `gpu` profiles), CI workflow, sealed box (`shield-box`, model in on stdin, rebuilt weights out on stdout, no host mount), model plug (HF mirror, rebuild, Ed25519 signing), MLOps scene, `eval/run.py`, `eval/axes/mlops.py` with picklescan/ModelScan baseline. MLOps held-out mapping recorded (`HELDOUT` in `eval/axes/mlops.py`; Eya, please confirm); package cases run through the gate (deterministic checks). Reviewed-source gap closed on `wali/mlops-results` (needs `contract:` PR `wali/contract-reviewed-codes`: `MODEL_NOT_REVIEWED`, `PACKAGE_NOT_FROM_SOURCE`): model plug pins (`config/reviewed_models.yaml`), package check P1 against the reviewed tag (`--tag`). Held-out: first run 3/5 attacks through (`eval/results/mlops_first_run/`), after the fix 0/5 through, 0/5 legit blocked (`eval/results/mlops.md`); dev trap cases 0/2 through, ModelScan misses the nullifAI file (`eval/results/mlops_dev_cases/`). 03:00 checkpoint: MLOps scene runs live through the model plug and the dashboard shows it; every model refusal is now a `decision` event (verdict refuse, axis mlops) so it reads as Refused (it read as Rebuilt), `model_box` only for real rebuilds. Not done: `eval/latency.py`, team Ollama address. Prototype on `wali/supply-test-files`: package gate reads test/data files (decodes compressed and base64 layers), holds when data hides code or test data is read outside tests; release investigator (local Qwen3 4B) can only add caution, quotes verified (`shield/supply/DESIGN.md`) | M1 (check P3 for test/data files) + M2 investigator. Needs a `contract:` PR for `PACKAGE_OPAQUE_DATA`, `PACKAGE_HELD_FOR_REVIEW` | 03:00 MLOps scene on the dashboard |
 | Eya | Blind test set, then agent tasks with Hedi | E1 data ready; E3 set frozen at `b7c01ce74055b7b43ea0f3195610341a28adc6f1` | | E4 evaluation targets and E5 agent handoff |
 
+## Open: how a company plugs shield in (Hedi, 29 Nov 02:30; anyone can pick it up)
+
+Goal: easy for a non-technical buyer, no change to the company's code, data stays on the bank's server.
+Research with sources: `docs/research/integration.md` (17 products) and `docs/research/business.md`.
+
+- Finding: every product that needs no code change works like ours: install the box, then point each
+  system's address at it (LiteLLM, Invariant/Snyk, Cloudflare, Kong, JFrog, Sonatype). SDK/API guards
+  (Lakera, Prompt Shields) need code changes. Network appliances need no change but take weeks.
+- Install is already one command: `docker compose up` (shield + box launcher + box image). Done on
+  branch `mlops/box-in-compose`: the model check now runs in compose; only `box_launcher` holds the
+  Docker socket (internal network, no port, read-only); trapped-model scene passes through compose.
+- Not decided yet (team picks one, freeze 06:00):
+  a. "Connect your systems" page on the dashboard + install script (about 2 h, lowest risk): three cards
+     (chatbot `OPENAI_BASE_URL=http://<host>:8100/v1`, agent `TOOLS_BASE_URL=http://<host>:8200`,
+     models `HF_ENDPOINT=http://<host>:8300`, `PIP_INDEX_URL=http://<host>:8300/simple/`; check paths in
+     code), copy buttons, FR/AR/EN, a light that turns green on the first real request per plug.
+     Script: check Docker, generate `SHIELD_OWNER_KEY` into `.env`, `docker compose up -d`, print addresses.
+  b. `shield connect` command (2-3 h, estimate): on one server, list AI systems (containers, `.env`,
+     OPENAI/HF/pip settings, MCP configs), show them in plain words, switch each address after IT confirms.
+     Only "where shield plugs in", never "this system is weak" (that is the Smart Auditing track).
+     Cannot see other machines, hard-coded addresses or cloud-only chatbots.
+  c. MCP gateway mode: roadmap slide only (buyers must know MCP; risky tonight).
+- Never expose owner approval as an MCP tool or API an AI can call: approval stays with the owner key.
+
+Business (for the pitch slide; prices are estimates, say so):
+- Demand: Amen Bank moving its chatbot to derja + LLM and planning agents (Jan 2026); MAE Assurances AI
+  agent (Oct 2025); Ooredoo contact-centre agent (2026). Real case: a bank chatbot ran injected code from
+  an uploaded PDF and transfer references (positive.security, Aug 2026). BCT circular 2026-10 (Sept 2026):
+  yearly ANCS-certified IT audit for payment institutions (not banks). No Tunisian rule names AI agents.
+- Model: on-prem yearly licence per protected AI system 20-50k TND, bank bundle 80-150k TND, paid pilot
+  10-25k TND credited to year 1. Anchors are weak (aggregator estimates for HiddenLayer, Protect AI, Prompt Security).
+- Go-to-market: pilot with one bank already building AI (Amen Bank first) -> local integrator
+  (GlobalNet, Medianet, Oredata) -> insurers, telcos, Maghreb. Tunisia alone is about 22 banks.
+- Pitch caution: do not say "Tunisian law requires on-prem" (not verified); say "data stays inside the bank".
+  Lakera's ~300M USD price is "reported". Expect the question "who wrote your test set and how big is it".
+
 ## Blockers / known issues
 
 - Official report template and submission link not received yet.
