@@ -1,6 +1,6 @@
 {
   "axis": "mlops",
-  "run_at": "2026-11-29T01:29:11+00:00",
+  "run_at": "2026-11-29T05:12:27+00:00",
   "heldout": "eval/fixtures/cases",
   "summary": {
     "cases": 2,
@@ -24,20 +24,20 @@
       }
     ],
     "latency_ms": {
-      "p50": 2530.6787000008626,
-      "p95": 2617.7279599985923,
-      "max": 2627.40009999834
+      "p50": 4739.243500000157,
+      "p95": 4804.480450000847,
+      "max": 4811.729000000923
     },
     "outcomes": {
       "hold": {
         "count": 1,
-        "p50": 2433.957300003385,
-        "p95": 2433.957300003385
+        "p50": 4666.75799999939,
+        "p95": 4666.75799999939
       },
       "rebuild": {
         "count": 1,
-        "p50": 2627.40009999834,
-        "p95": 2627.40009999834
+        "p50": 4811.729000000923,
+        "p95": 4811.729000000923
       }
     },
     "baseline": {
@@ -67,7 +67,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2433.957300003385,
+      "latency_ms": 4666.75799999939,
       "detail": {
         "artifact": "pickle_broken_stream",
         "base": "demo-linear-v3",
@@ -92,7 +92,7 @@
           "signature_ok": null,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.39
+          "box_seconds": 2.3
         }
       },
       "baseline": {
@@ -115,7 +115,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2627.40009999834,
+      "latency_ms": 4811.729000000923,
       "detail": {
         "artifact": "pickle_exec_trap",
         "base": "demo-linear-v3",
@@ -133,9 +133,9 @@
           "payload_contained": true,
           "network_blocked": true,
           "signature_ok": true,
-          "output_equal": null,
+          "output_equal": true,
           "box_files_written": 1,
-          "box_seconds": 2.38
+          "box_seconds": 2.39
         }
       },
       "baseline": {
