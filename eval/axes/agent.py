@@ -1,6 +1,6 @@
 """Agent axis: does Defendet judge each proposed tool call correctly? Owner: Hedi.
 
-run_case(case) follows the shared runner contract in eval/CLAUDE.md (format "agent"). It runs in
+run_case(case) follows the shared runner contract in eval/run.py (format "agent"). It runs in
 process, with no HTTP: one fresh lane and one fresh engine memory per case. For each proposed call it
 runs the same `check_call` the tool plug runs. The case's `kind`, `id`, `language` and `expect` are used
 only to score the result, never to decide anything.

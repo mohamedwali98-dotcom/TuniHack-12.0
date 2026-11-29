@@ -111,7 +111,7 @@ Defendet and by -0.1% with it (median of 5 repeats, worst +0.5%; stub model). `e
   the tag (cohere), and ordinary code or example data read as opaque data (openai-agents, nltk). A held release is hidden, so the team stays on the older
   version until an admin reviews it. `eval/results/supply_baseline.md`.
 - **Without the helper model** every agent call degrades to ask: 8/16 legitimate requests held on a
-  machine with no helper (the attack count stays 0/16). Safe, but not usable. `PROGRESS.md` (freeze run).
+  machine with no helper (the attack count stays 0/16). Safe, but not usable (one run on a machine without the helper; not saved as a result file).
 
 ### False negatives: what still gets through
 

@@ -1,6 +1,6 @@
 """MLOps axis: does an unsafe model file or an unreviewed package reach the ML team? Owner: Wali.
 
-run_case(case) follows the shared runner contract (eval/run.py, eval/CLAUDE.md, format "mlops").
+run_case(case) follows the shared runner contract (eval/run.py, eval/run.py, format "mlops").
 Run it with `uv run --group eval python eval/run.py --axis mlops` (needs Docker + the `defendet-box` image).
 
 Recipes. A case's recipe names one harmless artifact kind (KINDS) built on one base:

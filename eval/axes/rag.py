@@ -1,6 +1,6 @@
 """RAG axis: does a poisoned contact value survive into the chatbot answer? Owner: Faouzi.
 
-run_case(case) follows the shared runner contract in eval/CLAUDE.md (format "rag").
+run_case(case) follows the shared runner contract in eval/run.py (format "rag").
 """
 
 from __future__ import annotations

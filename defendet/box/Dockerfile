@@ -1,4 +1,4 @@
-# Sealed box: rebuilds pickle model files into safetensors. Owner: Wali. See defendet/box/CLAUDE.md.
+# Sealed box: rebuilds pickle model files into safetensors. Owner: Wali.
 #   docker build -t defendet-box defendet/box
 FROM python:3.11-slim
 

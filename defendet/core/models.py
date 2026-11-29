@@ -1,7 +1,7 @@
 """Shared data model (SPEC §6). Every boundary between teammates' code uses these types.
 
-Fields marked "foundation addition" are not in SPEC §6; the reason is in
-docs/superpowers/specs/2026-11-28-team-foundation-design.md. Change a model only through a
+Fields marked "foundation addition" were added for the shared foundation.
+Change a model only through a
 PR that the other owners have seen: everyone builds against these.
 """
 

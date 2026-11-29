@@ -10,7 +10,7 @@
 # Model check: Defendet never touches Docker. It sends model bytes to `box_launcher`, the only service
 # holding /var/run/docker.sock, which runs the sealed box (image `defendet-box`, built by `box`) with fixed
 # flags and returns the raw output; Defendet measures and signs it. The launcher has no published port
-# and sits only on the internal network `boxnet`. Never mount the socket anywhere else. See defendet/box/CLAUDE.md.
+# and sits only on the internal network `boxnet`. Never mount the socket anywhere else.
 
 services:
   defendet:

@@ -23,7 +23,7 @@ Proposed for team approval before the first evaluation run. The numerical target
 
 ## Run and reporting
 
-- [ ] Evaluate the frozen held-out commit recorded in [PROGRESS.md](../PROGRESS.md). Confirm the MLOps recipe mapping with Wali and record the mapping used.
+- [ ] Evaluate the frozen held-out commit (commit b7c01ce). Confirm the MLOps recipe mapping with Wali and record the mapping used.
 - [ ] Run the documented detector baseline on the same cases. Record the raw numerator and denominator for each rate, false refusals by language, and a concrete false negative per axis where one was observed.
 - [ ] Record the selected AgentDojo banking subset and local model when available. Report the held-out set and the subset separately.
 - [ ] Source every measured result used in the report or pitch from `eval/results/` and report failures or untested scenarios explicitly.
