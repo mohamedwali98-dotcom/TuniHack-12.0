@@ -6,9 +6,11 @@ Contract: plugs POST ShieldEvent JSON to /events (see shield/events.py); the pag
 from __future__ import annotations
 
 import asyncio
+import os
 from collections import deque
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from sse_starlette.sse import EventSourceResponse
@@ -57,6 +59,26 @@ app = FastAPI(title="shield dashboard")
 @app.get("/healthz")
 def healthz() -> dict:
     return {"ok": True, "plug": "dashboard"}
+
+
+PLUG_PORTS = {"rag": 8100, "agent": 8200, "mlops": 8300}
+
+
+async def _probe(client: httpx.AsyncClient, host: str, port: int) -> bool:
+    try:
+        r = await client.get(f"http://{host}:{port}/healthz")
+        return r.status_code == 200
+    except Exception:
+        return False
+
+
+@app.get("/plugs")
+async def plugs() -> dict:
+    """Which plugs answer /healthz right now. Ports and booleans only."""
+    host = os.environ.get("SHIELD_PLUG_HOST", "127.0.0.1")
+    async with httpx.AsyncClient(timeout=0.5) as client:
+        up = await asyncio.gather(*(_probe(client, host, p) for p in PLUG_PORTS.values()))
+    return {name: {"port": port, "reachable": ok} for (name, port), ok in zip(PLUG_PORTS.items(), up)}
 
 
 @app.post("/events", status_code=202)

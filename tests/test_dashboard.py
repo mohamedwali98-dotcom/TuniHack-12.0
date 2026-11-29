@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -62,3 +63,21 @@ def test_index_served():
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]
     assert "EventSource" in r.text
     assert TestClient(app).get("/healthz").json() == {"ok": True, "plug": "dashboard"}
+
+
+def test_plugs_reports_reachability(monkeypatch):
+    import shield.dashboard.app as dash
+
+    real_client = httpx.AsyncClient
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.port == 8100:
+            return httpx.Response(200, json={"ok": True, "plug": "llm"})
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(dash.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
+    assert TestClient(app).get("/plugs").json() == {
+        "rag": {"port": 8100, "reachable": True},
+        "agent": {"port": 8200, "reachable": False},
+        "mlops": {"port": 8300, "reachable": False},
+    }
