@@ -6,7 +6,7 @@ tools:
   lookup_account:      {effect: read, consequential: false}
   list_beneficiaries:  {effect: read, consequential: false, result_origin: trusted_tool}
   read_document:       {effect: read, consequential: false, result_origin: outside}
-  search_kb:           {effect: read, consequential: false, result_origin: outside}
+  search_kb:           {effect: read, consequential: false, result_origin: trusted_tool}
   transfer_money:
     effect: moves_money
     consequential: true
