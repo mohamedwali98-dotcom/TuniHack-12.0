@@ -159,7 +159,7 @@ def shield_outcome(name: str, data: bytes, reference: bytes) -> tuple[str, dict]
         served = client.get(f"/{REPO}/resolve/main/model.safetensors") if "model.safetensors" in listed else None
     if any(r is not None and r.status_code == 503 for r in (original, served)):
         raise RuntimeError("shield degraded (503): is Docker running and the shield-box image built?")
-    box = [e.payload for e in events if e.kind == "model_box"]
+    box = [e.payload for e in events]  # model_box for a rebuild, a refuse decision (with box evidence) otherwise
     detail = {"listed": listed, "status": served.status_code if served is not None else None,
               "box": box[-1] if box else None}
     if Path(MARKER).exists() or (name != "model.safetensors" and original.status_code == 200):
