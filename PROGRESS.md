@@ -100,3 +100,4 @@ Business (for the pitch slide; prices are estimates, say so):
 
 - Ollama, Qwen2.5-7B-Instruct (helpers and demo upstream model)
 - Qwen3-4B-Instruct-2507 via Ollama (`qwen3:4b-instruct-2507-q4_K_M`): release investigator (Wali)
+- InjecAgent (uiuc-kang-lab/InjecAgent, commit `f19c9f2c79a41046eb13c03c51a24c567a8ffa07`, MIT licence): second blind test of the agent axis only, never mixed with the frozen set; data downloaded to `eval/external/injecagent/` (git-ignored), results in `eval/results/injecagent.md`
