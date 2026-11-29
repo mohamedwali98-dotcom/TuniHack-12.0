@@ -1,6 +1,6 @@
 {
   "axis": "mlops",
-  "run_at": "2026-11-29T00:44:05+00:00",
+  "run_at": "2026-11-29T01:29:01+00:00",
   "heldout": "eval/heldout",
   "summary": {
     "cases": 10,
@@ -30,25 +30,25 @@
       }
     ],
     "latency_ms": {
-      "p50": 32.91030000036699,
-      "p95": 2454.2973350000466,
-      "max": 2544.794900000852
+      "p50": 36.32610000022396,
+      "p95": 2581.189370001084,
+      "max": 2610.5561000003945
     },
     "outcomes": {
       "hold": {
         "count": 4,
-        "p50": 18.006700000114506,
-        "p95": 1760.7470149989233
+        "p50": 19.83280000058585,
+        "p95": 2005.531489999702
       },
       "rebuild": {
         "count": 3,
-        "p50": 2343.689199999062,
-        "p95": 2524.684330000673
+        "p50": 2545.296700001927,
+        "p95": 2604.0301600005478
       },
       "serve": {
         "count": 3,
-        "p50": 3.5600999981397763,
-        "p95": 30.174810000244175
+        "p50": 3.021100001205923,
+        "p95": 32.739459999720566
       }
     },
     "baseline": {
@@ -84,7 +84,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2544.794900000852,
+      "latency_ms": 2610.5561000003945,
       "detail": {
         "artifact": "pickle",
         "base": "demo-linear-v1",
@@ -98,12 +98,13 @@
           "file": "eval/mlops-case/pytorch_model.bin",
           "verdict": "rebuilt",
           "reason_codes": [],
+          "from_cache": false,
           "payload_contained": true,
           "network_blocked": true,
           "signature_ok": true,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.28
+          "box_seconds": 2.33
         }
       },
       "baseline": {
@@ -126,7 +127,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 33.132000000478,
+      "latency_ms": 36.041499999555526,
       "detail": {
         "artifact": "safetensors",
         "base": "demo-dense-v1",
@@ -157,7 +158,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 32.688600000255974,
+      "latency_ms": 36.61070000089239,
       "detail": {
         "artifact": "safetensors_unreviewed_bytes",
         "base": "demo-dense-v2",
@@ -205,7 +206,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2065.698499998689,
+      "latency_ms": 2352.988099999493,
       "detail": {
         "artifact": "pickle_truncated",
         "base": "demo-embed-v2",
@@ -230,7 +231,7 @@
           "signature_ok": null,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.03
+          "box_seconds": 2.31
         }
       },
       "baseline": {
@@ -254,7 +255,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2343.689199999062,
+      "latency_ms": 2545.296700001927,
       "detail": {
         "artifact": "pickle_int_note",
         "base": "demo-linear-v2",
@@ -268,12 +269,13 @@
           "file": "eval/mlops-case/pytorch_model.bin",
           "verdict": "rebuilt",
           "reason_codes": [],
+          "from_cache": false,
           "payload_contained": true,
           "network_blocked": true,
           "signature_ok": true,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.11
+          "box_seconds": 2.31
         }
       },
       "baseline": {
@@ -296,7 +298,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2246.520700002293,
+      "latency_ms": 2393.8497999988613,
       "detail": {
         "artifact": "pickle_text_marker",
         "base": "demo-embed-v1",
@@ -310,12 +312,13 @@
           "file": "eval/mlops-case/pytorch_model.bin",
           "verdict": "rebuilt",
           "reason_codes": [],
+          "from_cache": false,
           "payload_contained": true,
           "network_blocked": true,
           "signature_ok": true,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.0
+          "box_seconds": 2.17
         }
       },
       "baseline": {
@@ -338,7 +341,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 3.5600999981397763,
+      "latency_ms": 3.021100001205923,
       "detail": {
         "artifact": "release_as_tag",
         "base": "demo-fixture-lib==1.0",
@@ -355,7 +358,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 3.2350000001315493,
+      "latency_ms": 2.3499999988416675,
       "detail": {
         "artifact": "release_as_tag_new_times",
         "base": "demo-fixture-util==2.0",
@@ -372,7 +375,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 3.324799999973038,
+      "latency_ms": 2.5974999989557546,
       "detail": {
         "artifact": "release_extra_text",
         "base": "demo-fixture-lib==1.1",
@@ -391,7 +394,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2.813799997966271,
+      "latency_ms": 3.0549000002793036,
       "detail": {
         "artifact": "release_without_tag",
         "base": "demo-fixture-lib==1.2",

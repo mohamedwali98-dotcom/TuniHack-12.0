@@ -206,6 +206,20 @@ def test_rebuilt_model_is_served_with_hub_headers(tmp_path: Path, files) -> None
     assert PICKLE.decode() not in json.dumps([e.payload for e in events])
 
 
+def test_a_rebuild_kept_from_before_a_restart_is_shown_once(tmp_path: Path, files) -> None:
+    """After a restart the rebuild comes from the disk cache; the dashboard showed nothing for it."""
+    first: list[ShieldEvent] = []
+    TestClient(_app(tmp_path, files, first)).get(f"/{REPO}/resolve/main/model.safetensors")
+    events: list[ShieldEvent] = []
+    client = TestClient(_app(tmp_path, files, events))  # same cache and key: the shield restarted
+    for _ in range(2):  # the hub client sends HEAD then GET: still one event
+        assert client.head(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
+        assert client.get(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
+    assert [e.payload["from_cache"] for e in first] == [False]
+    assert [(e.kind, e.payload["verdict"], e.payload["from_cache"], e.payload["signature_ok"]) for e in events] == [
+        ("model_box", "rebuilt", True, True)]
+
+
 def test_model_that_cannot_be_rebuilt_is_refused(tmp_path: Path, files) -> None:
     files["pytorch_model.bin"] = BROKEN
     r = TestClient(_app(tmp_path, files)).get(f"/{REPO}/resolve/main/model.safetensors")
