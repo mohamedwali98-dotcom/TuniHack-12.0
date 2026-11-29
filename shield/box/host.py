@@ -5,18 +5,24 @@ has no host mount at all and the untrusted pickle never touches the host disk (W
 deletes trapped pickles from disk). The output is read with a size cap, written by the host, and
 opened only with safetensors.safe_open (never unpickled on the host). The container is named and
 killed at the timeout. Every manifest field is re-measured here; any mismatch means not rebuilt.
+
+With SHIELD_BOX_LAUNCHER_URL set (docker compose), the shield never touches Docker: it sends the
+bytes to the box launcher (shield/box/launcher.py), the only service holding the Docker socket, and
+gets the box's raw output back. Parsing, measuring and signing still happen here, in the shield.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import threading
 import time
 import uuid
 from pathlib import Path
 
+import httpx
 from pydantic import BaseModel
 from safetensors import safe_open
 
@@ -25,10 +31,21 @@ from shield.core.models import BoxManifest
 IMAGE = "shield-box"
 PICKLE_SUFFIXES = frozenset({".bin", ".pt", ".pth", ".pkl", ".ckpt", ".joblib"})
 DOCKER_FAILURES = {125, 126, 127}  # docker itself failed (daemon, image, entrypoint): no box ran
+LAUNCHER_ENV = "SHIELD_BOX_LAUNCHER_URL"
+BOX_TIMEOUT = 300  # seconds; the launcher always uses this, callers cannot change it there
 
 
 class BoxUnavailable(RuntimeError):
     """Docker or the box image is missing, so no box ran. Callers degrade; this is not a model verdict."""
+
+
+class BoxRun(BaseModel):
+    """What one container run produced, before anything is trusted."""
+
+    status: str  # done | timeout | too_big
+    rc: int
+    raw: bytes = b""
+    digest: str = ""  # box image id, measured only after a clean exit
 
 
 class BoxResult(BaseModel):
@@ -94,14 +111,12 @@ def _measure(source_name: str, src_sha: str, output: Path, claimed: dict, digest
     return measured if same else None
 
 
-def run_box(data: bytes, out_dir: Path, *, source_name: str = "model.bin", image: str = IMAGE,
-            timeout: int = 300, max_output: int | None = None) -> BoxResult:
-    """Rebuild model bytes in the sealed box; the host writes out_dir/model.safetensors.
+def output_cap(size: int) -> int:
+    return 2 * size + (1 << 20)
 
-    Never raises for a bad model (ok=False instead); raises BoxUnavailable when no box could run.
-    """
-    start = time.monotonic()
-    cap = max_output if max_output is not None else 2 * len(data) + (1 << 20)
+
+def run_container(data: bytes, *, cap: int, image: str = IMAGE, timeout: int = BOX_TIMEOUT) -> BoxRun:
+    """Run one sealed box on this machine's Docker. Raises BoxUnavailable when Docker is missing."""
     name = f"shield-box-{uuid.uuid4().hex[:12]}"
     try:
         proc = subprocess.Popen(box_command(name, image), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -126,18 +141,69 @@ def run_box(data: bytes, out_dir: Path, *, source_name: str = "model.bin", image
     finally:
         timer.cancel()
         proc.stdout.close()
+    if timed_out.is_set():
+        return BoxRun(status="timeout", rc=rc)
+    if too_big:
+        return BoxRun(status="too_big", rc=rc)
+    digest = ""
+    if rc == 0:
+        try:
+            digest = image_digest(image)
+        except Exception:  # noqa: BLE001 - no digest means the output is not accepted
+            digest = ""
+    return BoxRun(status="done", rc=rc, raw=raw, digest=digest)
+
+
+def _launcher_client(url: str) -> httpx.Client:
+    return httpx.Client(base_url=url, timeout=BOX_TIMEOUT + 60)
+
+
+def run_via_launcher(url: str, data: bytes, *, cap: int) -> BoxRun:
+    """Ask the box launcher to run the box. It sets its own timeout and cap; the shield re-checks the cap."""
+    try:
+        with _launcher_client(url) as client:
+            r = client.post("/rebuild", content=data, headers={"Content-Type": "application/octet-stream"})
+    except httpx.HTTPError as exc:
+        raise BoxUnavailable(f"box launcher unreachable at {url}") from exc
+    if r.status_code != 200:
+        raise BoxUnavailable(f"box launcher answered {r.status_code}")
+    try:
+        status, rc = r.headers["X-Box-Status"], int(r.headers["X-Box-Exit"])
+    except (KeyError, ValueError) as exc:
+        raise BoxUnavailable("box launcher answer has no status") from exc
+    raw = r.content
+    if len(raw) > cap:
+        status = "too_big"
+    return BoxRun(status=status, rc=rc, raw=raw, digest=r.headers.get("X-Box-Digest", ""))
+
+
+def run_box(data: bytes, out_dir: Path, *, source_name: str = "model.bin", image: str = IMAGE,
+            timeout: int = BOX_TIMEOUT, max_output: int | None = None) -> BoxResult:
+    """Rebuild model bytes in the sealed box; the host writes out_dir/model.safetensors.
+
+    Never raises for a bad model (ok=False instead); raises BoxUnavailable when no box could run.
+    """
+    start = time.monotonic()
+    cap = max_output if max_output is not None else output_cap(len(data))
+    launcher = os.environ.get(LAUNCHER_ENV, "").strip()
+    if launcher:
+        run = run_via_launcher(launcher, data, cap=cap)
+    else:
+        run = run_container(data, cap=cap, image=image, timeout=timeout)
     seconds = time.monotonic() - start
 
-    if timed_out.is_set():
+    if run.status == "timeout":
         return BoxResult(ok=False, error="box timed out", seconds=seconds)
-    if too_big:
+    if run.status != "done":
         return BoxResult(ok=False, error="box output too large", seconds=seconds)
-    if rc in DOCKER_FAILURES:
-        raise BoxUnavailable(f"docker run failed ({rc}): is Docker running and `shield-box` built?")
-    if rc != 0:
-        return BoxResult(ok=False, error=f"box exited {rc}", seconds=seconds)
+    if run.rc in DOCKER_FAILURES:
+        raise BoxUnavailable(f"docker run failed ({run.rc}): is Docker running and `shield-box` built?")
+    if run.rc != 0:
+        return BoxResult(ok=False, error=f"box exited {run.rc}", seconds=seconds)
     try:
-        head, _, body = raw.partition(b"\n")
+        if not run.digest:
+            raise ValueError("no box image digest")
+        head, _, body = run.raw.partition(b"\n")
         meta = json.loads(head)
         created = [str(n)[:100] for n in meta.get("tmp_files_created", [])][:20]
         out_dir = out_dir.resolve()
@@ -145,7 +211,7 @@ def run_box(data: bytes, out_dir: Path, *, source_name: str = "model.bin", image
         output = out_dir / "model.safetensors"
         output.write_bytes(body)
         manifest = _measure(source_name[:200], hashlib.sha256(data).hexdigest(), output, meta["manifest"],
-                            image_digest(image))
+                            run.digest)
     except Exception:  # noqa: BLE001 - unreadable output means not rebuilt, never a crash
         return BoxResult(ok=False, error="box output unreadable", seconds=seconds)
     if manifest is None:
