@@ -19,14 +19,15 @@ teller's stamp: light "statement" theme by default (projector), dark "night" tog
 for headings and figures, Segoe UI for text, monospace only for code and raw JSON; the verdict
 stamp is the one loud element. Keep it plain: sentence case, no all-caps labels, no "·" or "→"
 in copy, no explanation under every number. Sidebar: Overview and Lane trace on top, then the
-System switcher (All, Chatbots and RAG :8100, Agents :8200, ML team :8300) that filters every
-page, then the live list of customer lanes (outcomes as coloured words, no shapes) (mode, interventions, last decision, "N new" for live
+live list of customer lanes (outcomes as coloured words, no shapes) (mode, interventions, last decision, "N new" for live
 decisions in a lane you are not viewing; click opens its trace), Connect a system, live status
-and the theme switch at the bottom. Journal filters and search sit on the Overview, above the
-journal they filter. Pages: Overview (summary line, lane rows, decision
-journal), Lane trace (tabs Reason, Where values came from, Before and after, Box checks, Raw
-event), Connect a system. Shapes: circle allowed, square refused, triangle held, diamond twin /
-removed / rebuilt. "Add sample events" posts events with `sample: true`, labelled sample
+and the theme switch at the bottom. The system switch (All, Chatbots, Agents, Models) sits in the page header of
+Overview and Lane trace and filters both. Pages: Overview (one card per system with its own
+decision time, "What the shield stopped" with routine allowed calls counted and hidden behind
+"Show them too", customer rows, the blind-set evaluation from `GET /results`, labelled offline), Lane trace (tabs Reason, Where values came from, Before and after, Box checks, Raw
+event), Connect a system. Verdicts show as a flat tinted badge (shape plus word, never rotated).
+Shapes: circle allowed, square refused, triangle held, diamond twin / removed / rebuilt.
+Below 960 px the sidebar starts collapsed and the cards stack. "Add sample events" posts events with `sample: true`, labelled sample
 everywhere; never use them in the video.
 Connect page: three cards (host from `location.hostname`), copyable .env / compose / pip.conf snippets, EN/FR/AR toggle for that page only, per-plug status from `GET /plugs` (server-side healthz probe of `SHIELD_PLUG_HOST`, ports 8100/8200/8300) plus the non-sample event count; refreshed every 10 s.
 Preview: `uv run uvicorn shield.dashboard.app:app --port 8499` (or `.claude/launch.json`).
