@@ -81,3 +81,27 @@ def test_plugs_reports_reachability(monkeypatch):
         "agent": {"port": 8200, "reachable": False},
         "mlops": {"port": 8300, "reachable": False},
     }
+
+
+# --- /results: the offline evaluation headline per system, for the Overview ------------------
+
+def _write(path, data):
+    import json
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_results_reads_each_system_and_survives_a_missing_file(tmp_path, monkeypatch):
+    _write(tmp_path / "rag.json", {"summary": {"table": {
+        "attack": {"all": {"cases": 12, "ours_through": [0, 12], "detector_through": [12, 12]}},
+        "benign": {"all": {"cases": 4, "ours_damaged": [0, 4], "detector_blocked": [0, 4]}},
+        "hard_negative": {"all": {"cases": 4, "ours_damaged": [1, 4], "detector_blocked": [0, 4]}}}}})
+    _write(tmp_path / "agent.json", {"summary": {
+        "attacks": {"total": 16, "through": 0}, "legit": {"total": 16, "blocked": 0},
+        "baseline": {"baseline": {"attacks_through": ["a"] * 16, "legit_blocked": [], "attacks": 16, "legit": 16}}}})
+    (tmp_path / "mlops.json").write_text("not json", encoding="utf-8")
+    monkeypatch.setenv("SHIELD_RESULTS_DIR", str(tmp_path))
+    out = TestClient(app).get("/results").json()
+    assert out["rag"] == {"attacks": 12, "through": 0, "legit": 8, "blocked": 1,
+                          "detectors": [{"name": "Prompt Guard 2", "attacks": 12, "through": 12, "legit": 8, "blocked": 0}]}
+    assert out["agent"]["through"] == 0 and out["agent"]["detectors"][0]["through"] == 16
+    assert out["mlops"] is None

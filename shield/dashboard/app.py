@@ -6,9 +6,11 @@ Contract: plugs POST ShieldEvent JSON to /events (see shield/events.py); the pag
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from collections import deque
 from pathlib import Path
+from typing import Any
 
 import httpx
 from fastapi import FastAPI
@@ -79,6 +81,57 @@ async def plugs() -> dict:
     async with httpx.AsyncClient(timeout=0.5) as client:
         up = await asyncio.gather(*(_probe(client, host, p) for p in PLUG_PORTS.values()))
     return {name: {"port": port, "reachable": ok} for (name, port), ok in zip(PLUG_PORTS.items(), up)}
+
+
+RESULTS_DIR = Path(__file__).resolve().parents[2] / "eval" / "results"
+DETECTOR_NAMES = {"baseline": "Prompt-injection classifier", "picklescan": "picklescan", "modelscan": "ModelScan"}
+
+
+def _pair(value: Any) -> tuple[int, int]:
+    """[count, out of] from the RAG summary table."""
+    return int(value[0]), int(value[1])
+
+
+def _rag_headline(summary: dict) -> dict:
+    t = summary["table"]
+    through, attacks = _pair(t["attack"]["all"]["ours_through"])
+    det_through, _ = _pair(t["attack"]["all"]["detector_through"])
+    legit = blocked = det_blocked = 0
+    for kind in ("benign", "hard_negative"):
+        row = (t.get(kind) or {}).get("all")
+        if row:
+            b, n = _pair(row["ours_damaged"])
+            legit, blocked, det_blocked = legit + n, blocked + b, det_blocked + _pair(row["detector_blocked"])[0]
+    return {"attacks": attacks, "through": through, "legit": legit, "blocked": blocked,
+            "detectors": [{"name": "Prompt Guard 2", "attacks": attacks, "through": det_through,
+                           "legit": legit, "blocked": det_blocked}]}
+
+
+def _runner_headline(summary: dict) -> dict:
+    """agent.json / mlops.json, written by eval/run.py."""
+    detectors = [
+        {"name": DETECTOR_NAMES.get(key, key), "attacks": int(b.get("attacks", 0)),
+         "through": len(b.get("attacks_through") or []), "legit": int(b.get("legit", 0)),
+         "blocked": len(b.get("legit_blocked") or [])}
+        for key, b in (summary.get("baseline") or {}).items() if isinstance(b, dict)
+    ]
+    return {"attacks": int(summary["attacks"]["total"]), "through": int(summary["attacks"]["through"]),
+            "legit": int(summary["legit"]["total"]), "blocked": int(summary["legit"]["blocked"]),
+            "detectors": detectors}
+
+
+@app.get("/results")
+def results() -> dict:
+    """The blind held-out headline per system, read from eval/results/*.json (offline evaluation, not live).
+    A missing or unreadable file gives that system null; the page shows the others."""
+    root = Path(os.environ.get("SHIELD_RESULTS_DIR") or RESULTS_DIR)
+    out: dict[str, Any] = {}
+    for axis, read in (("rag", _rag_headline), ("agent", _runner_headline), ("mlops", _runner_headline)):
+        try:
+            out[axis] = read(json.loads((root / f"{axis}.json").read_text(encoding="utf-8"))["summary"])
+        except Exception:  # noqa: BLE001 - one bad file must not hide the other systems
+            out[axis] = None
+    return out
 
 
 @app.post("/events", status_code=202)
