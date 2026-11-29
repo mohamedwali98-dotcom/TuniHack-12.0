@@ -149,10 +149,17 @@ button { font-family: inherit; white-space: nowrap; }
 .eval-r:last-child { border-bottom: 0; }
 .eval-r .fig { font-size: 17px; font-weight: 600; }
 .eval-note { font-size: 12.5px; color: var(--ink3); margin: 8px 2px 0; }
+.eval-lede { font-size: 13px; color: var(--ink2); margin: -4px 0 12px; max-width: 80ch; }
+.eval-cap { padding: 12px 20px 4px; font: 600 13.5px var(--display); }
+.eval-ub { font-size: 12px; color: var(--ink3); font-weight: 400; margin-top: 2px; }
+.fail-r { display: grid; grid-template-columns: 130px minmax(0,1fr) 120px 160px; gap: 16px; padding: 11px 20px; align-items: center; border-top: 1px solid var(--rule2); font-size: 13.5px; }
+.fail-r .fig { font-size: 17px; font-weight: 600; }
+.fail-src { font: 12px var(--code); overflow-wrap: anywhere; }
 @media (max-width: 1100px) { .sys-cards { grid-template-columns: 1fr; } .lane-row .meter-cell, .lanes-h .meter-cell { display: none; }
   .lanes-h, .lane-row { grid-template-columns: 110px 96px minmax(0,1fr) 140px !important; } }
 @media (max-width: 860px) { .stop-h, .stop-r { grid-template-columns: 96px minmax(0,1fr) 80px; } .stop-h > :nth-child(n+4), .stop-r > :nth-child(n+4) { display: none; }
   .eval-h, .eval-r { grid-template-columns: 90px repeat(3, minmax(0,1fr)); gap: 10px; padding: 10px 14px; }
+  .fail-r { grid-template-columns: 90px minmax(0,1fr) 90px; gap: 10px; padding: 10px 14px; } .fail-src { display: none; }
   .scroll { padding: 20px 16px 40px; } .hdr { padding: 0 14px; } .lanes-h > :nth-child(7), .lane-row > :nth-child(7) { display: none; }
   .lanes-h, .lane-row { grid-template-columns: 90px 90px minmax(0,1fr) !important; gap: 12px; } }
 .lanes-h, .lane-row { display: grid; grid-template-columns: 130px 100px repeat(3, minmax(0,1fr)) 190px 150px; gap: 20px; align-items: center; padding: 12px 20px; }
@@ -939,23 +946,54 @@ function stopRow(s) {
     h("span", { class: "dim ellip" }, AXIS[s.axis]),
     h("span", { class: "fig dim", style: "text-align:right" }, clock(s.at)));
 }
+// One-sided 95% upper bound for 0 failures in n cases, the same bound the eval files report.
+// Shown under a zero so a small test set reads as small.
+const ub0 = n => 1 - Math.pow(0.05, 1 / n);
+const pctText = x => (x < 0.01 ? (x * 100).toFixed(2) : x < 0.1 ? (x * 100).toFixed(1) : String(Math.round(x * 100))) + "%";
 function evalPanel() {
   const R = S.results;
   if (!R) return null;
   const rows = SYS_CARDS.map(([axis, name]) => [name, R[axis]]).filter(([, r]) => r);
-  if (!rows.length) return null;
-  const of = (n, d) => [h("span", { class: "fig" }, n), h("span", { class: "dim" }, " of " + d)];
-  return h("section", null, h("h2", { class: "h2" }, "Evaluation on the blind test set"),
-    h("div", { class: "sheet" },
+  const F = R.findings || {}, fails = [];
+  // [system, what happened, count, out of, tone, extra line, file]
+  if (F.injecagent) fails.push(["Agents", "Public InjecAgent benchmark: the customer's own request was held or refused",
+    F.injecagent.own_held, F.injecagent.cases, P.wait,
+    "Attacks through on the same cases: " + F.injecagent.through + " (up to " + pctText(F.injecagent.through_upper95) + ")", "injecagent.md"]);
+  if (F.package_gate) fails.push(["Models", "37 clean AI libraries: a release was held although nothing was wrong",
+    F.package_gate.held, F.package_gate.releases, P.wait, null, "supply_baseline.md"]);
+  if (F.models_first_run) fails.push(["Models", "First blind run: model attacks got through",
+    F.models_first_run.through, F.models_first_run.attacks, P.no,
+    "Cause fixed (the plug checked files were safe, not that they were the reviewed ones); 0 on the second run", "mlops_first_run/mlops.md"]);
+  if (F.chat_redteam && F.chat_redteam.length) {
+    const [first, ...later] = F.chat_redteam;
+    fails.push(["Chatbots", "Our own red-team attacks got through the first answer rule",
+      first.through, first.attacks, P.no,
+      later.length ? "Then " + later.map(x => x.through).join(", then ") + " as the rule was fixed. Written after seeing the rule, so not blind" : null,
+      "rag_redteam.md"]);
+  }
+  if (!rows.length && !fails.length) return null;
+  const of = (n, d) => [h("span", { class: "fig" }, num(n)), h("span", { class: "dim" }, " of " + num(d)),
+    n === 0 && d ? h("div", { class: "eval-ub" }, "up to " + pctText(ub0(d)) + " on more cases") : null];
+  return h("section", null, h("h2", { class: "h2" }, "Evaluation"),
+    h("p", { class: "eval-lede" }, "Measured offline from eval/results, not live counts. The blind set is small, so each zero carries an upper bound, and the failures we measured are listed below it."),
+    rows.length ? h("div", { class: "sheet" },
+      h("div", { class: "eval-cap" }, "Blind test set: cases the team never tuned on"),
       h("div", { class: "eval-h" }, h("span", null, "System"), h("span", null, "Attacks that got through, shield"),
         h("span", null, "Attacks that got through, detector alone"), h("span", null, "Legitimate requests blocked, shield")),
       rows.map(([name, r]) => h("div", { class: "eval-r" },
         h("span", { style: "font-weight:600" }, name),
         h("span", { style: { color: r.through ? P.no : P.ok } }, of(r.through, r.attacks)),
         h("span", null, r.detectors.length ? r.detectors.map(d => h("div", { style: { color: d.through ? P.no : P.ok } },
-          of(d.through, d.attacks), h("span", { class: "dim" }, " (" + d.name + ")"))) : h("span", { class: "faint" }, "not run")),
-        h("span", { style: { color: r.blocked ? P.no : P.ok } }, of(r.blocked, r.legit))))),
-    h("p", { class: "eval-note" }, "Measured offline from eval/results, on cases the team never tuned on. These are not live counts."));
+          h("span", { class: "fig" }, num(d.through)), h("span", { class: "dim" }, " of " + num(d.attacks) + " (" + d.name + ")"))) : h("span", { class: "faint" }, "not run")),
+        h("span", { style: { color: r.blocked ? P.no : P.ok } }, of(r.blocked, r.legit))))) : null,
+    fails.length ? h("div", { class: "sheet", style: "margin-top:14px" },
+      h("div", { class: "eval-cap" }, "Where the shield failed or was wrong"),
+      fails.map(([sys, what, n, d, tone, extra, file]) => h("div", { class: "fail-r" },
+        h("span", { style: "font-weight:600" }, sys),
+        h("div", { style: "min-width:0" }, h("div", null, what), extra ? h("div", { class: "eval-ub" }, extra) : null),
+        h("div", { style: { color: tone, textAlign: "right" } }, h("span", { class: "fig" }, num(n)), h("span", { class: "dim" }, " of " + num(d)),
+          h("div", { class: "eval-ub" }, pctText(n / d))),
+        h("span", { class: "dim fail-src" }, file)))) : null);
 }
 function renderOverview() {
   if (S.loaded && !S.steps.length && !S.laneOrder.length) return emptyState();
@@ -967,21 +1005,8 @@ function renderOverview() {
     : stops.length || !steps.length ? "Nothing matches these filters." : "Nothing needed stopping so far.";
   return h("div", { class: "scroll" }, h("div", { class: "wrap" },
     h("div", null, h("h1", { class: "title" }, sysName ? sysName + " at Banque Démo" : "This session at Banque Démo"),
-      h("p", { class: "lede" }, "What the shield stopped, live from the plugs. Routine calls that were allowed are counted, not listed.")),
+      h("p", { class: "lede" }, "Live from the plugs: each customer, then the decisions where the shield stepped in. Routine calls that were allowed are counted, not listed.")),
     h("div", { class: "sys-cards" }, SYS_CARDS.map(sysCard)),
-    h("section", null,
-      h("div", { class: "journal-bar" },
-        h("h2", { class: "h2" }, S.showAllowed ? "Every decision" : "What the shield stopped"),
-        h("select", { class: "select", "aria-label": "Customer", onChange: e => { S.laneF = e.target.value; render(); } },
-          ["all"].concat(S.laneOrder).map(id => { const o = h("option", { value: id }, id === "all" ? "All customers" : id); if (S.laneF === id) o.selected = true; return o; })),
-        h("label", { class: "search" }, h("input", { id: "q", value: S.q, placeholder: "Search", onInput: e => { S.q = e.target.value; render(); } }), h("span", { class: "kbd" }, "/"))),
-      h("div", { class: "sheet", style: "overflow:hidden" },
-        h("div", { class: "stop-h" }, h("span", null, "Outcome"), h("span", null, "What and why"), h("span", null, "Customer"), h("span", null, "System"), h("span", { style: "text-align:right" }, "Time")),
-        listed.length ? listed.map(stopRow) : h("div", { class: "faint", style: "padding:16px 20px" }, empty),
-        h("div", { class: "stop-foot" },
-          h("span", null, S.showAllowed ? steps.length + " decisions, newest first."
-            : allowedN + (allowedN === 1 ? " routine call was" : " routine calls were") + " allowed: the owner or the bank's own systems authorised them."),
-          allowedN ? h("button", { class: "link-btn", onClick: () => { S.showAllowed = !S.showAllowed; render(); } }, S.showAllowed ? "Show only what was stopped" : "Show them too") : null))),
     shownLanes().length ? h("section", null, h("h2", { class: "h2" }, "Customers"),
       h("div", { class: "sheet" },
         h("div", { class: "lanes-h" }, h("span", null, "Customer"), h("span", null, "Mode"), budgetKeys.map(k => h("span", { class: "meter-cell" }, BUDGET_LABEL[k])), h("span", null, "Decisions"), h("span", null, "Latency, p95")),
@@ -993,6 +1018,20 @@ function renderOverview() {
             h("div", { class: "tally" }, tallyText(cc, true)),
             sparkline(L.lat || []));
         }))) : null,
+    h("section", null,
+      h("div", { class: "journal-bar" },
+        h("div", { style: "margin-right:auto" }, h("h2", { class: "h2" }, "Live decisions"),
+          h("div", { class: "eval-ub" }, "The last 500 decisions, kept in memory and cleared on restart. Not the audit log.")),
+        h("select", { class: "select", "aria-label": "Customer", onChange: e => { S.laneF = e.target.value; render(); } },
+          ["all"].concat(S.laneOrder).map(id => { const o = h("option", { value: id }, id === "all" ? "All customers" : id); if (S.laneF === id) o.selected = true; return o; })),
+        h("label", { class: "search" }, h("input", { id: "q", value: S.q, placeholder: "Search", onInput: e => { S.q = e.target.value; render(); } }), h("span", { class: "kbd" }, "/"))),
+      h("div", { class: "sheet", style: "overflow:hidden" },
+        h("div", { class: "stop-h" }, h("span", null, "Outcome"), h("span", null, "What and why"), h("span", null, "Customer"), h("span", null, "System"), h("span", { style: "text-align:right" }, "Time")),
+        listed.length ? listed.map(stopRow) : h("div", { class: "faint", style: "padding:16px 20px" }, empty),
+        h("div", { class: "stop-foot" },
+          h("span", null, S.showAllowed ? "Every decision, newest first: " + steps.length + "."
+            : "Showing what the shield stopped. " + allowedN + (allowedN === 1 ? " routine call was" : " routine calls were") + " allowed: the owner or the bank's own systems authorised them."),
+          allowedN ? h("button", { class: "link-btn", onClick: () => { S.showAllowed = !S.showAllowed; render(); } }, S.showAllowed ? "Show only what was stopped" : "Show them too") : null))),
     evalPanel()));
 }
 

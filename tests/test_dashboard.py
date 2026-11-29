@@ -87,6 +87,7 @@ def test_plugs_reports_reachability(monkeypatch):
 
 def _write(path, data):
     import json
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
@@ -105,3 +106,23 @@ def test_results_reads_each_system_and_survives_a_missing_file(tmp_path, monkeyp
                           "detectors": [{"name": "Prompt Guard 2", "attacks": 12, "through": 12, "legit": 8, "blocked": 0}]}
     assert out["agent"]["through"] == 0 and out["agent"]["detectors"][0]["through"] == 16
     assert out["mlops"] is None
+
+
+def test_results_reports_where_the_shield_failed(tmp_path, monkeypatch):
+    """The page shows measured failures next to the blind-set zeros; a missing file gives null, not an error."""
+    _write(tmp_path / "injecagent.json", {"table": {"all": {
+        "cases": 2108, "through": 0, "through_upper95": 0.0014, "user_blocked": 1116, "user_blocked_before_poison": 124}}})
+    _write(tmp_path / "supply_baseline.json", {"summary": {"n": 37, "held": 5}})
+    _write(tmp_path / "mlops_first_run" / "mlops.json", {"summary": {
+        "attacks": {"total": 5, "through": 3}, "legit": {"total": 5, "blocked": 0}}})
+    for name, through in (("rag_redteam_before_v1", 15), ("rag_redteam_before", 5), ("rag_redteam", 0)):
+        _write(tmp_path / f"{name}.json", {"summary": {"table": {"attack": {"all": {"cases": 18, "ours_through": [through, 18]}}}}})
+    monkeypatch.setenv("SHIELD_RESULTS_DIR", str(tmp_path))
+    f = TestClient(app).get("/results").json()["findings"]
+    assert f["injecagent"] == {"cases": 2108, "through": 0, "through_upper95": 0.0014, "own_held": 124}
+    assert f["package_gate"] == {"releases": 37, "held": 5}
+    assert f["models_first_run"] == {"attacks": 5, "through": 3}
+    assert f["chat_redteam"] == [{"attacks": 18, "through": 15}, {"attacks": 18, "through": 5}, {"attacks": 18, "through": 0}]
+
+    (tmp_path / "supply_baseline.json").unlink()
+    assert TestClient(app).get("/results").json()["findings"]["package_gate"] is None
