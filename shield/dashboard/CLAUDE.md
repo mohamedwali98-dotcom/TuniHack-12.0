@@ -28,6 +28,7 @@ journal), Lane trace (tabs Reason, Where values came from, Before and after, Box
 event), Connect a system. Shapes: circle allowed, square refused, triangle held, diamond twin /
 removed / rebuilt. "Add sample events" posts events with `sample: true`, labelled sample
 everywhere; never use them in the video.
+Connect page: three cards (host from `location.hostname`), copyable .env / compose / pip.conf snippets, EN/FR/AR toggle for that page only, per-plug status from `GET /plugs` (server-side healthz probe of `SHIELD_PLUG_HOST`, ports 8100/8200/8300) plus the non-sample event count; refreshed every 10 s.
 Preview: `uv run uvicorn shield.dashboard.app:app --port 8499` (or `.claude/launch.json`).
 
 ## Panels (one product, three axes)

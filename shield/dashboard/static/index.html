@@ -367,6 +367,7 @@ const S = {
   drawer: true, tab: "reason",
   float: false, win: null, winPrev: null, dragging: false, pendingRender: false,
   sampleBusy: false,
+  cLang: "en", cTab: {}, copied: null, plugs: null, plugsAt: 0,
 };
 
 // ------------------------------------------------------------------ dom helpers
@@ -924,25 +925,144 @@ function renderOverview() {
 }
 
 // ------------------------------------------------------------------ connect
+const CT = {
+  en: {
+    title: "Connect the bank's AI systems",
+    lede: "The bank changes no code. Each system points one address at its plug, and the bank plugs in only the systems it runs.",
+    lang: "Language",
+    start: "Start the shield on the bank's servers",
+    startA: "With Docker (installs and starts everything):", startB: "Without Docker:",
+    it: "IT can find and switch these settings on a server with: shield connect",
+    point: "Point each system at its plug",
+    chat: "Chatbots and RAG", agents: "Agents", ml: "ML team (model downloads)",
+    chatDoes: "Tags retrieved text by origin. Phone numbers, links and account numbers from outside content never reach the customer.",
+    agentDoes: "Decides every tool call before it runs: allowed, refused, held for one confirmation, or run as a reversible twin. The agent also sends the header X-Shield-User with the customer id.",
+    mlDoes: "Rebuilds pickled model files in a sealed box before the ML team gets them.",
+    copy: "Copy", copied: "Copied",
+    pipNote: "Package index: not served in this build yet",
+    checking: "Checking", down: "Not reachable", wait: "Running, waiting for the first request",
+    ok: n => "Connected: " + n + (n === 1 ? " request" : " requests"),
+    live: n => "This view is live: " + n + " decisions so far.", dead: "This view cannot reach the event stream. Check that the shield runs on port 8400.",
+  },
+  fr: {
+    title: "Connecter les systèmes d'IA de la banque",
+    lede: "La banque ne change aucun code. Chaque système pointe une seule adresse vers sa passerelle, et la banque ne branche que les systèmes qu'elle utilise.",
+    lang: "Langue",
+    start: "Démarrer le shield sur les serveurs de la banque",
+    startA: "Avec Docker (installe et démarre tout) :", startB: "Sans Docker :",
+    it: "L'équipe IT peut trouver et changer ces réglages sur un serveur avec : shield connect",
+    point: "Pointer chaque système vers sa passerelle",
+    chat: "Chatbots et RAG", agents: "Agents", ml: "Équipe ML (téléchargement de modèles)",
+    chatDoes: "Marque le texte récupéré selon son origine. Les numéros de téléphone, liens et numéros de compte venus de l'extérieur n'atteignent jamais le client.",
+    agentDoes: "Décide chaque appel d'outil avant son exécution : autorisé, refusé, mis en attente d'une confirmation, ou exécuté en jumeau réversible. L'agent envoie aussi l'en-tête X-Shield-User avec l'identifiant du client.",
+    mlDoes: "Reconstruit les fichiers de modèle pickle dans une boîte scellée avant que l'équipe ML ne les reçoive.",
+    copy: "Copier", copied: "Copié",
+    pipNote: "Index de paquets : pas encore disponible dans cette version",
+    checking: "Vérification", down: "Injoignable", wait: "En marche, en attente de la première requête",
+    ok: n => "Connecté : " + n + (n === 1 ? " requête" : " requêtes"),
+    live: n => "Cette vue est en direct : " + n + " décisions jusqu'ici.", dead: "Cette vue ne joint pas le flux d'événements. Vérifiez que le shield tourne sur le port 8400.",
+  },
+  ar: {
+    title: "ربط أنظمة الذكاء الاصطناعي في البنك",
+    lede: "لا يغيّر البنك أي شيفرة. يوجّه كل نظام عنوانًا واحدًا إلى بوابته، ويربط البنك فقط الأنظمة التي يشغّلها.",
+    lang: "اللغة",
+    start: "تشغيل shield على خوادم البنك",
+    startA: "باستخدام Docker (يثبّت كل شيء ويشغّله):", startB: "بدون Docker:",
+    it: "يمكن لفريق تقنية المعلومات العثور على هذه الإعدادات وتبديلها على الخادم بالأمر: shield connect",
+    point: "وجّه كل نظام إلى بوابته",
+    chat: "روبوتات المحادثة وRAG", agents: "الوكلاء", ml: "فريق تعلّم الآلة (تنزيل النماذج)",
+    chatDoes: "يوسم النص المسترجع بمصدره. لا تصل إلى العميل أرقام الهاتف أو الروابط أو أرقام الحسابات القادمة من محتوى خارجي.",
+    agentDoes: "يقرر في كل استدعاء أداة قبل تنفيذه: مسموح أو مرفوض أو معلّق بانتظار تأكيد واحد أو منفّذ كنسخة توأم قابلة للتراجع. ويرسل الوكيل أيضًا الترويسة X-Shield-User مع معرّف العميل.",
+    mlDoes: "يعيد بناء ملفات النماذج من نوع pickle داخل صندوق مغلق قبل أن يتسلمها فريق تعلّم الآلة.",
+    copy: "نسخ", copied: "تم النسخ",
+    pipNote: "فهرس الحزم: غير متاح في هذا الإصدار بعد",
+    checking: "جارٍ التحقق", down: "لا يمكن الوصول", wait: "يعمل، بانتظار أول طلب",
+    ok: n => "متصل: " + n + " طلب",
+    live: n => "هذا العرض مباشر: " + n + " قرارًا حتى الآن.", dead: "لا يصل هذا العرض إلى تدفق الأحداث. تأكد أن shield يعمل على المنفذ 8400.",
+  },
+};
+const CONNECT_HOST = location.hostname || "localhost";
+function plugCount(axis) {
+  let n = 0;
+  for (const e of S.events) {
+    const p = e.payload || {};
+    if (p.sample) continue;
+    if (e.kind === "model_box" ? axis === "mlops" : e.kind === "decision" && (p.axis === "rag" || p.axis === "mlops" ? p.axis : "agent") === axis) n++;
+  }
+  return n;
+}
+async function probePlugs() {
+  S.plugsAt = Date.now();
+  try {
+    const r = await fetch("plugs");
+    if (!r.ok) throw new Error("status");
+    S.plugs = await r.json();
+  } catch { S.plugs = { rag: { reachable: false }, agent: { reachable: false }, mlops: { reachable: false } }; }
+  if (S.page === "connect") render();
+}
+async function copyText(key, text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const ta = h("textarea", { style: "position:fixed;opacity:0;left:-9999px" });
+    ta.value = text; document.body.append(ta); ta.select();
+    try { document.execCommand("copy"); } catch { /* nothing more to try */ }
+    ta.remove();
+  }
+  S.copied = key; render();
+  setTimeout(() => { if (S.copied === key) { S.copied = null; if (S.page === "connect") render(); } }, 1500);
+}
 function renderConnect() {
-  const plug = (sys, set, does) => h("div", { class: "plug-r" }, h("span", { style: "font-weight:600" }, sys), h("code", null, set), h("span", { class: "dim" }, does));
-  return h("div", { class: "scroll" }, h("div", { class: "wrap narrow" },
-    h("div", null, h("h1", { class: "title" }, "Connect the bank's AI systems"),
-      h("p", { class: "lede" }, "The bank changes no code. Each system points one address at its plug, and the bank plugs in only the systems it runs.")),
-    h("section", null, h("h2", { class: "h2" }, "Start the shield on the bank's servers"),
-      h("pre", { class: "code" }, "uv run --env-file .env python -m shield.main")),
-    h("section", null, h("h2", { class: "h2" }, "Point each system at its plug"),
-      h("div", { class: "sheet" },
-        h("div", { class: "plug-h" }, h("span", null, "System"), h("span", null, "Change this address"), h("span", null, "What the shield does")),
-        plug("Chatbots and RAG", "OPENAI_BASE_URL=http://localhost:8100/v1", "Tags retrieved text by origin. Phone numbers, links and account numbers from outside content never reach the customer."),
-        plug("Agents", "TOOLS_BASE_URL=http://localhost:8200\nX-Shield-User: <customer id>", "Decides every tool call before it runs: allowed, refused, held for one confirmation, or run as a reversible twin."),
-        plug("ML team", "HF_ENDPOINT=http://localhost:8300\nPIP_INDEX_URL=http://localhost:8300/simple", "Rebuilds pickled model files in a sealed box. Holds package releases that do not match their source."))),
+  const L = S.cLang, t = CT[L], H = CONNECT_HOST;
+  if (!S.plugsAt || Date.now() - S.plugsAt > 9000) probePlugs();
+  const snip = (key, label, text, note) => h("div", { style: "margin-top:12px" },
+    h("div", { style: "display:flex;align-items:center;gap:10px;justify-content:space-between" },
+      h("span", { class: "dim", style: "font-size:12.5px" }, h("bdi", { dir: "ltr" }, label), note ? h("span", { style: "margin-inline-start:8px;color:" + P.wait }, note) : null),
+      h("button", { class: "btn", onClick: () => copyText(key, text) }, S.copied === key ? t.copied : t.copy)),
+    h("pre", { class: "code", dir: "ltr", style: "text-align:left" }, text));
+  const card = (axis, name, does, port, tabs) => {
+    const pr = S.plugs && S.plugs[axis], n = plugCount(axis);
+    const [word, color] = !pr ? [t.checking, P.none] : !pr.reachable ? [t.down, P.none] : n === 0 ? [t.wait, P.wait] : [t.ok(n), P.ok];
+    const cur = (S.cTab[axis] && tabs.find(x => x[0] === S.cTab[axis])) || tabs[0];
+    return h("section", { class: "sheet", style: "padding:16px 20px" },
+      h("div", { style: "display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;justify-content:space-between" },
+        h("h2", { class: "h2", style: "margin:0" }, name, h("span", { class: "dim", dir: "ltr", style: "font-weight:400;margin:0 10px;display:inline-block" }, ":" + port)),
+        h("span", { class: "status" }, h("i", { style: { background: color } }), word)),
+      h("p", { class: "dim", style: "margin:8px 0 10px;max-width:70ch" }, does),
+      h("div", { style: "display:flex;gap:6px;flex-wrap:wrap", dir: "ltr" },
+        tabs.map(x => h("button", { class: "btn" + (x === cur ? " btn-main" : ""), onClick: () => { S.cTab[axis] = x[0]; render(); } }, x[1]))),
+      snip(axis + ":" + cur[0], cur[1], cur[2], cur[3]));
+  };
+  const envTab = lines => ["env", ".env", lines.join("\n")];
+  const composeTab = lines => ["compose", "docker-compose", "environment:\n" + lines.map(x => "  - " + x).join("\n")];
+  const rag = ["OPENAI_BASE_URL=http://" + H + ":8100/v1"];
+  const ag = ["TOOLS_BASE_URL=http://" + H + ":8200"];
+  const ml = ["HF_ENDPOINT=http://" + H + ":8300"];
+  const lang = (code, label) => h("button", { class: "btn" + (L === code ? " btn-main" : ""), "aria-pressed": L === code ? "true" : "false", onClick: () => { S.cLang = code; render(); } }, label);
+  return h("div", { class: "scroll" }, h("div", { class: "wrap narrow", dir: L === "ar" ? "rtl" : "ltr", lang: L },
+    h("div", null,
+      h("div", { style: "display:flex;gap:6px;align-items:center;justify-content:flex-end", dir: "ltr" },
+        h("span", { class: "dim", style: "font-size:12.5px;margin-right:6px" }, t.lang), lang("en", "EN"), lang("fr", "FR"), lang("ar", "AR")),
+      h("h1", { class: "title" }, t.title),
+      h("p", { class: "lede" }, t.lede)),
+    h("section", null, h("h2", { class: "h2" }, t.start),
+      h("p", { class: "dim", style: "margin:0" }, t.startA),
+      h("pre", { class: "code", dir: "ltr", style: "text-align:left" }, "docker compose up -d"),
+      h("p", { class: "dim", style: "margin:12px 0 0" }, t.startB),
+      h("pre", { class: "code", dir: "ltr", style: "text-align:left" }, "uv run --env-file .env python -m shield.main"),
+      h("p", { class: "dim", style: "margin:12px 0 0" }, t.it)),
+    h("section", { style: "display:flex;flex-direction:column;gap:16px" }, h("h2", { class: "h2", style: "margin:0" }, t.point),
+      card("rag", t.chat, t.chatDoes, 8100, [envTab(rag), composeTab(rag)]),
+      card("agent", t.agents, t.agentDoes, 8200, [
+        ["env", ".env", ag.join("\n") + "\n# the agent also sends this header on every call:\n# X-Shield-User: <customer id>"],
+        composeTab(ag)]),
+      card("mlops", t.ml, t.mlDoes, 8300, [envTab(ml), composeTab(ml),
+        ["pip", "pip.conf", "[global]\nindex-url = http://" + H + ":8300/simple", t.pipNote]])),
     h("div", { class: "status" }, h("i", { style: { background: S.live ? P.ok : P.no } }),
-      S.live ? "This view is live: " + num(S.steps.length) + " decisions across " + S.laneOrder.length + " lanes so far." : "This view cannot reach the event stream. Check that the shield runs on port 8400."),
+      S.live ? t.live(num(S.steps.length)) : t.dead),
     samplePanel()));
 }
 function samplePanel() {
-  return h("section", { class: "sheet", style: "padding:16px 20px" },
+  return h("section", { class: "sheet", dir: "ltr", style: "padding:16px 20px" },
     h("h2", { class: "h2", style: "margin-bottom:4px" }, "Check the layout with sample data"),
     h("p", { class: "dim", style: "margin:0 0 12px;max-width:66ch" }, "Adds nine sample events. Each is labelled sample wherever it appears, and none is a real decision."),
     h("button", { class: "btn btn-main", onClick: postSamples, disabled: S.sampleBusy ? true : null }, S.sampleBusy ? "Adding" : "Add sample events"));
@@ -1035,6 +1155,7 @@ function onLive(e) {
   S.laneOrder.forEach(id => { S.seen[id] = laneSteps(id).length; });  // only what arrives live counts as new
   S.loaded = true;
   render();
+  setInterval(() => { if (S.page === "connect") probePlugs(); }, 10000);
   const es = new EventSource("stream");
   es.onopen = () => { S.live = true; scheduleRender(); };
   es.onerror = () => { S.live = false; scheduleRender(); };
