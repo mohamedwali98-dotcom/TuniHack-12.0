@@ -206,6 +206,18 @@ def test_rebuilt_model_is_served_with_hub_headers(tmp_path: Path, files) -> None
     assert PICKLE.decode() not in json.dumps([e.payload for e in events])
 
 
+@pytest.mark.parametrize("claimed", [True, False, None])
+def test_model_box_event_carries_the_boxs_output_equal(tmp_path: Path, files, claimed) -> None:
+    def rebuild(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
+        return fake_rebuild(data, out_dir, source_name=source_name).model_copy(update={"output_equal": claimed})
+
+    events: list[ShieldEvent] = []
+    r = TestClient(_app(tmp_path, files, events, rebuild=rebuild)).get(f"/{REPO}/resolve/main/model.safetensors")
+    assert r.status_code == 200  # a fidelity indicator never changes what is served
+    box = [e for e in events if e.kind == "model_box"]
+    assert box and box[-1].payload["output_equal"] is claimed
+
+
 def test_a_rebuild_kept_from_before_a_restart_is_shown_once(tmp_path: Path, files) -> None:
     """After a restart the rebuild comes from the disk cache; the dashboard showed nothing for it."""
     first: list[ShieldEvent] = []

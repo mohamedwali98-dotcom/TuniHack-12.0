@@ -59,6 +59,21 @@ Business (for the pitch slide; prices are estimates, say so):
 - Pitch caution: do not say "Tunisian law requires on-prem" (not verified); say "data stays inside the bank".
   Lakera's ~300M USD price is "reported". Expect the question "who wrote your test set and how big is it".
 
+## Gaps closed (Hedi, 29 Nov ~05:30, branch `gaps/redteam-helpers-weights`)
+
+- Gap 3, RAG red-team residuals: answer rule reads spoken digits (en/fr/derja/ar), bracketed
+  `[at]`/`[dot]`, and will not confirm a number the customer pasted when only outside content holds it
+  ("unconfirmed" sentence, 4 languages). `eval/results/rag_redteam.md`: 5/18 -> 0/18 attacks through,
+  0/8 legit damaged. Blind set rerun (`eval/results/rag_after_gap3.md`): 0/12 through, 8/8 kept (unchanged).
+- Gap 4, attack on our own helper: helper output can never become trusted (stamp origin comes from the
+  toolmap only). Fooled-helper tests in `tests/test_rebuild_step.py`, `tests/test_llm_plug.py`. Live run
+  `eval/results/helper_attack.md` (qwen3.8-27b): helper fooled 0/5, attacker value in answer 0/5.
+- Gap 5, same weights: the box checks every rebuilt tensor (`output_equal`), the `model_box` event and
+  the dashboard card show it ("checked in the box"; display only, never decides). Real box: true for the
+  trapped and clean fixtures. Live stack needs `docker compose up -d --build`.
+- Next from Faouzi's hand-over: blind test from public benchmarks (InjecAgent first), `.env.example`
+  `PYPI_UPSTREAM` vs `SHIELD_PYPI_UPSTREAM` (contract PR).
+
 ## Blockers / known issues
 
 - Official report template and submission link not received yet.

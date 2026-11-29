@@ -71,6 +71,7 @@ def test_trapped_model_is_rebuilt_and_payload_stays_in_the_box(fixtures: dict[st
 
     assert result.ok, result.error
     assert "PAYLOAD_RAN" in result.tmp_files_created  # the payload ran, inside the box's throwaway /tmp
+    assert result.output_equal is True  # the box read its own output back: every tensor identical
     assert not host_marker.exists()
     rebuilt = _tensors(result.output)
     clean = load(fixtures["clean_reference"])
@@ -90,6 +91,7 @@ def test_manifest_matches_what_the_host_measured(fixtures: dict[str, bytes], tmp
     assert m.tensors == {k: list(v.shape) for k, v in _tensors(result.output).items()}
     assert m.box_image_digest.startswith("sha256:")
     assert m.signature is None
+    assert result.output_equal is True
 
 
 @needs_box
@@ -239,6 +241,33 @@ def test_launcher_output_that_lies_about_its_manifest_is_not_rebuilt(via_launche
     via_launcher(_runner(raw=json.dumps(meta).encode() + b"\n" + body))
     result = run_box(b"model-bytes", tmp_path / "out")
     assert not result.ok and "manifest" in result.error
+
+
+def _with_meta(data: bytes, **extra) -> bytes:
+    head, _, body = _box_output(data).partition(b"\n")
+    meta = json.loads(head)
+    meta.update(extra)
+    return json.dumps(meta).encode() + b"\n" + body
+
+
+@pytest.mark.parametrize(("claim", "expected"), [
+    ({"output_equal": True}, True), ({"output_equal": False}, False),
+    ({}, None), ({"output_equal": "yes"}, None), ({"output_equal": 1}, None),
+], ids=["true", "false", "missing", "string", "int"])
+def test_output_equal_is_carried_only_when_a_real_bool(via_launcher, tmp_path: Path, claim: dict, expected) -> None:
+    via_launcher(_runner(raw=_with_meta(b"m", **claim)))
+    result = run_box(b"m", tmp_path / "out")
+    assert result.ok, result.error
+    assert result.output_equal is expected
+
+
+def test_a_true_claim_never_helps_an_output_that_does_not_match(via_launcher, tmp_path: Path) -> None:
+    head, _, body = _with_meta(b"m", output_equal=True).partition(b"\n")
+    meta = json.loads(head)
+    meta["manifest"]["tensors"] = {"w": [9, 9]}
+    via_launcher(_runner(raw=json.dumps(meta).encode() + b"\n" + body))
+    result = run_box(b"m", tmp_path / "out")
+    assert not result.ok and result.output_equal is None
 
 
 @pytest.mark.parametrize(("runner", "error"), [

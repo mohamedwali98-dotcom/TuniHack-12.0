@@ -177,7 +177,7 @@ def _sha256(data: bytes) -> str:
 def _box_evidence(result: BoxResult | None, signature_ok: bool | None) -> dict:
     ran = True if result is not None else None  # unknown, not "false", when no box ran for this event
     return {"payload_contained": ran,  # whatever the load ran, ran sealed in the box
-            "network_blocked": ran, "signature_ok": signature_ok, "output_equal": None,
+            "network_blocked": ran, "signature_ok": signature_ok, "output_equal": result.output_equal if result else None,
             "box_files_written": len(result.tmp_files_created) if result else 0,
             "box_seconds": round(result.seconds, 2) if result else None}
 
