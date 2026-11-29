@@ -7,8 +7,10 @@
 # point SHIELD_UPSTREAM_LLM_URL / HELPER_LLM_URL at http://host.docker.internal:11434/v1 (Ollama on
 # this machine), http://ollama:11434/v1 (gpu profile) or the team address.
 #
-# No Docker socket here on purpose: the model plug's sealed box needs `docker run` on the host, so
-# run the shield on the host for the model scene (`uv run python -m shield.main`). See shield/box/CLAUDE.md.
+# Model check: the shield never touches Docker. It sends model bytes to `box_launcher`, the only service
+# holding /var/run/docker.sock, which runs the sealed box (image `shield-box`, built by `box`) with fixed
+# flags and returns the raw output; the shield measures and signs it. The launcher has no published port
+# and sits only on the internal network `boxnet`. Never mount the socket anywhere else. See shield/box/CLAUDE.md.
 
 services:
   shield:
@@ -24,6 +26,35 @@ services:
         required: false
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    environment:
+      SHIELD_BOX_LAUNCHER_URL: http://box_launcher:8500
+    networks: [default, boxnet]
+    depends_on:
+      - box_launcher
+
+  # The only service with Docker access: runs the sealed box on the bytes the shield sends, nothing else.
+  box_launcher:
+    image: shield
+    command: ["/app/.venv/bin/python", "-m", "shield.box.launcher"]   # no uv: the filesystem is read-only
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # this service only
+    group_add:
+      - "0"   # the socket is root:root 660 in the container; the user joins its group, it does not run as root
+    networks: [boxnet]   # internal only: no published port, no internet
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      box:
+        condition: service_completed_successfully
+
+  # Builds the sealed box image the shield starts per model file; the container itself exits at once.
+  box:
+    build: shield/box
+    image: shield-box
+    network_mode: none
+    command: ["python", "-c", "print('shield-box image ready')"]
 
   demo_bank_tools:
     build: .
@@ -53,3 +84,7 @@ services:
 
 volumes:
   ollama: {}
+
+networks:
+  boxnet:
+    internal: true
