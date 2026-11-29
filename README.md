@@ -93,8 +93,8 @@ What does not work, from the same files:
   detector has little to see. On code-carrying pickle files (developer cases, not blind) picklescan
   flagged 2/2. `eval/results/mlops_dev_cases/mlops.md`.
 
-One customer flooding the chatbot: the other customer's p95 latency changes by +909.8% without the
-Defendet and by -0.1% with it (median of 5 repeats, worst +0.5%; stub model). `eval/results/bulkhead.md`.
+One customer flooding the chatbot: the other customer's p95 latency changes by +940.5% without
+Defendet and by -1.2% with it (median of 5 repeats, worst +0.2%; stub model). `eval/results/bulkhead.md`.
 
 ## Limits and responsible AI
 
@@ -125,8 +125,8 @@ Defendet and by -0.1% with it (median of 5 repeats, worst +0.5%; stub model). `e
 - **Package gate:** it proves a release matches the git tag the admin reviewed, not that the tag is safe.
   A backdoor committed to the repository itself (the XZ case) passes. Only listed projects are gated;
   every other package and every dependency is served as PyPI lists it. A wheel with compiled files never
-  matches a source tag, so in practice only pure-Python packages can be gated. The check of test and data
-  files is a prototype on branch `wali/supply-test-files`, not in this build.
+  matches a source tag, so in practice only pure-Python packages can be gated. Test and data files are
+  checked for hidden code (`PACKAGE_OPAQUE_DATA`), but custom-encrypted payloads are not decoded.
 - **Model rebuild removes code, not bad weights.** A model trained with a backdoor, or with altered
   weights, rebuilds into valid safetensors and is served. The pickle payload really runs inside the sealed
   box during the rebuild, so safety rests on Docker isolation, and the box launcher holds the Docker
@@ -212,8 +212,7 @@ outside content), its own contact and identifier formats for the answer rule, an
   bank's records, so another customer's data is removed even when it arrives as a trusted result.
 - **A wider answer rule:** amounts, dates and account references from outside content, not only
   contact details, and new disguises found by a red-team set the developers have not seen.
-- **Checks on the content of the source itself:** read test and data files in releases (prototype on
-  `wali/supply-test-files`) and flag code that differs from the project's usual patterns, so a
+- **Checks on the content of the source itself:** beyond the test and data file check, flag code that differs from the project's usual patterns, so a
   backdoor committed to the repository is held for review too.
 - **Weights as well as code:** compare a rebuilt model's behaviour with the reviewed one on a fixed
   set of inputs, to catch a backdoor hidden in the weights.
