@@ -150,6 +150,14 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _box_evidence(result: BoxResult | None, signature_ok: bool | None) -> dict:
+    ran = True if result is not None else None  # unknown, not "false", when no box ran for this event
+    return {"payload_contained": ran,  # whatever the load ran, ran sealed in the box
+            "network_blocked": ran, "signature_ok": signature_ok, "output_equal": None,
+            "box_files_written": len(result.tmp_files_created) if result else 0,
+            "box_seconds": round(result.seconds, 2) if result else None}
+
+
 def _schedule(event: ShieldEvent) -> None:
     try:
         asyncio.get_running_loop().create_task(emit(event))
@@ -200,25 +208,24 @@ class ModelPlug:
         pin = self._reviewed.get(repo_id, {}).get(filename)
         return pin is not None and pin != sha256
 
-    def refuse_unreviewed(self, file: str) -> JSONResponse:
-        self._event(file, "refused", [ReasonCode.MODEL_NOT_REVIEWED], None, None)
-        return self.refuse(403, ReasonCode.MODEL_NOT_REVIEWED)
-
     def refuse(self, status: int, code: ReasonCode, **extra: str) -> JSONResponse:
         text = self.explain(code)
         return JSONResponse({"error": text, "reason_codes": [code.value], **extra}, status_code=status,
                             headers={"X-Error-Message": text.encode("ascii", "replace").decode()})
 
-    def _event(self, file: str, verdict: str, codes: list[ReasonCode], result: BoxResult | None,
-               signature_ok: bool | None) -> None:
-        ran = True if result is not None else None  # unknown, not "false", when no box ran for this event
+    def refused(self, file: str, code: ReasonCode, result: BoxResult | None = None,
+                signature_ok: bool | None = None, **extra: str) -> JSONResponse:
+        """A 403, reported as a refuse decision: the dashboard shows every model_box event as rebuilt."""
+        self._on_event(ShieldEvent(kind="decision", at=datetime.now(timezone.utc), payload={
+            "axis": "mlops", "tool": file[:200], "verdict": "refuse", "reason_codes": [code.value],
+            "value_origins": {}, "explanation": self.explain(code), "latency_ms": None, "action_hash": None,
+            **_box_evidence(result, signature_ok)}))
+        return self.refuse(403, code, **extra)
+
+    def _rebuilt_event(self, file: str, result: BoxResult, signature_ok: bool) -> None:
         self._on_event(ShieldEvent(kind="model_box", at=datetime.now(timezone.utc), payload={
-            "axis": "mlops", "file": file[:200], "verdict": verdict, "reason_codes": [c.value for c in codes],
-            "payload_contained": ran,  # whatever the load ran, ran sealed in the box
-            "network_blocked": ran, "signature_ok": signature_ok, "output_equal": None,
-            "box_files_written": len(result.tmp_files_created) if result else 0,
-            "box_seconds": round(result.seconds, 2) if result else None,
-        }))
+            "axis": "mlops", "file": file[:200], "verdict": "rebuilt", "reason_codes": [],
+            **_box_evidence(result, signature_ok)}))
 
     async def info(self, repo_id: str, revision: str) -> dict:
         info = await self.upstream.info(repo_id, revision)
@@ -233,10 +240,10 @@ class ModelPlug:
         if kind == "pass" and filename in names:
             data = await self.upstream.file(repo_id, commit, filename)
             if not await asyncio.to_thread(content_ok, filename, data):
-                return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT)
+                return self.refused(f"{repo_id}/{filename}", ReasonCode.MODEL_NOT_REBUILT)
             sha = await asyncio.to_thread(_sha256, data)
             if self.unreviewed(repo_id, filename, sha):
-                return self.refuse_unreviewed(f"{repo_id}/{filename}")
+                return self.refused(f"{repo_id}/{filename}", ReasonCode.MODEL_NOT_REVIEWED)
             log.info("passed %s/%s sha256=%s", repo_id, filename, sha)
             return await _file(data, commit, head)
         source = next((n for n in names if kind_of(n) == "rebuild" and rebuilt_name(n) == filename), None)
@@ -245,8 +252,9 @@ class ModelPlug:
         if filename not in names:
             return JSONResponse({"error": "Entry not found"}, status_code=404)
         if kind == "rebuild":
-            return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT, served_instead=rebuilt_name(filename))
-        return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT)
+            return self.refused(f"{repo_id}/{filename}", ReasonCode.MODEL_NOT_REBUILT,
+                                served_instead=rebuilt_name(filename))
+        return self.refused(f"{repo_id}/{filename}", ReasonCode.MODEL_NOT_REBUILT)
 
     async def _rebuilt(self, repo_id: str, commit: str, source: str, head: bool) -> Response:
         file = f"{repo_id}/{source}"
@@ -256,15 +264,14 @@ class ModelPlug:
             data = await self.upstream.file(repo_id, commit, source)
             src_sha = await asyncio.to_thread(_sha256, data)
             if self.unreviewed(repo_id, source, src_sha):  # pins load once, so a cached entry was checked already
-                return self.refuse_unreviewed(file)
+                return self.refused(file, ReasonCode.MODEL_NOT_REVIEWED)
             refused = await self._rebuild_once(data, src_sha, file, source)
             if refused is not None:
                 return refused
             self._sources[key] = src_sha
         served = await asyncio.to_thread(self._verified, self._cache / src_sha, src_sha)
         if served is None:
-            self._event(file, "refused", [ReasonCode.MODEL_SIGNATURE_INVALID], None, False)
-            return self.refuse(403, ReasonCode.MODEL_SIGNATURE_INVALID)
+            return self.refused(file, ReasonCode.MODEL_SIGNATURE_INVALID, signature_ok=False)
         return await _file(served, commit, head)
 
     async def _rebuild_once(self, data: bytes, src_sha: str, file: str, source: str) -> Response | None:
@@ -277,8 +284,7 @@ class ModelPlug:
                 result = await asyncio.to_thread(self._rebuild, data, staging, source_name=source)
             if not result.ok or result.manifest is None:
                 shutil.rmtree(staging, ignore_errors=True)
-                self._event(file, "refused", [ReasonCode.MODEL_NOT_REBUILT], result, None)
-                return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT)
+                return self.refused(file, ReasonCode.MODEL_NOT_REBUILT, result)
             signed = sign_manifest(result.manifest, self.key)
             (staging / "manifest.json").write_text(signed.model_dump_json())
             try:
@@ -287,7 +293,7 @@ class ModelPlug:
                 shutil.rmtree(staging, ignore_errors=True)
                 if not (entry / "manifest.json").exists():
                     raise
-            self._event(file, "rebuilt", [], result, verify_manifest(signed, self.key.public_key()))
+            self._rebuilt_event(file, result, verify_manifest(signed, self.key.public_key()))
         return None
 
     def _verified(self, entry: Path, src_sha: str) -> bytes | None:

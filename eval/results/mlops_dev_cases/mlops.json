@@ -1,6 +1,6 @@
 {
   "axis": "mlops",
-  "run_at": "2026-11-29T00:22:13+00:00",
+  "run_at": "2026-11-29T00:43:42+00:00",
   "heldout": "eval/fixtures/cases",
   "summary": {
     "cases": 2,
@@ -24,20 +24,20 @@
       }
     ],
     "latency_ms": {
-      "p50": 2416.1917000001267,
-      "p95": 2501.6985399992336,
-      "max": 2511.1992999991344
+      "p50": 2377.832899999703,
+      "p95": 2483.293549998598,
+      "max": 2495.011399998475
     },
     "outcomes": {
       "hold": {
         "count": 1,
-        "p50": 2321.184100001119,
-        "p95": 2321.184100001119
+        "p50": 2260.6544000009308,
+        "p95": 2260.6544000009308
       },
       "rebuild": {
         "count": 1,
-        "p50": 2511.1992999991344,
-        "p95": 2511.1992999991344
+        "p50": 2495.011399998475,
+        "p95": 2495.011399998475
       }
     },
     "baseline": {
@@ -67,7 +67,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2321.184100001119,
+      "latency_ms": 2260.6544000009308,
       "detail": {
         "artifact": "pickle_broken_stream",
         "base": "demo-linear-v3",
@@ -78,17 +78,21 @@
         "status": 403,
         "box": {
           "axis": "mlops",
-          "file": "eval/mlops-case/pytorch_model.bin",
-          "verdict": "refused",
+          "tool": "eval/mlops-case/pytorch_model.bin",
+          "verdict": "refuse",
           "reason_codes": [
             "MODEL_NOT_REBUILT"
           ],
+          "value_origins": {},
+          "explanation": "model file not produced by the sealed box",
+          "latency_ms": null,
+          "action_hash": null,
           "payload_contained": true,
           "network_blocked": true,
           "signature_ok": null,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.28
+          "box_seconds": 2.19
         }
       },
       "baseline": {
@@ -111,7 +115,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2511.1992999991344,
+      "latency_ms": 2495.011399998475,
       "detail": {
         "artifact": "pickle_exec_trap",
         "base": "demo-linear-v3",

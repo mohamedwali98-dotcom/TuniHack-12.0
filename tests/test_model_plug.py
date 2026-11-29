@@ -258,6 +258,26 @@ def test_upstream_is_asked_for_exactly_the_requested_file(tmp_path: Path) -> Non
     assert r.status_code == 200 and r.content == b'{"other": 1}'
 
 
+@pytest.mark.parametrize("upstream, path, reviewed, code", [
+    ({"pytorch_model.bin": BROKEN}, "model.safetensors", None, "MODEL_NOT_REBUILT"),  # the box could not rebuild it
+    ({"pytorch_model.bin": PICKLE}, "pytorch_model.bin", None, "MODEL_NOT_REBUILT"),  # the pickle asked for as-is
+    ({"modeling_evil.py": b"import os"}, "modeling_evil.py", None, "MODEL_NOT_REBUILT"),  # code is never served
+    ({"model.safetensors": PICKLE}, "model.safetensors", None, "MODEL_NOT_REBUILT"),  # not what its name says
+    ({"model.safetensors": CHANGED_ST}, "model.safetensors", {REPO: {"model.safetensors": _sha(REVIEWED_ST)}},
+     "MODEL_NOT_REVIEWED"),
+])
+def test_every_refusal_reaches_the_dashboard_as_a_refuse_decision(tmp_path: Path, upstream: dict, path: str,
+                                                                   reviewed: dict | None, code: str) -> None:
+    """The dashboard shows model_box events as rebuilt: a refusal must never be one (it read as REBUILT)."""
+    events: list[ShieldEvent] = []
+    r = TestClient(_app(tmp_path, {"config.json": CONFIG, **upstream}, events, reviewed=reviewed)).get(
+        f"/{REPO}/resolve/main/{path}")
+    assert r.status_code == 403
+    assert [(e.kind, e.payload["axis"], e.payload["verdict"], e.payload["reason_codes"]) for e in events] == [
+        ("decision", "mlops", "refuse", [code])]
+    assert events[0].payload["tool"].startswith(REPO) and events[0].payload["explanation"]
+
+
 def test_signature_failure_event_does_not_claim_a_box_ran(tmp_path: Path, files) -> None:
     events: list[ShieldEvent] = []
     client = TestClient(_app(tmp_path, files, events))
