@@ -1096,7 +1096,7 @@ function renderConnect() {
   const composeTab = lines => ["compose", "docker-compose", "environment:\n" + lines.map(x => "  - " + x).join("\n")];
   const rag = ["OPENAI_BASE_URL=http://" + H + ":8100/v1"];
   const ag = ["TOOLS_BASE_URL=http://" + H + ":8200"];
-  const ml = ["HF_ENDPOINT=http://" + H + ":8300", "PIP_INDEX_URL=http://" + H + ":8300/simple"];
+  const ml = ["HF_ENDPOINT=http://" + H + ":8300", "PIP_INDEX_URL=http://" + H + ":8300/simple", "HF_HUB_ETAG_TIMEOUT=600", "HF_HUB_DOWNLOAD_TIMEOUT=600"];
   const lang = (code, label) => h("button", { class: "btn" + (L === code ? " btn-main" : ""), "aria-pressed": L === code ? "true" : "false", onClick: () => { S.cLang = code; render(); } }, label);
   return h("div", { class: "scroll" }, h("div", { class: "wrap narrow", dir: L === "ar" ? "rtl" : "ltr", lang: L },
     h("div", null,
