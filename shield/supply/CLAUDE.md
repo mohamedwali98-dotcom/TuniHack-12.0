@@ -25,6 +25,9 @@ and the last trusted version keeps being served, so the team's systems keep runn
 Built so far: P1 (`source.py`, all files, build-generated metadata allowlisted), P3 for test and data
 files, plus the investigator. Design, checks and demo releases in `DESIGN.md`; run
 `uv run python -m shield.supply RELEASE [--tag REVIEWED_TAG] [--no-llm]` (P1 runs only with `--tag`).
+PyPI index (`index.py`, served by the model plug at `/simple/{project}/`): projects gated in
+`config/reviewed_packages.yaml` list only admitted files (with `#sha256`); held files send a `decision`
+event (verdict `hold`), so pip installs the last trusted version. Ungated projects pass through.
 
 New reason codes go through a `contract:` PR (`shield/core/reason_codes.py` is a shared contract).
 Weak signals never hold a release on their own; they add notes for the investigator.
