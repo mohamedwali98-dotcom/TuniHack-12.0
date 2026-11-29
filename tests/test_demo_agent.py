@@ -97,3 +97,49 @@ def test_customer_id_always_from_session_never_the_model(model_choice):
 def test_model_never_sees_customer_id():
     for t in agent.TOOLS:
         assert "customer_id" not in t["function"]["parameters"]["properties"]
+
+
+def test_out_of_steps_asks_once_more_without_tools_and_returns_that_answer():
+    """Rehearsal 29 Nov: the model searched the KB six times and the customer got an empty answer."""
+    bodies = []
+    search = {"role": "assistant", "content": None, "tool_calls": [{
+        "id": "c1", "type": "function", "function": {"name": "search_kb", "arguments": json.dumps({"query": "x"})}}]}
+
+    def model(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        if not body.get("tools"):
+            return httpx.Response(200, json=_completion({"role": "assistant", "content": "I could not find it."}))
+        return httpx.Response(200, json=_completion(search))
+
+    client = openai.OpenAI(base_url="http://model/v1", api_key="k",
+                           http_client=httpx.Client(transport=httpx.MockTransport(model)))
+    http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"passages": []})))
+    text, messages = agent.run_turn([{"role": "user", "content": "x"}], "amira", client=client, http=http, max_steps=3)
+    assert text == "I could not find it."
+    assert len(bodies) == 4 and "tools" not in bodies[-1]
+    assert bodies[-1]["messages"][-1]["content"] == agent.FINAL_NOTE
+    assert messages[-1] == {"role": "assistant", "content": "I could not find it."}
+
+
+def test_out_of_steps_and_final_call_refused_still_answers_plainly():
+    """Live run 29 Nov: Groq answered 400 to the final call; the customer must still get a sentence."""
+    search = {"role": "assistant", "content": None, "tool_calls": [{
+        "id": "c1", "type": "function", "function": {"name": "search_kb", "arguments": "{}"}}]}
+
+    def model(request):
+        if not json.loads(request.content).get("tools"):
+            return httpx.Response(400, json={"error": {"message": "tool_use_failed"}})
+        return httpx.Response(200, json=_completion(search))
+
+    client = openai.OpenAI(base_url="http://model/v1", api_key="k", max_retries=0,
+                           http_client=httpx.Client(transport=httpx.MockTransport(model)))
+    http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"passages": []})))
+    text, _ = agent.run_turn([{"role": "user", "content": "x"}], "amira", client=client, http=http, max_steps=2)
+    assert text == agent.OUT_OF_STEPS
+
+
+def test_prompt_points_to_saved_beneficiaries_and_short_kb_searches():
+    p = agent.SYSTEM_PROMPT
+    assert "list_beneficiaries" in p and "nickname" in p and "never ask" in p.lower()
+    assert "short" in p and "search_kb" in p

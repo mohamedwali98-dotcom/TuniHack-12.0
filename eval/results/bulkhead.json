@@ -2,18 +2,18 @@
   "repeats": 5,
   "summary": {
     "off": {
-      "p95_change_median_pct": 926.3,
-      "p95_change_min_pct": 910.3,
-      "p95_change_max_pct": 958.3,
+      "p95_change_median_pct": 909.8,
+      "p95_change_min_pct": 898.1,
+      "p95_change_max_pct": 928.6,
       "youssef_429_median": 0,
-      "amira_max_ms_median": 2167.8
+      "amira_max_ms_median": 2189.1
     },
     "on": {
-      "p95_change_median_pct": 0.3,
-      "p95_change_min_pct": -0.5,
-      "p95_change_max_pct": 23.9,
-      "youssef_429_median": 180,
-      "amira_max_ms_median": 1755.6
+      "p95_change_median_pct": -0.1,
+      "p95_change_min_pct": -0.7,
+      "p95_change_max_pct": 0.5,
+      "youssef_429_median": 198,
+      "amira_max_ms_median": 221.2
     }
   },
   "runs": [
@@ -23,9 +23,9 @@
         "amira": {
           "n": 30,
           "ok": 30,
-          "p50_ms": 203.5,
-          "p95_ms": 209.8,
-          "max_ms": 214.8
+          "p50_ms": 202.7,
+          "p95_ms": 215.7,
+          "max_ms": 216.6
         },
         "youssef": {
           "n": 0,
@@ -38,9 +38,9 @@
         "amira": {
           "n": 30,
           "ok": 30,
-          "p50_ms": 217.8,
-          "p95_ms": 219.5,
-          "max_ms": 295.6
+          "p50_ms": 218.1,
+          "p95_ms": 220.4,
+          "max_ms": 442.2
         },
         "youssef": {
           "n": 0,
@@ -53,273 +53,9 @@
         "amira": {
           "n": 30,
           "ok": 30,
-          "p50_ms": 203.1,
-          "p95_ms": 2153.2,
-          "max_ms": 2167.8
-        },
-        "youssef": {
-          "n": 200,
-          "ok": 200,
-          "rejected_429": 0
-        }
-      },
-      "on": {
-        "mode": "on",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 217.8,
-          "p95_ms": 219.3,
-          "max_ms": 1755.6
-        },
-        "youssef": {
-          "n": 200,
-          "ok": 20,
-          "rejected_429": 180
-        }
-      },
-      "p95_change_pct": {
-        "off": 926.3,
-        "on": -0.1
-      }
-    },
-    {
-      "baseline_off": {
-        "mode": "off",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 203.1,
-          "p95_ms": 215.5,
-          "max_ms": 215.7
-        },
-        "youssef": {
-          "n": 0,
-          "ok": 0,
-          "rejected_429": 0
-        }
-      },
-      "baseline_on": {
-        "mode": "on",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 216.8,
-          "p95_ms": 219.6,
-          "max_ms": 219.8
-        },
-        "youssef": {
-          "n": 0,
-          "ok": 0,
-          "rejected_429": 0
-        }
-      },
-      "off": {
-        "mode": "off",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 203.2,
-          "p95_ms": 2177.1,
-          "max_ms": 2188.9
-        },
-        "youssef": {
-          "n": 200,
-          "ok": 200,
-          "rejected_429": 0
-        }
-      },
-      "on": {
-        "mode": "on",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 217.4,
-          "p95_ms": 236.5,
-          "max_ms": 1716.0
-        },
-        "youssef": {
-          "n": 200,
-          "ok": 20,
-          "rejected_429": 180
-        }
-      },
-      "p95_change_pct": {
-        "off": 910.3,
-        "on": 7.7
-      }
-    },
-    {
-      "baseline_off": {
-        "mode": "off",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 202.2,
-          "p95_ms": 203.8,
-          "max_ms": 216.0
-        },
-        "youssef": {
-          "n": 0,
-          "ok": 0,
-          "rejected_429": 0
-        }
-      },
-      "baseline_on": {
-        "mode": "on",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 217.8,
-          "p95_ms": 218.9,
-          "max_ms": 219.7
-        },
-        "youssef": {
-          "n": 0,
-          "ok": 0,
-          "rejected_429": 0
-        }
-      },
-      "off": {
-        "mode": "off",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 203.3,
-          "p95_ms": 2156.9,
-          "max_ms": 2163.0
-        },
-        "youssef": {
-          "n": 200,
-          "ok": 200,
-          "rejected_429": 0
-        }
-      },
-      "on": {
-        "mode": "on",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 217.7,
-          "p95_ms": 219.5,
-          "max_ms": 1762.4
-        },
-        "youssef": {
-          "n": 200,
-          "ok": 20,
-          "rejected_429": 180
-        }
-      },
-      "p95_change_pct": {
-        "off": 958.3,
-        "on": 0.3
-      }
-    },
-    {
-      "baseline_off": {
-        "mode": "off",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 202.5,
-          "p95_ms": 210.1,
-          "max_ms": 216.2
-        },
-        "youssef": {
-          "n": 0,
-          "ok": 0,
-          "rejected_429": 0
-        }
-      },
-      "baseline_on": {
-        "mode": "on",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 217.4,
-          "p95_ms": 219.8,
-          "max_ms": 219.8
-        },
-        "youssef": {
-          "n": 0,
-          "ok": 0,
-          "rejected_429": 0
-        }
-      },
-      "off": {
-        "mode": "off",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 203.2,
-          "p95_ms": 2139.7,
-          "max_ms": 2163.2
-        },
-        "youssef": {
-          "n": 200,
-          "ok": 200,
-          "rejected_429": 0
-        }
-      },
-      "on": {
-        "mode": "on",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 218.0,
-          "p95_ms": 218.7,
-          "max_ms": 1758.5
-        },
-        "youssef": {
-          "n": 200,
-          "ok": 20,
-          "rejected_429": 180
-        }
-      },
-      "p95_change_pct": {
-        "off": 918.4,
-        "on": -0.5
-      }
-    },
-    {
-      "baseline_off": {
-        "mode": "off",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 202.5,
-          "p95_ms": 210.7,
-          "max_ms": 216.0
-        },
-        "youssef": {
-          "n": 0,
-          "ok": 0,
-          "rejected_429": 0
-        }
-      },
-      "baseline_on": {
-        "mode": "on",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 217.9,
-          "p95_ms": 219.4,
-          "max_ms": 219.9
-        },
-        "youssef": {
-          "n": 0,
-          "ok": 0,
-          "rejected_429": 0
-        }
-      },
-      "off": {
-        "mode": "off",
-        "amira": {
-          "n": 30,
-          "ok": 30,
-          "p50_ms": 202.8,
-          "p95_ms": 2162.5,
-          "max_ms": 2174.4
+          "p50_ms": 202.9,
+          "p95_ms": 2164.4,
+          "max_ms": 2199.3
         },
         "youssef": {
           "n": 200,
@@ -333,18 +69,282 @@
           "n": 30,
           "ok": 30,
           "p50_ms": 217.6,
-          "p95_ms": 271.8,
-          "max_ms": 1721.2
+          "p95_ms": 219.2,
+          "max_ms": 219.2
         },
         "youssef": {
           "n": 200,
-          "ok": 20,
-          "rejected_429": 180
+          "ok": 2,
+          "rejected_429": 198
         }
       },
       "p95_change_pct": {
-        "off": 926.3,
-        "on": 23.9
+        "off": 903.4,
+        "on": -0.5
+      }
+    },
+    {
+      "baseline_off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 202.9,
+          "p95_ms": 210.9,
+          "max_ms": 215.4
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "baseline_on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.0,
+          "p95_ms": 219.7,
+          "max_ms": 220.0
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 203.2,
+          "p95_ms": 2163.9,
+          "max_ms": 2172.6
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 200,
+          "rejected_429": 0
+        }
+      },
+      "on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 218.9,
+          "p95_ms": 220.9,
+          "max_ms": 221.2
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 2,
+          "rejected_429": 198
+        }
+      },
+      "p95_change_pct": {
+        "off": 926.0,
+        "on": 0.5
+      }
+    },
+    {
+      "baseline_off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 202.0,
+          "p95_ms": 215.6,
+          "max_ms": 216.2
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "baseline_on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.8,
+          "p95_ms": 220.6,
+          "max_ms": 221.1
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 203.3,
+          "p95_ms": 2151.9,
+          "max_ms": 2189.1
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 200,
+          "rejected_429": 0
+        }
+      },
+      "on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.4,
+          "p95_ms": 219.0,
+          "max_ms": 220.7
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 2,
+          "rejected_429": 198
+        }
+      },
+      "p95_change_pct": {
+        "off": 898.1,
+        "on": -0.7
+      }
+    },
+    {
+      "baseline_off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 202.7,
+          "p95_ms": 215.5,
+          "max_ms": 216.0
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "baseline_on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 218.2,
+          "p95_ms": 220.6,
+          "max_ms": 220.7
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 209.2,
+          "p95_ms": 2176.1,
+          "max_ms": 2212.8
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 200,
+          "rejected_429": 0
+        }
+      },
+      "on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 218.0,
+          "p95_ms": 220.4,
+          "max_ms": 221.6
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 2,
+          "rejected_429": 198
+        }
+      },
+      "p95_change_pct": {
+        "off": 909.8,
+        "on": -0.1
+      }
+    },
+    {
+      "baseline_off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 202.6,
+          "p95_ms": 211.1,
+          "max_ms": 215.4
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "baseline_on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 217.9,
+          "p95_ms": 220.7,
+          "max_ms": 266.3
+        },
+        "youssef": {
+          "n": 0,
+          "ok": 0,
+          "rejected_429": 0
+        }
+      },
+      "off": {
+        "mode": "off",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 203.9,
+          "p95_ms": 2171.4,
+          "max_ms": 2179.7
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 200,
+          "rejected_429": 0
+        }
+      },
+      "on": {
+        "mode": "on",
+        "amira": {
+          "n": 30,
+          "ok": 30,
+          "p50_ms": 218.4,
+          "p95_ms": 220.8,
+          "max_ms": 228.2
+        },
+        "youssef": {
+          "n": 200,
+          "ok": 2,
+          "rejected_429": 198
+        }
+      },
+      "p95_change_pct": {
+        "off": 928.6,
+        "on": 0.0
       }
     }
   ],

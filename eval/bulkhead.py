@@ -178,8 +178,9 @@ def _markdown(r: dict) -> str:
                      f"{run['off']['amira']['p95_ms']} | {run['p95_change_pct']['off']:+}% | "
                      f"{run['on']['amira']['p95_ms']} | {run['p95_change_pct']['on']:+}% | "
                      f"{run['on']['amira']['max_ms']} | {y['ok']}/{y['rejected_429']} |")
-    lines += ["", "The budget caps the flood, but requests admitted before the cap still queue at the model; "
-              "with few samples a single slow answer shows in the max column before it moves the p95.",
+    lines += ["", "Two limits work together: the token budget refuses the flood once the lane's minute is used, "
+              "and the per-lane cap (SHIELD_LANE_CONCURRENCY, default 2) refuses requests while the lane already "
+              "has that many in flight, so the flooding lane cannot fill the model's slots ahead of other lanes.",
               "", NOTE, ""]
     return "\n".join(lines)
 
