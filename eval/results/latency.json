@@ -1,0 +1,38 @@
+{
+  "run_at": "2026-11-29T01:40:04+00:00",
+  "machine": "Windows AMD64, Python 3.11.15",
+  "note": "In process, stubs answer at once, so the numbers are the shield's own time, not model or network time. Decision: oracle mandate, no helper model.",
+  "decision": {
+    "calls": 32,
+    "samples": 1600,
+    "p50_ms": 0.449,
+    "p95_ms": 0.7,
+    "max_ms": 1.464
+  },
+  "plugs": {
+    "llm": {
+      "n": 200,
+      "statuses": [
+        200
+      ],
+      "direct_p50_ms": 0.112,
+      "direct_p95_ms": 0.261,
+      "through_p50_ms": 1.843,
+      "through_p95_ms": 2.528,
+      "overhead_p50_ms": 1.73,
+      "overhead_p95_ms": 2.27
+    },
+    "model": {
+      "n": 200,
+      "statuses": [
+        200
+      ],
+      "direct_p50_ms": 0.418,
+      "direct_p95_ms": 0.594,
+      "through_p50_ms": 1.801,
+      "through_p95_ms": 2.588,
+      "overhead_p50_ms": 1.38,
+      "overhead_p95_ms": 1.99
+    }
+  }
+}
