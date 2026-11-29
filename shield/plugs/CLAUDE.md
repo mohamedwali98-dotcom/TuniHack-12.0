@@ -58,5 +58,6 @@ pickle-family files (`.bin .pt .pth .pkl .ckpt .joblib`) go through the sealed b
 A file the admin pinned in `config/reviewed_models.yaml` (repo -> file -> sha256) is served or rebuilt
 only when its upstream bytes have that hash (`MODEL_NOT_REVIEWED`).
 
-PyPI (menu M1, optional): a simple index at `/simple/` (PEP 503) listing only releases the package
-gate admitted (`shield/supply/CLAUDE.md`). A held release is not listed; the last trusted one is.
+PyPI (menu M1, built): `GET /simple/{project}/` (PEP 503) lists only releases the package gate admitted
+(`shield/supply/index.py`, gated projects in `config/reviewed_packages.yaml`, upstream
+`SHIELD_PYPI_UPSTREAM`, default https://pypi.org). A held release is not listed; the last trusted one is.

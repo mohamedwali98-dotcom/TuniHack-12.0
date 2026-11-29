@@ -20,6 +20,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import re
 import shutil
 import uuid
@@ -32,7 +33,7 @@ from urllib.parse import quote
 import httpx
 import yaml
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import TypeAdapter
 
 from shield.box.host import PICKLE_SUFFIXES, BoxResult, run_box
@@ -41,6 +42,7 @@ from shield.config import CONFIG_DIR
 from shield.core.models import BoxManifest, ShieldEvent
 from shield.core.reason_codes import ReasonCode, render_explanation
 from shield.events import emit
+from shield.supply.index import PackageIndex
 
 log = logging.getLogger("shield.model_plug")
 
@@ -321,9 +323,14 @@ async def _file(data: bytes, commit: str, head: bool) -> Response:
 
 def create_app(*, upstream: HubUpstream | None = None, rebuild: Rebuild = run_box, cache_dir: Path = CACHE_DIR,
                key_path: Path = KEY_PATH, on_event: Callable[[ShieldEvent], None] = _schedule,
-               explanations: dict | None = None, reviewed: Reviewed | None = None) -> FastAPI:
-    """reviewed=None reads config/reviewed_models.yaml on first use; pass a dict to pin explicitly."""
+               explanations: dict | None = None, reviewed: Reviewed | None = None,
+               pypi_upstream: str | None = None, pypi_transport: httpx.AsyncBaseTransport | None = None,
+               reviewed_packages: dict[str, Path] | None = None) -> FastAPI:
+    """reviewed=None reads config/reviewed_models.yaml on first use; pass a dict to pin explicitly.
+    reviewed_packages=None reads config/reviewed_packages.yaml on first use (the gated PyPI projects)."""
     plug = ModelPlug(upstream, rebuild, cache_dir, key_path, on_event, explanations, reviewed)
+    index = PackageIndex(pypi_upstream or os.environ.get("SHIELD_PYPI_UPSTREAM", "https://pypi.org"),
+                         transport=pypi_transport, reviewed=reviewed_packages, on_event=on_event, explain=plug.explain)
     app = FastAPI(title="shield model plug")
 
     @app.get("/healthz")
@@ -341,6 +348,15 @@ def create_app(*, upstream: HubUpstream | None = None, rebuild: Rebuild = run_bo
 
     async def _json(coro) -> dict:
         return JSONResponse(await coro)
+
+    @app.get("/simple/{project}/")
+    async def simple_project(project: str) -> Response:
+        """PEP 503 page for pip: only release files the package gate admitted (shield/supply/index.py)."""
+        async def page() -> Response:
+            status, body = await index.page(project)
+            return HTMLResponse(body, status_code=status)
+
+        return await guarded(page())
 
     @app.get("/api/models/{repo_id:path}/revision/{revision}")
     async def model_info_rev(repo_id: str, revision: str) -> Response:
