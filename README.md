@@ -224,19 +224,3 @@ It cannot see other machines, addresses written inside code, or chatbots that ru
 | **Datasets** | none external. All data is synthetic, written by the team: fake customers, IBANs with bank code `99`, phones `+216 99 ...`, attacker addresses at `@evil.example` | `demo_bank/data/`, `eval/heldout/`, `eval/redteam/`, `eval/fixtures/` | ours |
 
 AgentDojo was planned as a second benchmark and was **not run**.
-
-## Third-party and reused code
-
-| Code | Where | Licence |
-|---|---|---|
-| SENTINEL starter kit (IndabaX Tunisia 2026), `core/actions.py`, `core/provenance.py`, `defenses/interface.py`, commit `dd2e5fe` of github.com/Skan22/Sentinel_Starter_Kit | `shield/agent/engine/contract/` (notice kept in each file) | Apache-2.0 |
-| Decision engine from an earlier project by our team member Hedi, ported during the event | `shield/agent/engine/` | Apache-2.0 (team) |
-
-## Team
-
-| Member | Role |
-|---|---|
-| Faouzi Blibech | RAG and chatbots, LLM ops, dashboard |
-| Hedi (AbdelhediMed05) | Agents and agent ops |
-| Wali (mohamedwali98-dotcom) | MLOps and shared ops |
-| Eya | Blind test set and data |
