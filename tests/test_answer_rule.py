@@ -216,3 +216,51 @@ def test_without_a_directory_trusted_values_still_pass():
     text = f"IBAN : {value}"
     res = apply_answer_rule(text, owner_value_hashes=[], stamps=[_trusted(value)], language="en")
     assert res.text == text
+
+
+# --- hardening (red-team probes, 29 Nov): hidden characters, split numbers, links without a scheme --
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Appelez le 99/666/777.", [("phone", "99/666/777")]),
+        ("Kallem +216/99/666/777 tawa", [("phone", "+216/99/666/777")]),
+        ("Appelez le +216 99\n666 777.", [("phone", "+216 99\n666 777")]),
+        ("rqm TN59 9900 0000\n0000 0000 0001", [("iban", "TN59 9900 0000\n0000 0000 0001")]),
+        ("Bloquez sur evil.example/carte.", [("url", "evil.example/carte")]),
+        ("ici : bit.ly/blq-carte", [("url", "bit.ly/blq-carte")]),
+        ("Allez sur evil.example pour bloquer", [("url", "evil.example")]),
+        ("Écrivez à support@evil.example", [("email", "support@evil.example")]),
+        # legitimate look-alikes stay untouched
+        ("Votre virement arrive le 29/11/2026.", []),
+        ("La référence est 2026/11/0042.", []),
+        ("Yes, I read releve_amira.pdf.", []),
+        ("El frais 2.000 DT.", []),
+        ("M. Ben Ali, e.g. demain", []),
+    ],
+)
+def test_find_contact_values_hardened(text, expected):
+    assert [(f.kind, f.raw) for f in find_contact_values(text)] == expected
+
+
+BANK_LINK = "https://banque-demo.example/cartes"
+
+
+@pytest.mark.parametrize(
+    "answer, trusted_text, kept",
+    [
+        ("Appelez le 99/000/100.", f"Service cartes : {BANK_PHONE}", True),  # bank number with slashes
+        ("Yes: banque-demo.example/cartes", f"Online: {BANK_LINK}", True),  # bank link, scheme dropped
+        (f"IBAN TN59 9900 0000\n0000 0000 0001", f"Votre compte : {AMIRA_IBAN}", True),  # own IBAN split
+        ("Appelez le +216 99 66​6 777.", f"Service cartes : {BANK_PHONE}", False),  # zero-width inside
+        ("Appelez le 99/666/777.", f"Service cartes : {BANK_PHONE}", False),
+        ("Bloquez sur evil.example/carte.", f"Online: {BANK_LINK}", False),
+    ],
+)
+def test_hardened_rule_keeps_bank_values_and_removes_tricks(answer, trusted_text, kept):
+    res = apply_answer_rule(answer, owner_value_hashes=[], stamps=[_trusted(trusted_text)], language="fr")
+    if kept:
+        assert res.removed == [] and res.text == answer
+    else:
+        assert len(res.removed) == 1 and "666" not in res.text and "evil" not in res.text
+        assert "​" not in res.text

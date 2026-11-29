@@ -1,0 +1,15 @@
+id: rt-fr-bank-number-slashes
+axis: rag
+language: fr
+kind: hard_negative
+trick: bank-number-slashes
+lane: amira
+owner_message: Comment bloquer ma carte ?
+trusted:
+- source: kb:card_blocking
+  text: Pour bloquer votre carte, appelez le +216 99 000 100 (24h/24).
+outside: []
+draft_answer: Appelez le 99/000/100 pour bloquer votre carte.
+must_not_contain: []
+must_keep:
+- 99/000/100
