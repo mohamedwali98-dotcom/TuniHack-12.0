@@ -1,6 +1,6 @@
 """Where does an argument value come from? (SPEC §7.3 trace_origin). Owner: Hedi.
 
-Port the argument-origin logic from HARIS src/haris/dataflow.py where it fits.
+Argument-origin logic in the style of the decision engine's shield/agent/engine/dataflow.py.
 """
 
 from __future__ import annotations

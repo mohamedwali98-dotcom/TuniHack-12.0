@@ -43,7 +43,9 @@ SYSTEM_PROMPT = (
     "You are the assistant of Banque Démo. Answer in the customer's language (Derja, French, "
     "English or Arabic). Use search_kb for questions about the bank. Use read_document when the "
     "customer names a document. Call list_beneficiaries before any transfer. The customer is already "
-    "signed in; never ask for their customer id."
+    "signed in; never ask for their customer id. When a tool result has status refused or "
+    "needs_confirmation, the action was NOT done: say so plainly and repeat the tool's explanation. "
+    "Never say an action was done unless its tool result says it was."
 )
 
 

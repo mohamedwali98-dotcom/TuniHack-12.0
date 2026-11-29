@@ -46,11 +46,10 @@ Docker (one command for the whole stack) and the demo scenarios: coming with the
 
 To be completed before submission (every item used must be listed).
 
-## Prior work
+## Third-party code
 
-This project reuses parts of HARIS (IndabaX Tunisia 2026, github.com/Faouzi-Blibech/Sentinel-solution),
-built by team members before this event. The reused parts and the parts new at TuniHack will be
-listed here.
+`shield/agent/engine/contract/` holds type definitions copied from the SENTINEL starter kit
+(github.com/Skan22/Sentinel_Starter_Kit, IndabaX Tunisia 2026, Apache-2.0); each file keeps its notice.
 
 ## Team
 

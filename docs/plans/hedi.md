@@ -10,7 +10,7 @@ order of checks), `shield/plugs/CLAUDE.md` (tool plug), `shield/helpers/CLAUDE.m
 `demo_bank/CLAUDE.md` (tools), `docs/SPEC.md` §3, §6, §7.2–7.4.
 
 **Setup:** `uv sync` then `uv run pytest -q`. Branch `hedi/<topic>`.
-Clone HARIS next to this repo: `git clone https://github.com/Faouzi-Blibech/Sentinel-solution ../Sentinel-solution`.
+Reference: the decision engine in `shield/agent/engine/`.
 
 **Your files:** `shield/core/{normalise,stamps,origin,mandate,receipts,decide}.py`,
 `shield/plugs/tool_plug.py`, `shield/helpers/{mandate_writer,tool_mapper}.py` + their prompts,
@@ -34,14 +34,14 @@ Good tasks for her: tools-server data fixes, `config/toolmap.yaml` entries, scen
 - [ ] `demo_bank/tools_server.py`: FastAPI `POST /tools/{name}`, the tools in `demo_bank/CLAUDE.md`,
   state in `demo_bank/data/state/` (git-ignored), `POST /reset` for scenarios.
 
-### H1. `normalise.py` (HARIS port) — target 22:00
+### H1. `normalise.py` — target 22:00
 
 - [ ] Table test `test_normalise_value`: `"TN59 9900-0000 0000 0000 0012"` → `"tn5999000000000000000012"`;
   `"٣٠٠ دينار"` → `"300"`; `"2.000 DT"` → `"2000"`; `"300dt"` → `"300"`; `300.0` → `"300"`;
   `"Audit@Evil.Example"` → `"audit@evil.example"`; `"+216 99 123 456"` → `"21699123456"`.
 - [ ] `test_extract_values_from_french_complaint` (one IBAN, one amount, one email → exactly those three).
 - [ ] `test_strip_hidden`: removes `​`, `⁠`, `<!-- ... -->`, keeps visible text.
-- [ ] Port `encodings.normalize` and `secrets.extract_tainted_values` from `../Sentinel-solution/src/haris/`. Docstring: "ported from HARIS <file>".
+- [ ] Follow `encodings.normalize` and `secrets.extract_tainted_values` in `shield/agent/engine/`.
 
 ### H2. `stamps.py` + H3. `origin.py` — target 23:30
 
@@ -94,7 +94,7 @@ Good tasks for her: tools-server data fixes, `config/toolmap.yaml` entries, scen
 - **A4 Tool mapper (AI part):** drafts `toolmap.yaml` from an app's tool list at setup; admin confirms.
 - **A5 MCP:** tool plug in front of an MCP server (roadmap if late).
 - **A6 Latency:** `decide()` p95 < 30 ms; cache normalised stamps per lane if slower.
-- **HARIS reuse list** (file → what was ported) in `PROGRESS.md` for the README.
+- **Third-party code list** in `PROGRESS.md` for the README.
 
 ## Research for this axis
 

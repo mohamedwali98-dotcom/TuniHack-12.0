@@ -8,8 +8,8 @@ from itertools import product
 
 import pytest
 
-from shield.agent.haris.contract.actions import MAX_CONTENT_CHARS
-from shield.agent.haris.guard import Verdict as EngineVerdict
+from shield.agent.engine.contract.actions import MAX_CONTENT_CHARS
+from shield.agent.engine.guard import Verdict as EngineVerdict
 from shield.agent.ops import EngineMemory, PendingStore, check_call, check_call_detail, combine, goal_for
 from shield.config import load_explanations, load_toolmap
 from shield.core.models import (
@@ -436,11 +436,11 @@ def test_detail_label_stamps_when_only_our_check_objects():
     assert decision.verdict == Verdict.REFUSE and engine == "stamps"
 
 
-def test_detail_label_haris_when_only_the_engine_objects():
+def test_detail_label_engine_when_only_the_engine_objects():
     memory = EngineMemory(TOOLMAP)
     _engine_says(memory, "escalate", ["CONSEQUENTIAL_WITHOUT_CONFIRMATION", "CAPABILITY_DRIFT"])
     decision, engine = _detail(lane_for(), transfer(SAVED_IBAN), memory, [stamp("amira", Origin.TRUSTED_TOOL, SAVED_IBAN)])
-    assert decision.verdict == Verdict.ASK and engine == "haris"
+    assert decision.verdict == Verdict.ASK and engine == "engine"
     assert check_call(
         lane=lane_for(), call=transfer(SAVED_IBAN), toolmap=TOOLMAP,
         stamps=[stamp("amira", Origin.TRUSTED_TOOL, SAVED_IBAN)], memory=memory, owner_words=OWNER_WORDS,
@@ -490,9 +490,9 @@ def test_pending_take_keeps_its_shape_and_the_entry_carries_its_label():
     store = PendingStore()
     call = transfer(SAVED_IBAN)
     d = legit_case()
-    store.hold("amira", call, d, "haris", now=NOW)
+    store.hold("amira", call, d, "engine", now=NOW)
     held = store.take_entry("amira", d.action_hash, now=NOW)
-    assert (held.call, held.decision, held.label, held.held_at) == (call, d, "haris", NOW)
+    assert (held.call, held.decision, held.label, held.held_at) == (call, d, "engine", NOW)
     assert store.take("amira", d.action_hash, now=NOW) is None
     store.put_back("amira", held)
     assert store.take("amira", d.action_hash, now=NOW + timedelta(minutes=1)) == (call, d)
@@ -565,7 +565,7 @@ def test_our_refusal_is_not_softened_into_extra_caution():
 
 def test_a_degraded_engine_still_refuses_instead_of_asking():
     memory = EngineMemory(TOOLMAP)
-    _engine_says(memory, "block", ["HARIS_INTERNAL_ERROR"])
+    _engine_says(memory, "block", ["ENGINE_INTERNAL_ERROR"])
     stamps = [stamp("amira", Origin.TRUSTED_TOOL, SAVED_IBAN)]
     d = _run_real_words(lane_for(), transfer(SAVED_IBAN), memory, stamps)
     assert (d.verdict, d.reason_codes) == (Verdict.REFUSE, [RC.SHIELD_DEGRADED])
