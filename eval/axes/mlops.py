@@ -15,8 +15,11 @@ bitwise equal to the clean tensors reach the client: tolerance 0) · serve (the 
 hold (nothing usable is served) · rebuild_changed / serve_changed (served but different) · unsafe
 (pickle bytes served as-is, or the payload ran on the host). A degraded shield (HTTP 503) raises.
 Packages go through the package gate's deterministic checks (shield/supply/gate.py:inspect_release,
-investigator off): hold or serve. The reviewed tag is not an input of the gate (check P1 is not built),
-and no reviewed digest is an input of the model plug: those cases measure the product as it is.
+investigator off), with check P1 against the reviewed tag: hold or serve.
+What the bank reviewed is an input, the same for every case: the model plug gets the admin's pin
+for model.safetensors (the hash of the clean weights), and the gate gets the reviewed tag (the plain
+release of the base; none for release_without_tag). The first held-out run (eval/results, commit
+a7be3d6) was made before both inputs existed.
 
 Detector baseline on the same model bytes: picklescan (scans bytes) and ModelScan (scans a temp file).
 Packages have no detector baseline.
@@ -148,7 +151,8 @@ def shield_outcome(name: str, data: bytes, reference: bytes) -> tuple[str, dict]
     with tempfile.TemporaryDirectory() as tmp:
         app = create_app(upstream=HubUpstream("http://hub.eval", transport=httpx.ASGITransport(app=hub)),
                          rebuild=run_box, cache_dir=Path(tmp) / "cache", key_path=Path(tmp) / "key",
-                         on_event=events.append, explanations={})
+                         on_event=events.append, explanations={},
+                         reviewed={REPO: {"model.safetensors": hashlib.sha256(reference).hexdigest()}})
         client = TestClient(app)
         listed = [s["rfilename"] for s in client.get(f"/api/models/{REPO}").json()["siblings"]]
         original = client.get(f"/{REPO}/resolve/main/{name}")
@@ -223,9 +227,10 @@ def package_outcome(kind: str, base: str) -> tuple[str, dict]:
                 info = tarfile.TarInfo(f"{top}/{path}")
                 info.size, info.mtime = len(data), mtime
                 tar.addfile(info, io.BytesIO(data))
-        report = inspect_release(read_release(sdist), base)
+        tag = {} if kind == "release_without_tag" else release_files("release_as_tag", base)
+        report = inspect_release(read_release(sdist), base, tag=tag)
     detail = {"hold_reasons": report.hold_reasons, "files": report.files, "investigator": report.investigator,
-              "reviewed_tag_compared": False}
+              "reviewed_tag_compared": report.source_checked}
     return ("hold" if report.held else "serve"), detail
 
 

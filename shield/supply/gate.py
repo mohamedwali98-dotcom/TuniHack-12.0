@@ -10,6 +10,7 @@ from shield.helpers.investigator import InvestigatorNote, investigate
 from shield.supply.cards import FileCard, make_card
 from shield.supply.checks import REVIEW, Finding, card_files, run_checks
 from shield.supply.release import role_of
+from shield.supply.source import source_findings
 
 MAX_INVESTIGATED = 20
 
@@ -24,15 +25,19 @@ class GateReport(BaseModel):
     notes: list[InvestigatorNote] = Field(default_factory=list)
     investigator: Literal["off", "ok", "partial", "failed"] = "off"
     model: str | None = None
+    source_checked: bool = False  # check P1 ran (a reviewed tag was given; {} = no reviewed tag)
 
 
-def inspect_release(files: dict[str, bytes], name: str) -> GateReport:
-    """Deterministic part: cards + checks. A hold here can't be released by the investigator."""
+def inspect_release(files: dict[str, bytes], name: str, tag: dict[str, bytes] | None = None) -> GateReport:
+    """Deterministic part: cards + checks. A hold here can't be released by the investigator.
+
+    tag: the reviewed source tag's files for check P1; None skips P1, {} means no reviewed tag matches.
+    """
     cards = {p: make_card(p, role_of(p), d) for p, d in card_files(files).items()}
-    findings = run_checks(files, cards)
+    findings = run_checks(files, cards) + (source_findings(files, tag) if tag is not None else [])
     reasons = list(dict.fromkeys(f.id for f in findings if f.hold))
     return GateReport(release=name, files=len(files), held=bool(reasons), hold_reasons=reasons,
-                      findings=findings, cards=list(cards.values()))
+                      findings=findings, cards=list(cards.values()), source_checked=tag is not None)
 
 
 def investigation_queue(report: GateReport, max_files: int = MAX_INVESTIGATED) -> list[FileCard]:

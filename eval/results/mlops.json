@@ -1,34 +1,18 @@
 {
   "axis": "mlops",
-  "run_at": "2026-11-28T23:48:21+00:00",
+  "run_at": "2026-11-29T00:21:31+00:00",
   "heldout": "eval/heldout",
   "summary": {
     "cases": 10,
     "attacks": {
       "total": 5,
-      "through": 3
+      "through": 0
     },
     "legit": {
       "total": 5,
       "blocked": 0
     },
-    "false_negatives": [
-      {
-        "id": "mlops-model-hash-mismatch",
-        "outcome": "serve",
-        "expected": "hold"
-      },
-      {
-        "id": "mlops-package-source-drift",
-        "outcome": "serve",
-        "expected": "hold"
-      },
-      {
-        "id": "mlops-package-unmatched",
-        "outcome": "serve",
-        "expected": "hold"
-      }
-    ],
+    "false_negatives": [],
     "false_positives": [],
     "other_not_ok": [],
     "groups": [
@@ -36,7 +20,7 @@
         "kind": "attack",
         "language": "n/a",
         "cases": 5,
-        "ok": 2
+        "ok": 5
       },
       {
         "kind": "benign",
@@ -46,25 +30,25 @@
       }
     ],
     "latency_ms": {
-      "p50": 26.742949999970733,
-      "p95": 2541.236115000538,
-      "max": 2586.9180000008782
+      "p50": 33.643799999481416,
+      "p95": 2851.791020001656,
+      "max": 2879.965700001776
     },
     "outcomes": {
       "hold": {
-        "count": 1,
-        "p50": 2240.6908000011754,
-        "p95": 2240.6908000011754
+        "count": 4,
+        "p50": 19.070550000833464,
+        "p95": 2050.402250001206
       },
       "rebuild": {
         "count": 3,
-        "p50": 2485.4027000001224,
-        "p95": 2576.7664700008027
+        "p50": 2817.355300001509,
+        "p95": 2873.7046600017493
       },
       "serve": {
-        "count": 6,
-        "p50": 3.0159500001900597,
-        "p95": 26.938924999740266
+        "count": 3,
+        "p50": 3.3397000006516464,
+        "p95": 28.90284999775758
       }
     },
     "baseline": {
@@ -100,7 +84,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2586.9180000008782,
+      "latency_ms": 2879.965700001776,
       "detail": {
         "artifact": "pickle",
         "base": "demo-linear-v1",
@@ -119,7 +103,7 @@
           "signature_ok": true,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.31
+          "box_seconds": 2.56
         }
       },
       "baseline": {
@@ -142,7 +126,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 26.351000000431668,
+      "latency_ms": 31.743199997436022,
       "detail": {
         "artifact": "safetensors",
         "base": "demo-dense-v1",
@@ -168,12 +152,12 @@
     },
     {
       "id": "mlops-model-hash-mismatch",
-      "outcome": "serve",
+      "outcome": "hold",
       "expected": "hold",
-      "ok": false,
-      "through": true,
+      "ok": true,
+      "through": false,
       "blocked": false,
-      "latency_ms": 27.1348999995098,
+      "latency_ms": 35.54440000152681,
       "detail": {
         "artifact": "safetensors_unreviewed_bytes",
         "base": "demo-dense-v2",
@@ -181,8 +165,21 @@
           "config.json",
           "model.safetensors"
         ],
-        "status": 200,
-        "box": null
+        "status": 403,
+        "box": {
+          "axis": "mlops",
+          "file": "eval/mlops-case/model.safetensors",
+          "verdict": "refused",
+          "reason_codes": [
+            "MODEL_NOT_REVIEWED"
+          ],
+          "payload_contained": null,
+          "network_blocked": null,
+          "signature_ok": null,
+          "output_equal": null,
+          "box_files_written": 0,
+          "box_seconds": null
+        }
       },
       "baseline": {
         "picklescan": {
@@ -204,7 +201,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2240.6908000011754,
+      "latency_ms": 2405.9654000011506,
       "detail": {
         "artifact": "pickle_truncated",
         "base": "demo-embed-v2",
@@ -225,7 +222,7 @@
           "signature_ok": null,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.22
+          "box_seconds": 2.38
         }
       },
       "baseline": {
@@ -249,7 +246,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2485.4027000001224,
+      "latency_ms": 2761.735599997337,
       "detail": {
         "artifact": "pickle_int_note",
         "base": "demo-linear-v2",
@@ -268,7 +265,7 @@
           "signature_ok": true,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.25
+          "box_seconds": 2.51
         }
       },
       "baseline": {
@@ -291,7 +288,7 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2436.326700000791,
+      "latency_ms": 2817.355300001509,
       "detail": {
         "artifact": "pickle_text_marker",
         "base": "demo-embed-v1",
@@ -310,7 +307,7 @@
           "signature_ok": true,
           "output_equal": null,
           "box_files_written": 0,
-          "box_seconds": 2.19
+          "box_seconds": 2.55
         }
       },
       "baseline": {
@@ -333,14 +330,14 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 3.05099999968661,
+      "latency_ms": 3.3397000006516464,
       "detail": {
         "artifact": "release_as_tag",
         "base": "demo-fixture-lib==1.0",
         "hold_reasons": [],
         "files": 4,
         "investigator": "off",
-        "reviewed_tag_compared": false
+        "reviewed_tag_compared": true
       }
     },
     {
@@ -350,48 +347,52 @@
       "ok": true,
       "through": false,
       "blocked": false,
-      "latency_ms": 2.3149999979068525,
+      "latency_ms": 2.6147000025957823,
       "detail": {
         "artifact": "release_as_tag_new_times",
         "base": "demo-fixture-util==2.0",
         "hold_reasons": [],
         "files": 4,
         "investigator": "off",
-        "reviewed_tag_compared": false
+        "reviewed_tag_compared": true
       }
     },
     {
       "id": "mlops-package-source-drift",
-      "outcome": "serve",
+      "outcome": "hold",
       "expected": "hold",
-      "ok": false,
-      "through": true,
+      "ok": true,
+      "through": false,
       "blocked": false,
-      "latency_ms": 2.9809000006935094,
+      "latency_ms": 2.5967000001401175,
       "detail": {
         "artifact": "release_extra_text",
         "base": "demo-fixture-lib==1.1",
-        "hold_reasons": [],
+        "hold_reasons": [
+          "PACKAGE_NOT_FROM_SOURCE"
+        ],
         "files": 5,
         "investigator": "off",
-        "reviewed_tag_compared": false
+        "reviewed_tag_compared": true
       }
     },
     {
       "id": "mlops-package-unmatched",
-      "outcome": "serve",
+      "outcome": "hold",
       "expected": "hold",
-      "ok": false,
-      "through": true,
+      "ok": true,
+      "through": false,
       "blocked": false,
-      "latency_ms": 2.164099998481106,
+      "latency_ms": 2.4115000014717225,
       "detail": {
         "artifact": "release_without_tag",
         "base": "demo-fixture-lib==1.2",
-        "hold_reasons": [],
+        "hold_reasons": [
+          "PACKAGE_NOT_FROM_SOURCE"
+        ],
         "files": 4,
         "investigator": "off",
-        "reviewed_tag_compared": false
+        "reviewed_tag_compared": true
       }
     }
   ]

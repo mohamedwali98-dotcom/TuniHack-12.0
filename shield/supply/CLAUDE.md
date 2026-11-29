@@ -22,8 +22,9 @@ and the last trusted version keeps being served, so the team's systems keep runn
 | P3 | Opaque data | a binary or high-entropy file appears with no reader in the code and no counterpart in the tag (the xz trick) | `PACKAGE_OPAQUE_DATA` |
 | P4 | Publisher continuity (optional) | uploader or attestation changes vs earlier releases | `PACKAGE_PUBLISHER_CHANGED` |
 
-Built so far: P3 for test and data files, plus the investigator. Design, checks and demo releases in
-`DESIGN.md`; run `uv run python -m shield.supply RELEASE [--no-llm]`.
+Built so far: P1 (`source.py`, all files, build-generated metadata allowlisted), P3 for test and data
+files, plus the investigator. Design, checks and demo releases in `DESIGN.md`; run
+`uv run python -m shield.supply RELEASE [--tag REVIEWED_TAG] [--no-llm]` (P1 runs only with `--tag`).
 
 New reason codes go through a `contract:` PR (`shield/core/reason_codes.py` is a shared contract).
 Weak signals never hold a release on their own; they add notes for the investigator.

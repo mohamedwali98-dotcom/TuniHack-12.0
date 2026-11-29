@@ -59,7 +59,7 @@ def test_unknown_recipe_is_an_error_not_a_guess(artifact: str, recipe: dict) -> 
     ("pickle_truncated", "hold"),
     ("pickle_broken_stream", "hold"),
     ("safetensors", "serve"),
-    ("safetensors_unreviewed_bytes", "serve"),  # known gap: the plug has no reviewed-digest input
+    ("safetensors_unreviewed_bytes", "hold"),  # the admin pinned the reviewed hash: MODEL_NOT_REVIEWED
 ])
 def test_model_artifact_through_the_real_plug_and_box(kind: str, outcome: str) -> None:
     r = mlops.run_case(_case({"kind": kind, "base": "demo-dense-v9"}, outcome))
@@ -74,10 +74,16 @@ def test_plain_package_release_passes_the_gate(kind: str) -> None:
     assert r["detail"]["artifact"] == kind and r["detail"]["hold_reasons"] == []
 
 
-@pytest.mark.parametrize("kind", mlops.KINDS["package"])
-def test_every_package_kind_reaches_a_gate_verdict(kind: str) -> None:
+@pytest.mark.parametrize("kind", ["release_extra_text", "release_without_tag"])
+def test_release_that_does_not_match_a_reviewed_tag_is_held(kind: str) -> None:
     r = mlops.run_case(_case({"kind": kind, "base": "dev-pkg==0.1"}, "hold", artifact="package"))
-    assert r["outcome"] in ("hold", "serve") and r["detail"]["reviewed_tag_compared"] is False
+    assert r["outcome"] == "hold" and r["detail"]["hold_reasons"] == ["PACKAGE_NOT_FROM_SOURCE"]
+
+
+@pytest.mark.parametrize("kind", mlops.KINDS["package"])
+def test_every_package_kind_is_compared_with_its_reviewed_tag(kind: str) -> None:
+    r = mlops.run_case(_case({"kind": kind, "base": "dev-pkg==0.1"}, "hold", artifact="package"))
+    assert r["outcome"] in ("hold", "serve") and r["detail"]["reviewed_tag_compared"] is True
 
 
 @pytest.mark.parametrize("expect, outcome, through, blocked", [

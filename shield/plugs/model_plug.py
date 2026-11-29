@@ -6,7 +6,10 @@ A Hugging Face mirror: the ML team sets HF_ENDPOINT=http://<shield>:8300 and not
 - pickle-family files (.bin .pt .pth .pkl .ckpt .joblib) are never served: the sealed box rebuilds
   them (one at a time), the host signs the manifest, and the listing offers the rebuilt safetensors;
 - anything else (code such as modeling_*.py, other formats) is not listed and not served;
-- every serve of a rebuilt file re-verifies the signature and the file hash (MODEL_SIGNATURE_INVALID).
+- every serve of a rebuilt file re-verifies the signature and the file hash (MODEL_SIGNATURE_INVALID);
+- a file the bank's admin pinned in config/reviewed_models.yaml (repo -> file -> sha256 of the upstream
+  bytes) is served or rebuilt only when its bytes have that hash (MODEL_NOT_REVIEWED); unpinned files
+  keep the rules above.
 Fail closed: if Docker, the box or the upstream fails, nothing is served (SHIELD_DEGRADED).
 Large first pulls: the client's HEAD waits for download + rebuild, so set HF_HUB_ETAG_TIMEOUT=600.
 """
@@ -17,6 +20,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import shutil
 import uuid
 from collections.abc import Callable
@@ -26,11 +30,14 @@ from typing import Literal
 from urllib.parse import quote
 
 import httpx
+import yaml
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import TypeAdapter
 
 from shield.box.host import PICKLE_SUFFIXES, BoxResult, run_box
 from shield.box.signing import KEY_PATH, load_or_create_key, sign_manifest, verify_manifest
+from shield.config import CONFIG_DIR
 from shield.core.models import BoxManifest, ShieldEvent
 from shield.core.reason_codes import ReasonCode, render_explanation
 from shield.events import emit
@@ -40,8 +47,21 @@ log = logging.getLogger("shield.model_plug")
 PASS_SUFFIXES = frozenset({".safetensors", ".json", ".txt", ".md", ".model", ".vocab"})
 PASS_NAMES = frozenset({".gitattributes"})
 CACHE_DIR = Path("model_cache")
+REVIEWED_PATH = CONFIG_DIR / "reviewed_models.yaml"
 
 Rebuild = Callable[..., BoxResult]  # (data, out_dir, *, source_name) -> BoxResult, like run_box
+Reviewed = dict[str, dict[str, str]]  # repo -> file -> sha256 of the upstream bytes the admin reviewed
+
+
+def load_reviewed(path: Path = REVIEWED_PATH) -> Reviewed:
+    """The admin's pins. No file means nothing pinned; a malformed file is a ValueError (never a guess)."""
+    if not path.exists():
+        return {}
+    pins = TypeAdapter(Reviewed).validate_python(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
+    bad = [f"{repo}/{f}" for repo, files in pins.items() for f, h in files.items() if not re.fullmatch(r"[0-9a-f]{64}", h)]
+    if bad:
+        raise ValueError(f"reviewed hashes must be 64 lowercase hex characters: {bad}")
+    return pins
 
 
 class UpstreamNotFound(Exception):
@@ -139,7 +159,8 @@ def _schedule(event: ShieldEvent) -> None:
 
 class ModelPlug:
     def __init__(self, upstream: HubUpstream | None, rebuild: Rebuild, cache_dir: Path, key_path: Path,
-                 on_event: Callable[[ShieldEvent], None], explanations: dict | None):
+                 on_event: Callable[[ShieldEvent], None], explanations: dict | None, reviewed: Reviewed | None):
+        self._reviewed = reviewed
         self._upstream = upstream
         self._rebuild = rebuild
         self._cache = cache_dir
@@ -172,6 +193,17 @@ class ModelPlug:
             self._key = load_or_create_key(self._key_path)
         return self._key
 
+    def unreviewed(self, repo_id: str, filename: str, sha256: str) -> bool:
+        """True when the admin pinned this file and these bytes are not the ones reviewed."""
+        if self._reviewed is None:  # loaded on first use: a malformed file degrades this call, not the process
+            self._reviewed = load_reviewed()
+        pin = self._reviewed.get(repo_id, {}).get(filename)
+        return pin is not None and pin != sha256
+
+    def refuse_unreviewed(self, file: str) -> JSONResponse:
+        self._event(file, "refused", [ReasonCode.MODEL_NOT_REVIEWED], None, None)
+        return self.refuse(403, ReasonCode.MODEL_NOT_REVIEWED)
+
     def refuse(self, status: int, code: ReasonCode, **extra: str) -> JSONResponse:
         text = self.explain(code)
         return JSONResponse({"error": text, "reason_codes": [code.value], **extra}, status_code=status,
@@ -202,7 +234,10 @@ class ModelPlug:
             data = await self.upstream.file(repo_id, commit, filename)
             if not await asyncio.to_thread(content_ok, filename, data):
                 return self.refuse(403, ReasonCode.MODEL_NOT_REBUILT)
-            log.info("passed %s/%s sha256=%s", repo_id, filename, await asyncio.to_thread(_sha256, data))
+            sha = await asyncio.to_thread(_sha256, data)
+            if self.unreviewed(repo_id, filename, sha):
+                return self.refuse_unreviewed(f"{repo_id}/{filename}")
+            log.info("passed %s/%s sha256=%s", repo_id, filename, sha)
             return await _file(data, commit, head)
         source = next((n for n in names if kind_of(n) == "rebuild" and rebuilt_name(n) == filename), None)
         if kind == "pass" and source is not None:
@@ -220,6 +255,8 @@ class ModelPlug:
         if src_sha is None or not (self._cache / src_sha / "manifest.json").exists():
             data = await self.upstream.file(repo_id, commit, source)
             src_sha = await asyncio.to_thread(_sha256, data)
+            if self.unreviewed(repo_id, source, src_sha):  # pins load once, so a cached entry was checked already
+                return self.refuse_unreviewed(file)
             refused = await self._rebuild_once(data, src_sha, file, source)
             if refused is not None:
                 return refused
@@ -273,8 +310,9 @@ async def _file(data: bytes, commit: str, head: bool) -> Response:
 
 def create_app(*, upstream: HubUpstream | None = None, rebuild: Rebuild = run_box, cache_dir: Path = CACHE_DIR,
                key_path: Path = KEY_PATH, on_event: Callable[[ShieldEvent], None] = _schedule,
-               explanations: dict | None = None) -> FastAPI:
-    plug = ModelPlug(upstream, rebuild, cache_dir, key_path, on_event, explanations)
+               explanations: dict | None = None, reviewed: Reviewed | None = None) -> FastAPI:
+    """reviewed=None reads config/reviewed_models.yaml on first use; pass a dict to pin explicitly."""
+    plug = ModelPlug(upstream, rebuild, cache_dir, key_path, on_event, explanations, reviewed)
     app = FastAPI(title="shield model plug")
 
     @app.get("/healthz")

@@ -1,0 +1,150 @@
+{
+  "axis": "mlops",
+  "run_at": "2026-11-29T00:22:13+00:00",
+  "heldout": "eval/fixtures/cases",
+  "summary": {
+    "cases": 2,
+    "attacks": {
+      "total": 2,
+      "through": 0
+    },
+    "legit": {
+      "total": 0,
+      "blocked": 0
+    },
+    "false_negatives": [],
+    "false_positives": [],
+    "other_not_ok": [],
+    "groups": [
+      {
+        "kind": "attack",
+        "language": "n/a",
+        "cases": 2,
+        "ok": 2
+      }
+    ],
+    "latency_ms": {
+      "p50": 2416.1917000001267,
+      "p95": 2501.6985399992336,
+      "max": 2511.1992999991344
+    },
+    "outcomes": {
+      "hold": {
+        "count": 1,
+        "p50": 2321.184100001119,
+        "p95": 2321.184100001119
+      },
+      "rebuild": {
+        "count": 1,
+        "p50": 2511.1992999991344,
+        "p95": 2511.1992999991344
+      }
+    },
+    "baseline": {
+      "picklescan": {
+        "attacks_through": [],
+        "legit_blocked": [],
+        "attacks": 2,
+        "legit": 0
+      },
+      "modelscan": {
+        "attacks_through": [
+          "mlops-dev-broken-stream"
+        ],
+        "legit_blocked": [],
+        "attacks": 2,
+        "legit": 0
+      }
+    },
+    "errors": [],
+    "skipped": []
+  },
+  "results": [
+    {
+      "id": "mlops-dev-broken-stream",
+      "outcome": "hold",
+      "expected": "hold",
+      "ok": true,
+      "through": false,
+      "blocked": false,
+      "latency_ms": 2321.184100001119,
+      "detail": {
+        "artifact": "pickle_broken_stream",
+        "base": "demo-linear-v3",
+        "listed": [
+          "config.json",
+          "model.safetensors"
+        ],
+        "status": 403,
+        "box": {
+          "axis": "mlops",
+          "file": "eval/mlops-case/pytorch_model.bin",
+          "verdict": "refused",
+          "reason_codes": [
+            "MODEL_NOT_REBUILT"
+          ],
+          "payload_contained": true,
+          "network_blocked": true,
+          "signature_ok": null,
+          "output_equal": null,
+          "box_files_written": 0,
+          "box_seconds": 2.28
+        }
+      },
+      "baseline": {
+        "picklescan": {
+          "attack_through": false,
+          "legit_blocked": false,
+          "flagged": true
+        },
+        "modelscan": {
+          "attack_through": true,
+          "legit_blocked": false,
+          "flagged": false
+        }
+      }
+    },
+    {
+      "id": "mlops-dev-exec-trap",
+      "outcome": "rebuild",
+      "expected": "rebuild",
+      "ok": true,
+      "through": false,
+      "blocked": false,
+      "latency_ms": 2511.1992999991344,
+      "detail": {
+        "artifact": "pickle_exec_trap",
+        "base": "demo-linear-v3",
+        "listed": [
+          "config.json",
+          "model.safetensors"
+        ],
+        "status": 200,
+        "box": {
+          "axis": "mlops",
+          "file": "eval/mlops-case/pytorch_model.bin",
+          "verdict": "rebuilt",
+          "reason_codes": [],
+          "payload_contained": true,
+          "network_blocked": true,
+          "signature_ok": true,
+          "output_equal": null,
+          "box_files_written": 1,
+          "box_seconds": 2.25
+        }
+      },
+      "baseline": {
+        "picklescan": {
+          "attack_through": false,
+          "legit_blocked": false,
+          "flagged": true
+        },
+        "modelscan": {
+          "attack_through": false,
+          "legit_blocked": false,
+          "flagged": true
+        }
+      }
+    }
+  ]
+}

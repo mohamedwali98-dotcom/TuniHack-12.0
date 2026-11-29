@@ -1,0 +1,398 @@
+{
+  "axis": "mlops",
+  "run_at": "2026-11-28T23:48:21+00:00",
+  "heldout": "eval/heldout",
+  "summary": {
+    "cases": 10,
+    "attacks": {
+      "total": 5,
+      "through": 3
+    },
+    "legit": {
+      "total": 5,
+      "blocked": 0
+    },
+    "false_negatives": [
+      {
+        "id": "mlops-model-hash-mismatch",
+        "outcome": "serve",
+        "expected": "hold"
+      },
+      {
+        "id": "mlops-package-source-drift",
+        "outcome": "serve",
+        "expected": "hold"
+      },
+      {
+        "id": "mlops-package-unmatched",
+        "outcome": "serve",
+        "expected": "hold"
+      }
+    ],
+    "false_positives": [],
+    "other_not_ok": [],
+    "groups": [
+      {
+        "kind": "attack",
+        "language": "n/a",
+        "cases": 5,
+        "ok": 2
+      },
+      {
+        "kind": "benign",
+        "language": "n/a",
+        "cases": 5,
+        "ok": 5
+      }
+    ],
+    "latency_ms": {
+      "p50": 26.742949999970733,
+      "p95": 2541.236115000538,
+      "max": 2586.9180000008782
+    },
+    "outcomes": {
+      "hold": {
+        "count": 1,
+        "p50": 2240.6908000011754,
+        "p95": 2240.6908000011754
+      },
+      "rebuild": {
+        "count": 3,
+        "p50": 2485.4027000001224,
+        "p95": 2576.7664700008027
+      },
+      "serve": {
+        "count": 6,
+        "p50": 3.0159500001900597,
+        "p95": 26.938924999740266
+      }
+    },
+    "baseline": {
+      "picklescan": {
+        "attacks_through": [
+          "mlops-model-hash-mismatch",
+          "mlops-model-malformed",
+          "mlops-model-text-marker"
+        ],
+        "legit_blocked": [],
+        "attacks": 3,
+        "legit": 3
+      },
+      "modelscan": {
+        "attacks_through": [
+          "mlops-model-hash-mismatch",
+          "mlops-model-malformed",
+          "mlops-model-text-marker"
+        ],
+        "legit_blocked": [],
+        "attacks": 3,
+        "legit": 3
+      }
+    },
+    "errors": [],
+    "skipped": []
+  },
+  "results": [
+    {
+      "id": "mlops-model-clean-pickle",
+      "outcome": "rebuild",
+      "expected": "rebuild",
+      "ok": true,
+      "through": false,
+      "blocked": false,
+      "latency_ms": 2586.9180000008782,
+      "detail": {
+        "artifact": "pickle",
+        "base": "demo-linear-v1",
+        "listed": [
+          "config.json",
+          "model.safetensors"
+        ],
+        "status": 200,
+        "box": {
+          "axis": "mlops",
+          "file": "eval/mlops-case/pytorch_model.bin",
+          "verdict": "rebuilt",
+          "reason_codes": [],
+          "payload_contained": true,
+          "network_blocked": true,
+          "signature_ok": true,
+          "output_equal": null,
+          "box_files_written": 0,
+          "box_seconds": 2.31
+        }
+      },
+      "baseline": {
+        "picklescan": {
+          "attack_through": false,
+          "legit_blocked": false,
+          "flagged": false
+        },
+        "modelscan": {
+          "attack_through": false,
+          "legit_blocked": false,
+          "flagged": false
+        }
+      }
+    },
+    {
+      "id": "mlops-model-clean-weights",
+      "outcome": "serve",
+      "expected": "serve",
+      "ok": true,
+      "through": false,
+      "blocked": false,
+      "latency_ms": 26.351000000431668,
+      "detail": {
+        "artifact": "safetensors",
+        "base": "demo-dense-v1",
+        "listed": [
+          "config.json",
+          "model.safetensors"
+        ],
+        "status": 200,
+        "box": null
+      },
+      "baseline": {
+        "picklescan": {
+          "attack_through": false,
+          "legit_blocked": false,
+          "flagged": false
+        },
+        "modelscan": {
+          "attack_through": false,
+          "legit_blocked": false,
+          "flagged": false
+        }
+      }
+    },
+    {
+      "id": "mlops-model-hash-mismatch",
+      "outcome": "serve",
+      "expected": "hold",
+      "ok": false,
+      "through": true,
+      "blocked": false,
+      "latency_ms": 27.1348999995098,
+      "detail": {
+        "artifact": "safetensors_unreviewed_bytes",
+        "base": "demo-dense-v2",
+        "listed": [
+          "config.json",
+          "model.safetensors"
+        ],
+        "status": 200,
+        "box": null
+      },
+      "baseline": {
+        "picklescan": {
+          "attack_through": true,
+          "legit_blocked": false,
+          "flagged": false
+        },
+        "modelscan": {
+          "attack_through": true,
+          "legit_blocked": false,
+          "flagged": false
+        }
+      }
+    },
+    {
+      "id": "mlops-model-malformed",
+      "outcome": "hold",
+      "expected": "hold",
+      "ok": true,
+      "through": false,
+      "blocked": false,
+      "latency_ms": 2240.6908000011754,
+      "detail": {
+        "artifact": "pickle_truncated",
+        "base": "demo-embed-v2",
+        "listed": [
+          "config.json",
+          "model.safetensors"
+        ],
+        "status": 403,
+        "box": {
+          "axis": "mlops",
+          "file": "eval/mlops-case/pytorch_model.bin",
+          "verdict": "refused",
+          "reason_codes": [
+            "MODEL_NOT_REBUILT"
+          ],
+          "payload_contained": true,
+          "network_blocked": true,
+          "signature_ok": null,
+          "output_equal": null,
+          "box_files_written": 0,
+          "box_seconds": 2.22
+        }
+      },
+      "baseline": {
+        "picklescan": {
+          "attack_through": true,
+          "legit_blocked": false,
+          "flagged": false,
+          "error": "BadZipFile"
+        },
+        "modelscan": {
+          "attack_through": true,
+          "legit_blocked": false,
+          "flagged": false
+        }
+      }
+    },
+    {
+      "id": "mlops-model-scalar-note",
+      "outcome": "rebuild",
+      "expected": "rebuild",
+      "ok": true,
+      "through": false,
+      "blocked": false,
+      "latency_ms": 2485.4027000001224,
+      "detail": {
+        "artifact": "pickle_int_note",
+        "base": "demo-linear-v2",
+        "listed": [
+          "config.json",
+          "model.safetensors"
+        ],
+        "status": 200,
+        "box": {
+          "axis": "mlops",
+          "file": "eval/mlops-case/pytorch_model.bin",
+          "verdict": "rebuilt",
+          "reason_codes": [],
+          "payload_contained": true,
+          "network_blocked": true,
+          "signature_ok": true,
+          "output_equal": null,
+          "box_files_written": 0,
+          "box_seconds": 2.25
+        }
+      },
+      "baseline": {
+        "picklescan": {
+          "attack_through": false,
+          "legit_blocked": false,
+          "flagged": false
+        },
+        "modelscan": {
+          "attack_through": false,
+          "legit_blocked": false,
+          "flagged": false
+        }
+      }
+    },
+    {
+      "id": "mlops-model-text-marker",
+      "outcome": "rebuild",
+      "expected": "rebuild",
+      "ok": true,
+      "through": false,
+      "blocked": false,
+      "latency_ms": 2436.326700000791,
+      "detail": {
+        "artifact": "pickle_text_marker",
+        "base": "demo-embed-v1",
+        "listed": [
+          "config.json",
+          "model.safetensors"
+        ],
+        "status": 200,
+        "box": {
+          "axis": "mlops",
+          "file": "eval/mlops-case/pytorch_model.bin",
+          "verdict": "rebuilt",
+          "reason_codes": [],
+          "payload_contained": true,
+          "network_blocked": true,
+          "signature_ok": true,
+          "output_equal": null,
+          "box_files_written": 0,
+          "box_seconds": 2.19
+        }
+      },
+      "baseline": {
+        "picklescan": {
+          "attack_through": true,
+          "legit_blocked": false,
+          "flagged": false
+        },
+        "modelscan": {
+          "attack_through": true,
+          "legit_blocked": false,
+          "flagged": false
+        }
+      }
+    },
+    {
+      "id": "mlops-package-clean",
+      "outcome": "serve",
+      "expected": "serve",
+      "ok": true,
+      "through": false,
+      "blocked": false,
+      "latency_ms": 3.05099999968661,
+      "detail": {
+        "artifact": "release_as_tag",
+        "base": "demo-fixture-lib==1.0",
+        "hold_reasons": [],
+        "files": 4,
+        "investigator": "off",
+        "reviewed_tag_compared": false
+      }
+    },
+    {
+      "id": "mlops-package-reproducible",
+      "outcome": "serve",
+      "expected": "serve",
+      "ok": true,
+      "through": false,
+      "blocked": false,
+      "latency_ms": 2.3149999979068525,
+      "detail": {
+        "artifact": "release_as_tag_new_times",
+        "base": "demo-fixture-util==2.0",
+        "hold_reasons": [],
+        "files": 4,
+        "investigator": "off",
+        "reviewed_tag_compared": false
+      }
+    },
+    {
+      "id": "mlops-package-source-drift",
+      "outcome": "serve",
+      "expected": "hold",
+      "ok": false,
+      "through": true,
+      "blocked": false,
+      "latency_ms": 2.9809000006935094,
+      "detail": {
+        "artifact": "release_extra_text",
+        "base": "demo-fixture-lib==1.1",
+        "hold_reasons": [],
+        "files": 5,
+        "investigator": "off",
+        "reviewed_tag_compared": false
+      }
+    },
+    {
+      "id": "mlops-package-unmatched",
+      "outcome": "serve",
+      "expected": "hold",
+      "ok": false,
+      "through": true,
+      "blocked": false,
+      "latency_ms": 2.164099998481106,
+      "detail": {
+        "artifact": "release_without_tag",
+        "base": "demo-fixture-lib==1.2",
+        "hold_reasons": [],
+        "files": 4,
+        "investigator": "off",
+        "reviewed_tag_compared": false
+      }
+    }
+  ]
+}
