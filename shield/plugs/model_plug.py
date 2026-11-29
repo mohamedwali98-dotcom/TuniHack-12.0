@@ -11,18 +11,27 @@ A Hugging Face mirror: the ML team sets HF_ENDPOINT=http://<shield>:8300 and not
   bytes) is served or rebuilt only when its bytes have that hash (MODEL_NOT_REVIEWED); unpinned files
   keep the rules above.
 Fail closed: if Docker, the box or the upstream fails, nothing is served (SHIELD_DEGRADED).
-Large first pulls: the client's HEAD waits for download + rebuild, so set HF_HUB_ETAG_TIMEOUT=600.
+
+First pull of a pickled model: the rebuild (download + sealed box, 10 s or more) starts in the background on the
+first request that needs it, also when the repo is listed, and at startup for every pickle pinned in
+config/reviewed_models.yaml, so approved models are ready before anyone asks. HEAD and GET wait up to
+SHIELD_REBUILD_WAIT seconds (default 8, under huggingface_hub's 10 s HEAD timeout); if the rebuild is not done they
+answer 503 + Retry-After, which the client retries by itself (up to 7 HEADs, about 80 s). The raw pickle is never
+served meanwhile. A very large pickle can outlast that window: set HF_HUB_ETAG_TIMEOUT=600 and
+HF_HUB_DOWNLOAD_TIMEOUT=600 on the client.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
 import os
 import re
 import shutil
+import time
 import uuid
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -50,6 +59,10 @@ PASS_SUFFIXES = frozenset({".safetensors", ".json", ".txt", ".md", ".model", ".v
 PASS_NAMES = frozenset({".gitattributes"})
 CACHE_DIR = Path("model_cache")
 REVIEWED_PATH = CONFIG_DIR / "reviewed_models.yaml"
+REBUILD_WAIT = 8.0  # seconds a HEAD/GET waits for a rebuild; the hub client's HEAD timeout is 10
+RETRY_AFTER = 5  # seconds the client is told to wait before asking again (503 is retried by huggingface_hub)
+REFUSAL_MEMORY = 30.0  # seconds a definite refusal is remembered, so client retries do not re-run the box
+PENDING_TEXT = "This model file is being rebuilt in the sealed box; retry shortly."
 
 Rebuild = Callable[..., BoxResult]  # (data, out_dir, *, source_name) -> BoxResult, like run_box
 Reviewed = dict[str, dict[str, str]]  # repo -> file -> sha256 of the upstream bytes the admin reviewed
@@ -102,6 +115,15 @@ def kind_of(filename: str) -> Literal["pass", "rebuild", "refuse"]:
     if p.suffix.lower() in PASS_SUFFIXES or p.name in PASS_NAMES:
         return "pass"
     return "refuse"
+
+
+def rebuild_sources(names: list[str]) -> list[str]:
+    """The pickle each rebuilt file is made from (the first one when several map to the same name)."""
+    out: dict[str, str] = {}
+    for name in names:
+        if kind_of(name) == "rebuild" and rebuilt_name(name) not in names:
+            out.setdefault(rebuilt_name(name), name)
+    return list(out.values())
 
 
 def rebuilt_name(filename: str) -> str:
@@ -169,8 +191,12 @@ def _schedule(event: ShieldEvent) -> None:
 
 class ModelPlug:
     def __init__(self, upstream: HubUpstream | None, rebuild: Rebuild, cache_dir: Path, key_path: Path,
-                 on_event: Callable[[ShieldEvent], None], explanations: dict | None, reviewed: Reviewed | None):
+                 on_event: Callable[[ShieldEvent], None], explanations: dict | None, reviewed: Reviewed | None,
+                 rebuild_wait: float = REBUILD_WAIT):
         self._reviewed = reviewed
+        self._wait = rebuild_wait
+        self._jobs: dict[tuple[str, str, str], asyncio.Task] = {}  # (repo, commit, file) -> rebuild running now
+        self._refusals: dict[tuple[str, str, str], tuple[float, Response]] = {}  # recent definite refusals
         self._upstream = upstream
         self._rebuild = rebuild
         self._cache = cache_dir
@@ -204,11 +230,14 @@ class ModelPlug:
             self._key = load_or_create_key(self._key_path)
         return self._key
 
-    def unreviewed(self, repo_id: str, filename: str, sha256: str) -> bool:
-        """True when the admin pinned this file and these bytes are not the ones reviewed."""
+    def pins(self) -> Reviewed:
         if self._reviewed is None:  # loaded on first use: a malformed file degrades this call, not the process
             self._reviewed = load_reviewed()
-        pin = self._reviewed.get(repo_id, {}).get(filename)
+        return self._reviewed
+
+    def unreviewed(self, repo_id: str, filename: str, sha256: str) -> bool:
+        """True when the admin pinned this file and these bytes are not the ones reviewed."""
+        pin = self.pins().get(repo_id, {}).get(filename)
         return pin is not None and pin != sha256
 
     def refuse(self, status: int, code: ReasonCode, **extra: str) -> JSONResponse:
@@ -235,6 +264,9 @@ class ModelPlug:
     async def info(self, repo_id: str, revision: str) -> dict:
         info = await self.upstream.info(repo_id, revision)
         names = [s.get("rfilename", "") for s in info.get("siblings", []) if isinstance(s, dict)]
+        for source in rebuild_sources(names):  # the client is about to ask for these: give the rebuild a head start
+            with contextlib.suppress(Exception):  # a listing never fails because of a background job
+                self._start(repo_id, str(info.get("sha") or revision), source)
         return {**info, "siblings": [{"rfilename": n} for n in served_names(names)]}
 
     async def resolve(self, repo_id: str, revision: str, filename: str, head: bool) -> Response:
@@ -264,22 +296,95 @@ class ModelPlug:
     async def _rebuilt(self, repo_id: str, commit: str, source: str, head: bool) -> Response:
         file = f"{repo_id}/{source}"
         key = (repo_id, commit, source)
-        src_sha = self._sources.get(key)
-        if src_sha is None or not (self._cache / src_sha / "manifest.json").exists():
-            data = await self.upstream.file(repo_id, commit, source)
-            src_sha = await asyncio.to_thread(_sha256, data)
-            if self.unreviewed(repo_id, source, src_sha):  # pins load once, so a cached entry was checked already
-                return self.refused(file, ReasonCode.MODEL_NOT_REVIEWED)
-            refused = await self._rebuild_once(data, src_sha, file, source)
+        task = self._start(repo_id, commit, source)
+        if isinstance(task, Response):  # refused a moment ago: the same answer, the box is not run again
+            return task
+        if task is not None:  # not rebuilt yet: wait a bounded time, then let the client retry
+            done, _ = await asyncio.wait({task}, timeout=self._wait)
+            if not done:
+                return self.pending()
+            refused = task.result()  # an exception in the job lands in guarded() as SHIELD_DEGRADED
             if refused is not None:
                 return refused
-            self._sources[key] = src_sha
+        src_sha = self._sources[key]
         served = await asyncio.to_thread(self._verified, self._cache / src_sha, src_sha)
         if served is None:
             return self.refused(file, ReasonCode.MODEL_SIGNATURE_INVALID, signature_ok=False)
         if src_sha not in self._shown:  # rebuilt before a restart: show it once, after its signature passed
             self._rebuilt_event(file, src_sha, None, True)
         return await _file(served, commit, head)
+
+    def pending(self) -> JSONResponse:
+        """Not a refusal: the file is on its way. 503 + Retry-After is what huggingface_hub retries."""
+        return JSONResponse({"error": PENDING_TEXT}, status_code=503,
+                            headers={"Retry-After": str(RETRY_AFTER), "X-Error-Message": PENDING_TEXT})
+
+    def _start(self, repo_id: str, commit: str, source: str) -> asyncio.Task | Response | None:
+        """The background rebuild of this file (started if none runs), a recent refusal, or None when it is ready."""
+        key = (repo_id, commit, source)
+        src_sha = self._sources.get(key)
+        if src_sha is not None and (self._cache / src_sha / "manifest.json").exists():
+            return None
+        loop = asyncio.get_running_loop()
+        task = self._jobs.get(key)
+        if task is not None and not task.done() and task.get_loop() is loop:
+            return task  # concurrent requests, listings and the startup prepare share one rebuild
+        recent = self._refusals.get(key)
+        if recent is not None and time.monotonic() - recent[0] < REFUSAL_MEMORY:
+            return recent[1]
+        task = loop.create_task(self._build(repo_id, commit, source))
+        self._jobs[key] = task
+        task.add_done_callback(lambda t: self._finished(key, t))
+        return task
+
+    def _finished(self, key: tuple[str, str, str], task: asyncio.Task) -> None:
+        if self._jobs.get(key) is task:
+            del self._jobs[key]
+        if task.cancelled():
+            return
+        if (exc := task.exception()) is not None:
+            log.warning("background rebuild of %s/%s failed: %s", key[0], key[2], type(exc).__name__)
+        elif task.result() is not None:  # box failure or unreviewed bytes: remember it for a while
+            self._refusals[key] = (time.monotonic(), task.result())
+        else:
+            self._refusals.pop(key, None)
+
+    async def _build(self, repo_id: str, commit: str, source: str) -> Response | None:
+        """Download, check the pin, rebuild in the box, sign. None = ready; a Response = refused."""
+        file = f"{repo_id}/{source}"
+        data = await self.upstream.file(repo_id, commit, source)
+        src_sha = await asyncio.to_thread(_sha256, data)
+        if self.unreviewed(repo_id, source, src_sha):  # pins load once, so a cached entry was checked already
+            return self.refused(file, ReasonCode.MODEL_NOT_REVIEWED)
+        refused = await self._rebuild_once(data, src_sha, file, source)
+        if refused is None:
+            self._sources[(repo_id, commit, source)] = src_sha
+        return refused
+
+    async def prepare(self) -> None:
+        """At startup: rebuild every pickle the admin pinned, one after the other. Never raises."""
+        try:
+            for repo_id, files in self.pins().items():
+                for source in (f for f in files if kind_of(f) == "rebuild"):
+                    await self._prepare_one(repo_id, source)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a bad pin file or an unreachable hub must not stop the shield
+            log.warning("startup prepare stopped: %s", type(exc).__name__)
+
+    async def _prepare_one(self, repo_id: str, source: str) -> None:
+        try:
+            info = await self.upstream.info(repo_id, "main")
+            if source not in [s.get("rfilename") for s in info.get("siblings", []) if isinstance(s, dict)]:
+                return
+            task = self._start(repo_id, str(info.get("sha") or "main"), source)
+            if isinstance(task, asyncio.Task):
+                await asyncio.wait({task})
+                log.info("prepared %s/%s", repo_id, source)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - the others still get their turn
+            log.warning("could not prepare %s/%s: %s", repo_id, source, type(exc).__name__)
 
     async def _rebuild_once(self, data: bytes, src_sha: str, file: str, source: str) -> Response | None:
         entry = self._cache / src_sha
@@ -325,13 +430,29 @@ def create_app(*, upstream: HubUpstream | None = None, rebuild: Rebuild = run_bo
                key_path: Path = KEY_PATH, on_event: Callable[[ShieldEvent], None] = _schedule,
                explanations: dict | None = None, reviewed: Reviewed | None = None,
                pypi_upstream: str | None = None, pypi_transport: httpx.AsyncBaseTransport | None = None,
-               reviewed_packages: dict[str, Path] | None = None) -> FastAPI:
+               reviewed_packages: dict[str, Path] | None = None, rebuild_wait: float | None = None,
+               prepare_pinned: bool = True) -> FastAPI:
     """reviewed=None reads config/reviewed_models.yaml on first use; pass a dict to pin explicitly.
-    reviewed_packages=None reads config/reviewed_packages.yaml on first use (the gated PyPI projects)."""
-    plug = ModelPlug(upstream, rebuild, cache_dir, key_path, on_event, explanations, reviewed)
+    reviewed_packages=None reads config/reviewed_packages.yaml on first use (the gated PyPI projects).
+    rebuild_wait=None reads SHIELD_REBUILD_WAIT (seconds, default 8). prepare_pinned: rebuild the pinned pickles
+    in the background when the app starts."""
+    if rebuild_wait is None:
+        try:
+            rebuild_wait = float(os.environ.get("SHIELD_REBUILD_WAIT", REBUILD_WAIT))
+        except ValueError:
+            rebuild_wait = REBUILD_WAIT
+    plug = ModelPlug(upstream, rebuild, cache_dir, key_path, on_event, explanations, reviewed, rebuild_wait)
     index = PackageIndex(pypi_upstream or os.environ.get("SHIELD_PYPI_UPSTREAM", "https://pypi.org"),
                          transport=pypi_transport, reviewed=reviewed_packages, on_event=on_event, explain=plug.explain)
-    app = FastAPI(title="shield model plug")
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI):
+        prep = asyncio.create_task(plug.prepare()) if prepare_pinned else None  # startup is not blocked
+        yield
+        if prep is not None:
+            prep.cancel()
+
+    app = FastAPI(title="shield model plug", lifespan=lifespan)
 
     @app.get("/healthz")
     def healthz() -> dict:

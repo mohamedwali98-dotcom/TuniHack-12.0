@@ -412,3 +412,167 @@ def test_trapped_pickle_reaches_the_client_only_as_rebuilt_clean_weights(tmp_pat
     rebuilt, clean = load(r.content), load(fx["clean_reference"])
     assert rebuilt.keys() == clean.keys() and all(np.array_equal(rebuilt[k], clean[k]) for k in clean)
     assert not Path("/tmp/PAYLOAD_RAN").exists()
+
+
+# --- first pull: background rebuild, bounded wait, retry status ------------------------------
+
+
+class GatedRebuild:
+    """A fake box that counts its runs and finishes only when the test lets it."""
+
+    def __init__(self, open_: bool = False):
+        self.runs: list[str] = []
+        self.gate = threading.Event()
+        if open_:
+            self.gate.set()
+
+    def __call__(self, data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
+        self.runs.append(source_name)
+        assert self.gate.wait(timeout=20)
+        return fake_rebuild(data, out_dir, source_name=source_name)
+
+
+def _client(app) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://plug")
+
+
+async def _until(cond, timeout: float = 5.0) -> None:
+    import asyncio
+
+    end = time.monotonic() + timeout
+    while not cond():
+        assert time.monotonic() < end, "timed out"
+        await asyncio.sleep(0.02)
+
+
+def _fast_app(tmp_path: Path, files, rebuild, wait: float, **kw):
+    return create_app(upstream=HubUpstream("http://hub.test", transport=httpx.ASGITransport(app=create_fake_hub({REPO: files}))),
+                      rebuild=rebuild, cache_dir=tmp_path / "cache", key_path=tmp_path / "secrets" / "key",
+                      on_event=lambda e: None, explanations={}, reviewed=kw.pop("reviewed", {}), rebuild_wait=wait, **kw)
+
+
+async def test_concurrent_head_and_get_share_one_rebuild(tmp_path: Path, files) -> None:
+    import asyncio
+
+    box = GatedRebuild()
+    async with _client(_fast_app(tmp_path, files, box, wait=10)) as client:
+        calls = [client.head(f"/{REPO}/resolve/main/model.safetensors"), client.get(f"/{REPO}/resolve/main/model.safetensors"),
+                 client.head(f"/{REPO}/resolve/main/model.safetensors")]
+        pending = asyncio.gather(*calls)
+        await _until(lambda: box.runs)
+        box.gate.set()
+        rs = await pending
+    assert [r.status_code for r in rs] == [200, 200, 200]
+    assert box.runs == ["pytorch_model.bin"]
+    assert rs[0].headers["etag"] == rs[1].headers["etag"] and rs[1].content[:8] != PICKLE[:8]
+
+
+async def test_slow_rebuild_answers_retry_status_then_the_real_file(tmp_path: Path, files) -> None:
+    box = GatedRebuild()
+    async with _client(_fast_app(tmp_path, files, box, wait=0.3)) as client:
+        t0 = time.monotonic()
+        for method in ("head", "get"):  # while the box runs, HEAD and GET both ask the client to retry
+            r = await client.request(method.upper(), f"/{REPO}/resolve/main/model.safetensors")
+            assert r.status_code == 503 and r.headers["retry-after"].isdigit()
+            assert method == "head" or r.json() == {"error": "This model file is being rebuilt in the sealed box; retry shortly."}
+            assert PICKLE not in r.content
+        assert time.monotonic() - t0 < 3  # bounded: nothing waits for the whole rebuild
+        box.gate.set()
+        await _until(lambda: (tmp_path / "cache").exists() and any((tmp_path / "cache").glob("*/manifest.json")))
+        head = await client.head(f"/{REPO}/resolve/main/model.safetensors")
+        got = await client.get(f"/{REPO}/resolve/main/model.safetensors")
+    assert head.status_code == got.status_code == 200
+    real = (next((tmp_path / "cache").glob("*/model.safetensors"))).read_bytes()
+    assert got.content == real
+    assert head.headers["content-length"] == str(len(real))  # HEAD reports the rebuilt size, never a guess
+    assert head.headers["etag"] == f'"{hashlib.sha256(real).hexdigest()}"'
+    assert box.runs == ["pytorch_model.bin"]
+
+
+async def test_fast_rebuild_answers_the_first_head_directly(tmp_path: Path, files) -> None:
+    box = GatedRebuild(open_=True)
+    async with _client(_fast_app(tmp_path, files, box, wait=8)) as client:
+        r = await client.head(f"/{REPO}/resolve/main/model.safetensors")
+    assert r.status_code == 200 and int(r.headers["content-length"]) > 0
+
+
+async def test_listing_a_pickle_repo_starts_the_rebuild_in_the_background(tmp_path: Path, files) -> None:
+    box = GatedRebuild(open_=True)
+    async with _client(_fast_app(tmp_path, files, box, wait=8)) as client:
+        listing = await client.get(f"/api/models/{REPO}")
+        assert listing.status_code == 200
+        await _until(lambda: any((tmp_path / "cache").glob("*/manifest.json")) if (tmp_path / "cache").exists() else False)
+        r = await client.head(f"/{REPO}/resolve/main/model.safetensors")
+    assert r.status_code == 200
+    assert box.runs == ["pytorch_model.bin"]  # the listing's rebuild served the later HEAD
+
+
+def test_startup_rebuilds_the_pinned_pickles_only(tmp_path: Path) -> None:
+    box = GatedRebuild(open_=True)
+    files = {"config.json": CONFIG, "pytorch_model.bin": PICKLE, "other.pt": b"OTHER"}
+    pins = {REPO: {"pytorch_model.bin": _sha(PICKLE)}, "missing/repo": {"pytorch_model.bin": _sha(PICKLE)}}
+    app = _fast_app(tmp_path, files, box, wait=8, reviewed=pins)
+    with TestClient(app) as client:  # entering runs startup: it must not wait for the rebuild
+        end = time.monotonic() + 10
+        while not list((tmp_path / "cache").glob("*/manifest.json")) and time.monotonic() < end:
+            time.sleep(0.05)
+        assert box.runs == ["pytorch_model.bin"]  # a pin for a repo the hub lacks only logs
+        assert client.get("/healthz").json()["ok"] is True
+        assert client.head(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
+    assert box.runs == ["pytorch_model.bin"]
+
+
+def test_startup_survives_a_malformed_pin_file(tmp_path: Path, files, monkeypatch) -> None:
+    def malformed():
+        raise ValueError("bad pins")
+
+    monkeypatch.setattr("shield.plugs.model_plug.load_reviewed", malformed)
+    app = create_app(upstream=HubUpstream("http://hub.test", transport=httpx.ASGITransport(app=create_fake_hub({REPO: files}))),
+                     rebuild=fake_rebuild, cache_dir=tmp_path / "cache", key_path=tmp_path / "secrets" / "key",
+                     on_event=lambda e: None, explanations={}, reviewed=None)
+    with TestClient(app) as client:
+        assert client.get("/healthz").status_code == 200
+
+
+def test_a_refused_rebuild_is_not_run_again_by_client_retries(tmp_path: Path, files) -> None:
+    files["pytorch_model.bin"] = BROKEN
+    events: list[ShieldEvent] = []
+    runs: list[int] = []
+
+    def counting(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
+        runs.append(1)
+        return fake_rebuild(data, out_dir, source_name=source_name)
+
+    client = TestClient(_app(tmp_path, files, events, rebuild=counting))
+    codes = [client.head(f"/{REPO}/resolve/main/model.safetensors").status_code for _ in range(3)]
+    assert codes == [403, 403, 403] and len(runs) == 1
+    assert [e.payload["reason_codes"] for e in events] == [["MODEL_NOT_REBUILT"]]
+
+
+@pytest.fixture
+def slow_plug_url(tmp_path: Path, files, monkeypatch):
+    monkeypatch.setattr("shield.plugs.model_plug.RETRY_AFTER", 0)  # the client sleeps Retry-After + 1 s
+    box = GatedRebuild()
+    threading.Timer(1.5, box.gate.set).start()  # the box needs 1.5 s, longer than the plug's wait
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(_fast_app(tmp_path, files, box, wait=0.4), host="127.0.0.1", port=port,
+                                           log_level="warning"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(100):
+        if server.started:
+            break
+        time.sleep(0.05)
+    yield f"http://127.0.0.1:{port}", box
+    box.gate.set()
+    server.should_exit = True
+    t.join(timeout=5)
+
+
+def test_huggingface_hub_client_retries_the_rebuild_status_and_passes_its_size_check(slow_plug_url, tmp_path: Path, caplog) -> None:
+    hf = pytest.importorskip("huggingface_hub")
+    url, box = slow_plug_url
+    path = hf.hf_hub_download(REPO, "model.safetensors", endpoint=url, cache_dir=tmp_path / "hf")
+    assert load(Path(path).read_bytes())["w"].tolist() == [0.0, 1.0, 2.0, 3.0]
+    assert box.runs == ["pytorch_model.bin"]
+    assert "HTTP Error 503" in caplog.text  # the client asked again by itself, as the plug told it to

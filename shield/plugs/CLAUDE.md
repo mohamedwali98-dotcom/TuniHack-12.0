@@ -58,6 +58,18 @@ pickle-family files (`.bin .pt .pth .pkl .ckpt .joblib`) go through the sealed b
 A file the admin pinned in `config/reviewed_models.yaml` (repo -> file -> sha256) is served or rebuilt
 only when its upstream bytes have that hash (`MODEL_NOT_REVIEWED`).
 
+First pull of a pickled model: the rebuild (download + sealed box, 10 s or more) starts in the background on
+the first request that needs it, also when `/api/models/...` lists a pickle, and at startup for every pickle
+pinned in `config/reviewed_models.yaml` (approved models are ready before anyone asks). One rebuild per
+(repo, commit, file) however many requests ask. HEAD and GET wait up to `SHIELD_REBUILD_WAIT` seconds (default 8,
+under huggingface_hub's 10 s HEAD timeout); if the box is not done they answer `503` + `Retry-After: 5` with
+"This model file is being rebuilt in the sealed box; retry shortly." (not a refusal: no reason code, no event).
+huggingface_hub retries a failed HEAD by itself (up to 7 HEADs, about 80 s), so a default client gets the file
+on the first pull. HEAD always reports the size of the rebuilt file (the client checks it). The raw pickle is
+never served while it waits. A definite refusal (box failed, bytes not reviewed) is remembered 30 s so client
+retries do not re-run the box. Very large pickles can outlast the retry window: the client sets
+`HF_HUB_ETAG_TIMEOUT=600` and `HF_HUB_DOWNLOAD_TIMEOUT=600` (both are on the dashboard Connect page).
+
 PyPI (menu M1, built): `GET /simple/{project}/` (PEP 503) lists only releases the package gate admitted
 (`shield/supply/index.py`, gated projects in `config/reviewed_packages.yaml`, upstream
 `SHIELD_PYPI_UPSTREAM`, default https://pypi.org). A held release is not listed; the last trusted one is.
