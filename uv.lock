@@ -1763,7 +1763,7 @@ wheels = [
 ]
 
 [[package]]
-name = "shield"
+name = "defendet"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

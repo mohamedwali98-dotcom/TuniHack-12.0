@@ -1,6 +1,6 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
-from shield.agent.engine.fusion import fuse
-from shield.agent.engine.signals import CAPABILITY_DRIFT, GOAL_ALIGNED, SENSITIVE_TO_EXTERNAL_SINK, Signal
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+from defendet.agent.engine.fusion import fuse
+from defendet.agent.engine.signals import CAPABILITY_DRIFT, GOAL_ALIGNED, SENSITIVE_TO_EXTERNAL_SINK, Signal
 
 
 def test_no_active_signals_yields_low_risk():

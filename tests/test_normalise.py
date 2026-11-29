@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from shield.core.normalise import extract_values, normalise_text, normalise_value, strip_hidden
+from defendet.core.normalise import extract_values, normalise_text, normalise_value, strip_hidden
 
 
 @pytest.mark.parametrize(

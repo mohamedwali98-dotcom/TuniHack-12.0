@@ -1,8 +1,8 @@
-# shield — TuniHack 12.0, Protection track
+# Defendet — TuniHack 12.0, Protection track
 
 A B2B protection layer for the AI systems a financial company runs, on three axes: RAG and
 chatbots, agents, and MLOps. Working tagline: "AI that works for your bank, never for the attacker."
-Codename `shield` until the team picks a name. Event: ENSI, 28–29 Nov 2026. **Submit by Sunday 09:30.**
+Product name: Defendet (code name `defendet`). Event: ENSI, 28–29 Nov 2026. **Submit by Sunday 09:30.**
 
 This file holds what every task needs. Details live elsewhere:
 
@@ -43,9 +43,9 @@ instead of guessing which text is an attack.
 
 | Person | Axis | Owns |
 |---|---|---|
-| Faouzi | RAG and chatbots + LLM ops + dashboard | `shield/plugs/llm_plug.py`, `shield/chat/`, `shield/core/lanes.py`, `shield/helpers/{client,rebuilder,explainer}.py`, `shield/dashboard/`, `demo_bank/agent.py`, `demo_bank/scenarios/rag_*`, `eval/axes/rag.py` |
-| Hedi | Agents + agent ops | `shield/core/` except `lanes.py`, `shield/plugs/tool_plug.py`, `shield/helpers/{mandate_writer,tool_mapper}.py`, `demo_bank/tools_server.py`, `demo_bank/scenarios/agent_*` |
-| Wali | MLOps + shared ops | `docker-compose.yml`, `Dockerfile*`, `.github/`, `shield/main.py`, `shield/box/`, `shield/supply/`, `shield/plugs/model_plug.py`, `shield/helpers/investigator.py`, `eval/*.py`, `eval/fixtures/`, `demo_bank/scenarios/mlops_*` |
+| Faouzi | RAG and chatbots + LLM ops + dashboard | `defendet/plugs/llm_plug.py`, `defendet/chat/`, `defendet/core/lanes.py`, `defendet/helpers/{client,rebuilder,explainer}.py`, `defendet/dashboard/`, `demo_bank/agent.py`, `demo_bank/scenarios/rag_*`, `eval/axes/rag.py` |
+| Hedi | Agents + agent ops | `defendet/core/` except `lanes.py`, `defendet/plugs/tool_plug.py`, `defendet/helpers/{mandate_writer,tool_mapper}.py`, `demo_bank/tools_server.py`, `demo_bank/scenarios/agent_*` |
+| Wali | MLOps + shared ops | `docker-compose.yml`, `Dockerfile*`, `.github/`, `defendet/main.py`, `defendet/box/`, `defendet/supply/`, `defendet/plugs/model_plug.py`, `defendet/helpers/investigator.py`, `eval/*.py`, `eval/fixtures/`, `demo_bank/scenarios/mlops_*` |
 | Eya | Blind test set + easy agent tasks with Hedi | `demo_bank/data/`, `eval/heldout/`, `eval/OBJECTIVE.md`, `config/explanations.yaml`; agent tasks Hedi hands her |
 | Everyone, later | README and report | `README.md`, `docs/report/` (written together after the build) |
 
@@ -54,9 +54,9 @@ you own. Tests for your code go in `tests/test_<your module>.py`.
 
 **Shared contracts** (everyone builds against them; change only through a PR whose title starts
 with `contract:` and after the affected owner says yes):
-`shield/core/models.py`, `shield/core/reason_codes.py`, `receipts.action_hash`,
-`normalise.value_hash`, `lanes.lane_id_from_request`, `shield/config.py`, `shield/state.py`,
-`shield/events.py`, `config/toolmap.yaml`, `config/shield.yaml`, `config/budgets.yaml`, `.env.example`.
+`defendet/core/models.py`, `defendet/core/reason_codes.py`, `receipts.action_hash`,
+`normalise.value_hash`, `lanes.lane_id_from_request`, `defendet/config.py`, `defendet/state.py`,
+`defendet/events.py`, `config/toolmap.yaml`, `config/defendet.yaml`, `config/budgets.yaml`, `.env.example`.
 New reason codes (for example an answer rule or a held package) and new event kinds go through a `contract:` PR.
 
 ## How the pieces fit
@@ -68,20 +68,20 @@ Bank chatbot / agent ──OPENAI_BASE_URL──▶ LLM plug :8100 ──▶ Oll
                                            decide(): allow / twin / ask / refuse
 ML team ──HF_ENDPOINT / PIP_INDEX_URL──▶ model plug :8300 ──▶ Hugging Face / PyPI   Axis 3 MLOps
                                            sealed box rebuilds pickles; package gate holds bad releases
-All plugs: one process (python -m shield.main), one shared LaneManager (shield/state.py).
+All plugs: one process (python -m defendet.main), one shared LaneManager (defendet/state.py).
 Every decision ──emit()──▶ dashboard :8400 (SSE)
 ```
 
 Key signatures (stubs exist; owners fill them in):
 
-- `decide(*, lane, call, toolmap, stamps, explanations=None, now=None) -> Decision` (`shield/core/decide.py`, pure)
+- `decide(*, lane, call, toolmap, stamps, explanations=None, now=None) -> Decision` (`defendet/core/decide.py`, pure)
 - `trace_origin(value, *, owner_value_hashes, stamps, mandate=None, now=None) -> OriginTrace` (`origin.py`)
 - `make_stamp(text, *, lane_id, origin, source, ttl, typed_fields=None, now=None) -> Stamp`, `match_text(text, stamps, *, jaccard=0.6, now=None) -> list[StampMatch]` (`stamps.py`)
 - `normalise_value`, `extract_values`, `normalise_text`, `strip_hidden`, `value_hash` (`normalise.py`)
 - `LaneManager.get / stamps / add_stamp / set_mandate / record / charge_tokens / owner_confirmed` (`lanes.py`)
 - `write_mandate(owner_text, *, lane_id, toolmap, client) -> Mandate` (`helpers/mandate_writer.py`)
 - `render_explanation(code, language, sentences, **fields) -> str` (`reason_codes.py`, implemented)
-- `action_hash(tool, args) -> str` (`receipts.py`, implemented); `await emit(event) -> bool` (`shield/events.py`, implemented)
+- `action_hash(tool, args) -> str` (`receipts.py`, implemented); `await emit(event) -> bool` (`defendet/events.py`, implemented)
 
 ## Coding rules
 
@@ -96,7 +96,7 @@ Key signatures (stubs exist; owners fill them in):
 - Measure, don't claim: every number in docs comes from a file in `eval/results/`.
 - Small typed modules; pydantic models at every boundary; Windows-friendly (no bash-only scripts
   on the critical path; everything runs via `uv` or `docker compose`).
-- The shield degrades, never crashes: an exception on one call refuses only that call (`SHIELD_DEGRADED`).
+- Defendet degrades, never crashes: an exception on one call refuses only that call (`DEFENDET_DEGRADED`).
 
 ## Tests
 
@@ -125,12 +125,12 @@ Repo: https://github.com/mohamedwali98-dotcom/TuniHack-12.0 · Python ≥ 3.11 �
 uv sync                                            # install (first time and after pulling)
 cp .env.example .env                               # then edit addresses; .env is git-ignored
 uv run pytest -q                                   # all tests
-uv run --env-file .env python -m shield.main       # all plugs: 8100 llm, 8200 tool, 8300 model, 8400 dashboard
+uv run --env-file .env python -m defendet.main       # all plugs: 8100 llm, 8200 tool, 8300 model, 8400 dashboard
 docker compose up                                  # full stack (Wali's compose file, once it lands)
 ollama pull qwen2.5:7b-instruct                    # helper + upstream model (GPU machine)
 ```
 
-No GPU on your machine: set `SHIELD_UPSTREAM_LLM_URL` and `HELPER_LLM_URL` in `.env` to the
+No GPU on your machine: set `DEFENDET_UPSTREAM_LLM_URL` and `HELPER_LLM_URL` in `.env` to the
 team Ollama address (Wali posts it in `PROGRESS.md`).
 
 ## When you need someone else's code
@@ -157,5 +157,5 @@ subset) → xz static replay.
 
 ## Open questions (ask the team, never assume)
 
-Product name · tagline (working one above) · official report template and submission link ·
+Tagline (working one above) · official report template and submission link ·
 5 or 6 minute pitch · who presents.

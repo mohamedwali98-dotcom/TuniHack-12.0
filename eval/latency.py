@@ -1,4 +1,4 @@
-"""Latency (SPEC 10): what the shield adds per decision and per request. Owner: Wali.
+"""Latency (SPEC 10): what Defendet adds per decision and per request. Owner: Wali.
 
 1. Decision: `check_call` (the tool plug's per-call check, `decide()` inside) on every proposed call in
    eval/heldout/agent. Mandate from `expected_grants` (oracle, as AGENT_EVAL_MANDATE=oracle), outside items
@@ -31,18 +31,18 @@ from eval.axes.agent import _DEFAULT_SOURCE, _ORIGIN_OF, _oracle_mandate
 from eval.bulkhead import _percentile, _plug_in_process, _stub_model
 from eval.fixtures.fake_hub import create_fake_hub
 from eval.run import load_cases
-from shield.agent.ops import EngineMemory, check_call
-from shield.config import load_explanations, load_toolmap
-from shield.core.models import Lane, ToolCall
-from shield.core.normalise import extract_values, normalise_value, value_hash
-from shield.core.stamps import make_stamp
-from shield.plugs import llm_plug
-from shield.plugs.model_plug import HubUpstream, create_app
+from defendet.agent.ops import EngineMemory, check_call
+from defendet.config import load_explanations, load_toolmap
+from defendet.core.models import Lane, ToolCall
+from defendet.core.normalise import extract_values, normalise_value, value_hash
+from defendet.core.stamps import make_stamp
+from defendet.plugs import llm_plug
+from defendet.plugs.model_plug import HubUpstream, create_app
 
 HELDOUT = Path(__file__).parent / "heldout"
 RESULTS = Path(__file__).parent / "results"
 REPO = "demo-bank/latency-probe"
-NOTE = ("In process, stubs answer at once, so the numbers are the shield's own time, not model or network "
+NOTE = ("In process, stubs answer at once, so the numbers are Defendet's own time, not model or network "
         "time. Decision: oracle mandate, no helper model.")
 
 

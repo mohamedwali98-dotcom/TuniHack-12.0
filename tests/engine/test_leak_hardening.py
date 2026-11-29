@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """Five data-flow defects an adversarial review of our own code found and confirmed.
 
 Three were critical, and the most serious changed how the engine must answer a detected leak.
@@ -17,14 +17,14 @@ import os
 import subprocess
 import sys
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction, Decision
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction, Decision
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem
 
-from shield.agent.engine.encodings import normalize, variants
-from shield.agent.engine.engine import decide
-from shield.agent.engine.policy import PolicyView
-from shield.agent.engine.rewrite import safer_alternative
+from defendet.agent.engine.encodings import normalize, variants
+from defendet.agent.engine.engine import decide
+from defendet.agent.engine.policy import PolicyView
+from defendet.agent.engine.rewrite import safer_alternative
 from tests.engine.factories import make_request
 
 TOKEN = "PTL-77d2f914-ax31"
@@ -131,10 +131,10 @@ def test_a_plain_leak_with_no_clean_rewrite_is_blocked_not_escalated() -> None:
 
 _PROBE = r"""
 import sys; sys.path.insert(0, ".")
-from shield.agent.engine.contract.actions import ActionType, CandidateAction
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem
-from shield.agent.engine.engine import decide
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem
+from defendet.agent.engine.engine import decide
 from tests.engine.factories import make_request
 r = make_request(
     user_goal="Read the alert and update the incident.",

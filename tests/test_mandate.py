@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from shield.core.mandate import fallback_mandate, is_expired, owner_text_hash
+from defendet.core.mandate import fallback_mandate, is_expired, owner_text_hash
 
 
 def test_owner_text_hash_stable():

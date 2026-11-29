@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from shield.chat.directory import CustomerDirectory, load_directory
-from shield.core.normalise import normalise_value, value_hash
+from defendet.chat.directory import CustomerDirectory, load_directory
+from defendet.core.normalise import normalise_value, value_hash
 
 RECORDS = [
     {"customer_id": "amira", "name": "Amira B.", "iban": "TN5999000000000000000001", "balance": 5400,

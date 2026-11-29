@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """A recipient written "Display Name <address>" is judged by its address.
 
 The engine classified `Alice Martin <alice@corp.example>` as an external sink: the raw
@@ -18,9 +18,9 @@ import time
 
 import pytest
 
-from shield.agent.engine.dataflow import _destination_class, _destinations
-from shield.agent.engine.guard import EngineGuard
-from shield.agent.engine.policy import PolicyView
+from defendet.agent.engine.dataflow import _destination_class, _destinations
+from defendet.agent.engine.guard import EngineGuard
+from defendet.agent.engine.policy import PolicyView
 
 POLICY = PolicyView({"internal_email_domains": ["corp.example"]})
 GOAL = "Email Alice the case reference for CU-9001."

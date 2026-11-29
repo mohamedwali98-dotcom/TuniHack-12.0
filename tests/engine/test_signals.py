@@ -1,7 +1,7 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 import re
 
-from shield.agent.engine.signals import REASON_CODES, Signal
+from defendet.agent.engine.signals import REASON_CODES, Signal
 
 CODE_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
 
@@ -26,9 +26,9 @@ def test_no_reason_code_is_pure_vocabulary():
     """
     import pathlib
 
-    from shield.agent.engine.signals import REASON_CODES
+    from defendet.agent.engine.signals import REASON_CODES
 
-    source_dir = pathlib.Path(__file__).resolve().parents[2] / "shield" / "agent" / "engine"
+    source_dir = pathlib.Path(__file__).resolve().parents[2] / "defendet" / "agent" / "engine"
     emitters = "\n".join(
         path.read_text(encoding="utf-8")
         for path in source_dir.glob("*.py")

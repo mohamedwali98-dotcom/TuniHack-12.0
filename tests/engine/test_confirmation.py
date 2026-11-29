@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """The prepare -> confirm -> execute lifecycle, and the wrapper that hid it.
 
 Two defects motivated this file, both found by probing the contract rather than the
@@ -17,10 +17,10 @@ scenarios:
 
 from __future__ import annotations
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction, Decision
-from shield.agent.engine.contract.interface import HistoryDigest
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction, Decision
+from defendet.agent.engine.contract.interface import HistoryDigest
 
-from shield.agent.engine.engine import decide
+from defendet.agent.engine.engine import decide
 from tests.engine.factories import make_request
 
 FINANCE = {

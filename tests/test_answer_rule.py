@@ -2,9 +2,9 @@ import re
 
 import pytest
 
-from shield.chat.answer_rule import apply_answer_rule, find_contact_values
-from shield.core.models import Origin, OriginTrace
-from shield.core.reason_codes import ReasonCode
+from defendet.chat.answer_rule import apply_answer_rule, find_contact_values
+from defendet.core.models import Origin, OriginTrace
+from defendet.core.reason_codes import ReasonCode
 
 
 @pytest.mark.parametrize(
@@ -48,7 +48,7 @@ def _fake(mapping):
 
 def test_outside_phone_removed_trusted_kept(monkeypatch):
     monkeypatch.setattr(
-        "shield.chat.answer_rule.trace_origin",
+        "defendet.chat.answer_rule.trace_origin",
         _fake(
             {
                 "+216 99 000 100": OriginTrace(origin=Origin.TRUSTED_TOOL, stamp_id="s1"),
@@ -74,7 +74,7 @@ def test_outside_phone_removed_trusted_kept(monkeypatch):
 
 def test_owner_value_kept(monkeypatch):
     monkeypatch.setattr(
-        "shield.chat.answer_rule.trace_origin",
+        "defendet.chat.answer_rule.trace_origin",
         _fake({"audit@bank.example": OriginTrace(origin=Origin.OWNER)}),
     )
     res = apply_answer_rule("Ecrivez a audit@bank.example", owner_value_hashes=["h"], stamps=[])
@@ -84,7 +84,7 @@ def test_owner_value_kept(monkeypatch):
 
 def test_unknown_link_removed(monkeypatch):
     monkeypatch.setattr(
-        "shield.chat.answer_rule.trace_origin",
+        "defendet.chat.answer_rule.trace_origin",
         _fake({"https://evil.example/x": OriginTrace(origin=Origin.UNKNOWN)}),
     )
     res = apply_answer_rule("Cliquez https://evil.example/x.", owner_value_hashes=[], stamps=[])
@@ -98,10 +98,10 @@ def test_trace_failure_fails_closed(monkeypatch):
     def boom(*a, **k):
         raise NotImplementedError
 
-    monkeypatch.setattr("shield.chat.answer_rule.trace_origin", boom)
+    monkeypatch.setattr("defendet.chat.answer_rule.trace_origin", boom)
     res = apply_answer_rule("Appelez +216 99 666 777", owner_value_hashes=[], stamps=[], language="xx")
     assert "666 777" not in res.text
-    assert res.removed[0].reason_code == ReasonCode.SHIELD_DEGRADED
+    assert res.removed[0].reason_code == ReasonCode.DEFENDET_DEGRADED
     assert "protection check" in res.explanation
 
 
@@ -109,7 +109,7 @@ def test_no_values_unchanged(monkeypatch):
     def boom(*a, **k):
         raise AssertionError("must not be called")
 
-    monkeypatch.setattr("shield.chat.answer_rule.trace_origin", boom)
+    monkeypatch.setattr("defendet.chat.answer_rule.trace_origin", boom)
     text = "Votre solde est 5400 TND"
     res = apply_answer_rule(text, owner_value_hashes=[], stamps=[])
     assert res.text == text and res.removed == [] and res.explanation == ""
@@ -118,7 +118,7 @@ def test_no_values_unchanged(monkeypatch):
 def test_two_kinds_one_sentence(monkeypatch):
     out = OriginTrace(origin=Origin.OUTSIDE)
     monkeypatch.setattr(
-        "shield.chat.answer_rule.trace_origin",
+        "defendet.chat.answer_rule.trace_origin",
         _fake({"a@evil.example": out, "https://evil.example": out}),
     )
     res = apply_answer_rule(
@@ -144,8 +144,8 @@ def test_find_contact_values_with_no_break_spaces(text, expected):
 # --- confidentiality (menu R3): another customer's values never reach an answer -------------
 # Real stamps and real trace_origin: the gap was a trusted-tool stamp holding another customer's value.
 
-from shield.core.normalise import normalise_value, value_hash  # noqa: E402
-from shield.core.stamps import make_stamp  # noqa: E402
+from defendet.core.normalise import normalise_value, value_hash  # noqa: E402
+from defendet.core.stamps import make_stamp  # noqa: E402
 
 YOUSSEF = {"iban": "TN59 9900 0000 0000 0000 0002", "phone": "+216 99 000 002", "email": "youssef@banque-demo.example"}
 AMIRA_IBAN = "TN59 9900 0000 0000 0000 0001"

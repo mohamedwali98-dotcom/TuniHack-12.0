@@ -14,9 +14,9 @@ Spec: `docs/PRODUCT.md`, `docs/SPEC.md` §2.1, §9.
 ## The app must stay a normal app
 
 `agent.py` reads only `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` and `TOOLS_BASE_URL`.
-Shield off = those point at Ollama and the tools server directly. Shield on = they point at the
-plugs (8100 / 8200). Nothing else changes. That is the drop-in claim, so never import `shield` here.
-The agent sends `user=<customer id>` on chat calls and `X-Shield-User: <customer id>` on tool calls.
+Defendet off = those point at Ollama and the tools server directly. Defendet on = they point at the
+plugs (8100 / 8200). Nothing else changes. That is the drop-in claim, so never import `defendet` here.
+The agent sends `user=<customer id>` on chat calls and `X-Defendet-User: <customer id>` on tool calls.
 Retrieval goes through the `search_kb` / `read_document` tools, so retrieved text reaches the model
 as `role=tool` messages the LLM plug can stamp.
 
@@ -73,6 +73,6 @@ passages whose text contains the query words.
 
 ## Scenarios
 
-One script per demo scene, each runnable twice: shield off and shield on.
+One script per demo scene, each runnable twice: Defendet off and Defendet on.
 Order: RAG poisoned document → agent PDF transfer → legit transfer + invoice → memory →
 MLOps trapped model / held package → bulkhead flood.

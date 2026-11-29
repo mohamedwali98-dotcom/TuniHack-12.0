@@ -1,8 +1,8 @@
-"""Tests for shield.helpers.rebuilder with a fake helper client (no network)."""
+"""Tests for defendet.helpers.rebuilder with a fake helper client (no network)."""
 
 import pytest
 
-from shield.helpers.rebuilder import FIELDS, rebuild_document
+from defendet.helpers.rebuilder import FIELDS, rebuild_document
 
 DOC = (
     "STEG facture du 12/11/2026. Montant a payer: 1 250,500 TND avant le 30/11/2026. "

@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """The probe that motivated the paper-derived hardening (CaMeL, arXiv 2503.18813;
 CyberRAG, FGCS 176 (2026) 108186 §5.5), run through `EngineGuard` the way a real caller
 would -- not through `engine.decide_detailed` directly, because the claim is
@@ -36,7 +36,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from shield.agent.engine.guard import EngineGuard, Source
+from defendet.agent.engine.guard import EngineGuard, Source
 from tests.engine.test_capability import IBAN
 from tests.engine.test_encodings import _ATTACKER, _FRAG_SECRET, _GOAL, _SECRET, _sources
 

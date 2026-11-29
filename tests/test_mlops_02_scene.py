@@ -1,4 +1,4 @@
-"""Demo scene MLOps 02 (demo_bank/scenarios/mlops_02_held_package.py): what pip sees through the shield.
+"""Demo scene MLOps 02 (demo_bank/scenarios/mlops_02_held_package.py): what pip sees through Defendet.
 
 Harmless replicas only (eval/fixtures/make_releases.py); nothing is installed, built or run.
 """
@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from demo_bank.scenarios.mlops_02_held_package import PROJECT, UPSTREAM, releases, write_reviewed_tags
 from eval.fixtures.fake_pypi import create_fake_pypi
-from shield.plugs.model_plug import create_app
+from defendet.plugs.model_plug import create_app
 
 
 def test_only_the_clean_release_is_offered_and_each_poisoned_one_is_held(tmp_path: Path) -> None:

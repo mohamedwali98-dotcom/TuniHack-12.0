@@ -2,10 +2,10 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from shield.config import Settings, load_toolmap
-from shield.core.lanes import LaneManager
-from shield.core.models import Decision, LaneMode, Mandate, Origin, Stamp, ToolCall, Verdict
-from shield.core.reason_codes import ReasonCode
+from defendet.config import Settings, load_toolmap
+from defendet.core.lanes import LaneManager
+from defendet.core.models import Decision, LaneMode, Mandate, Origin, Stamp, ToolCall, Verdict
+from defendet.core.reason_codes import ReasonCode
 
 UTC = timezone.utc
 NOW = datetime(2026, 11, 28, 22, 0, tzinfo=UTC)
@@ -34,7 +34,7 @@ def stamp(lane, sid, expires):
 
 
 def mandate(lane):
-    from shield.core.models import ActionGrant
+    from defendet.core.models import ActionGrant
     return Mandate(mandate_id="m", lane_id=lane, owner_text_hash="h", owner_quote="q", language="en",
                    grants=[ActionGrant(tool="transfer_money")], created_at=NOW)
 

@@ -1,13 +1,13 @@
-"""Tests for shield.chat.context. Hedi's stamping functions and Faouzi's LaneManager are faked
+"""Tests for defendet.chat.context. Hedi's stamping functions and Faouzi's LaneManager are faked
 with the interfaces from the plan until they land."""
 
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from shield.chat import context as ctx
-from shield.config import Settings, load_toolmap
-from shield.core.models import Origin, Stamp, StampMatch
+from defendet.chat import context as ctx
+from defendet.config import Settings, load_toolmap
+from defendet.core.models import Origin, Stamp, StampMatch
 
 UTC = timezone.utc
 NOW = datetime(2026, 11, 28, 22, 0, tzinfo=UTC)

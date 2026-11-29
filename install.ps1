@@ -1,4 +1,4 @@
-# One-command install of the shield with Docker. Usage: .\install.ps1 [-DryRun]
+# One-command install of Defendet with Docker. Usage: .\install.ps1 [-DryRun]
 # -DryRun prints what would happen and changes nothing.
 param([switch]$DryRun)
 
@@ -28,7 +28,7 @@ Say 'Docker is ready.'
 $envPath = Join-Path $PSScriptRoot '.env'
 if (-not (Test-Path $envPath)) {
     if (-not (Test-Path (Join-Path $PSScriptRoot '.env.example'))) {
-        Say 'Cannot find .env.example. Run this from the shield folder.'
+        Say 'Cannot find .env.example. Run this from the Defendet folder.'
         exit 1
     }
     if ($DryRun) { Say '[dry run] would create .env from .env.example' }
@@ -41,7 +41,7 @@ else {
 # 3. owner key (never printed)
 $hasKey = $false
 if (Test-Path $envPath) {
-    foreach ($line in (Get-Content $envPath)) { if ($line -match '^SHIELD_OWNER_KEY=\S+') { $hasKey = $true } }
+    foreach ($line in (Get-Content $envPath)) { if ($line -match '^DEFENDET_OWNER_KEY=\S+') { $hasKey = $true } }
 }
 if ($hasKey) {
     Say 'Owner key already set in .env.'
@@ -55,8 +55,8 @@ else {
     $rng.GetBytes($bytes)
     $rng.Dispose()
     $key = ($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
-    $kept = @(Get-Content $envPath | Where-Object { $_ -notmatch '^SHIELD_OWNER_KEY=\s*$' })
-    $kept += "SHIELD_OWNER_KEY=$key"
+    $kept = @(Get-Content $envPath | Where-Object { $_ -notmatch '^DEFENDET_OWNER_KEY=\s*$' })
+    $kept += "DEFENDET_OWNER_KEY=$key"
     [System.IO.File]::WriteAllText($envPath, (($kept -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
     $key = $null
     Say 'Owner key saved in .env (keep it secret)'
@@ -91,24 +91,24 @@ else {
 
 Say ''
 if ($DryRun) { Say '[dry run] nothing was started. After a real run, the dashboard is at http://localhost:8400' }
-else { Say 'The shield is running. Dashboard: http://localhost:8400' }
+else { Say 'Defendet is running. Dashboard: http://localhost:8400' }
 Say ''
 Say "Paste these three addresses into the bank's systems (replace localhost with this server's name if they run elsewhere):"
 Say '  Chatbots and RAG:  OPENAI_BASE_URL=http://localhost:8100/v1'
-Say '  Agents:            TOOLS_BASE_URL=http://localhost:8200   (and send header X-Shield-User: <customer id>)'
+Say '  Agents:            TOOLS_BASE_URL=http://localhost:8200   (and send header X-Defendet-User: <customer id>)'
 Say '  ML team:           HF_ENDPOINT=http://localhost:8300'
 
-# 5. the shield command, so IT can find and switch these addresses: shield connect
+# 5. Defendet command, so IT can find and switch these addresses: defendet connect
 Say ''
 if (Get-Command uv -ErrorAction SilentlyContinue) {
     if ($DryRun) { Say '[dry run] would run: uv tool install --editable . --force' }
     else {
         & uv tool install --editable . --force *> $null
-        if ($LASTEXITCODE -eq 0) { Say 'Or let the shield find and switch them on this server: shield connect' }
-        else { Say 'Could not install the shield command. To try again: uv tool install --editable .' }
+        if ($LASTEXITCODE -eq 0) { Say 'Or let Defendet find and switch them on this server: defendet connect' }
+        else { Say 'Could not install Defendet command. To try again: uv tool install --editable .' }
     }
 }
 else {
-    Say "To let the shield find and switch them on this server, install uv, run 'uv tool install --editable .' here, then: shield connect"
+    Say "To let Defendet find and switch them on this server, install uv, run 'uv tool install --editable .' here, then: defendet connect"
 }
 exit 0

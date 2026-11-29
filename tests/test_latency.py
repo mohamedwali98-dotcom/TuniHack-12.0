@@ -1,4 +1,4 @@
-"""eval/latency.py: every number it writes comes from timing the shield's own code."""
+"""eval/latency.py: every number it writes comes from timing Defendet's own code."""
 
 from __future__ import annotations
 

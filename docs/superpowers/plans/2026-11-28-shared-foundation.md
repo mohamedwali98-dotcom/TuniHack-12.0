@@ -4,7 +4,7 @@
 
 **Goal:** Give all four teammates the shared types, config, function signatures and context files so they can build their lanes in parallel without conflicts.
 
-**Architecture:** One Python package `shield` (uv project). `shield/core/models.py` holds every pydantic model from SPEC §6. Owners' modules exist as stubs whose signatures are the contract; only small shared utilities (hashing, lane id, config loading, event emit, plug health checks) are implemented here.
+**Architecture:** One Python package `defendet` (uv project). `defendet/core/models.py` holds every pydantic model from SPEC §6. Owners' modules exist as stubs whose signatures are the contract; only small shared utilities (hashing, lane id, config loading, event emit, plug health checks) are implemented here.
 
 **Tech Stack:** Python ≥3.11, uv, pydantic v2, FastAPI, httpx, PyYAML, pytest.
 
@@ -30,9 +30,9 @@
 
 ### Task 1: Package skeleton, models, reason codes
 
-**Files:** Create `pyproject.toml`, `shield/__init__.py`, `shield/core/__init__.py`, `shield/core/reason_codes.py`, `shield/core/models.py`; Test `tests/test_models.py`.
+**Files:** Create `pyproject.toml`, `defendet/__init__.py`, `defendet/core/__init__.py`, `defendet/core/reason_codes.py`, `defendet/core/models.py`; Test `tests/test_models.py`.
 
-**Interfaces — Produces:** `ReasonCode` (str Enum, 14 members), `MEANING: dict[ReasonCode, str]`; models `Origin`, `TRUST_RANK`, `Stamp` (+`value_hashes`), `StampMatch`, `OriginTrace`, `ArgRule`, `ActionGrant`, `Mandate` (+`calls_used`, `degraded`, `find(tool) -> ActionGrant | None`), `ToolSpec`, `ToolMap.spec_for(tool, args) -> ToolSpec`, `ToolCall`, `Verdict`, `Decision` (`reason_codes: list[ReasonCode]`), `Receipt`, `LaneMode`, `Lane` (+`owner_value_hashes`), `ShieldEvent`, `BoxManifest`.
+**Interfaces — Produces:** `ReasonCode` (str Enum, 14 members), `MEANING: dict[ReasonCode, str]`; models `Origin`, `TRUST_RANK`, `Stamp` (+`value_hashes`), `StampMatch`, `OriginTrace`, `ArgRule`, `ActionGrant`, `Mandate` (+`calls_used`, `degraded`, `find(tool) -> ActionGrant | None`), `ToolSpec`, `ToolMap.spec_for(tool, args) -> ToolSpec`, `ToolCall`, `Verdict`, `Decision` (`reason_codes: list[ReasonCode]`), `Receipt`, `LaneMode`, `Lane` (+`owner_value_hashes`), `DefendetEvent`, `BoxManifest`.
 
 - [x] Write tests: `test_unknown_tool_is_consequential_with_all_args_sensitive`, `test_decision_rejects_unknown_reason_code`, `test_decision_json_round_trip`, `test_mandate_find_returns_grant_or_none`, `test_reason_code_taxonomy_matches_spec` (exactly the 14 names).
 - [x] Run `uv run pytest -q tests/test_models.py` → fails (import error).
@@ -41,7 +41,7 @@
 
 ### Task 2: Config files and loaders
 
-**Files:** Create `config/toolmap.yaml` (SPEC §6.3), `config/budgets.yaml`, `config/shield.yaml`, `config/explanations.yaml`, `shield/config.py`, `.env.example`; Test `tests/test_config.py`.
+**Files:** Create `config/toolmap.yaml` (SPEC §6.3), `config/budgets.yaml`, `config/defendet.yaml`, `config/explanations.yaml`, `defendet/config.py`, `.env.example`; Test `tests/test_config.py`.
 
 **Interfaces — Produces:** `load_toolmap(path: Path | None = None) -> ToolMap`, `load_budgets(lane_id: str | None = None, path=None) -> dict[str, float]`, `load_explanations(path=None) -> dict[str, dict[str, str]]`, `load_settings(path=None) -> Settings`.
 
@@ -50,21 +50,21 @@
 
 ### Task 3: Shared utilities
 
-**Files:** Create `shield/core/receipts.py` (`action_hash` implemented), `shield/core/normalise.py` (`value_hash` implemented), `shield/core/lanes.py` (`lane_id_from_request` implemented), `shield/events.py` (`emit`); Test `tests/test_shared_utils.py`.
+**Files:** Create `defendet/core/receipts.py` (`action_hash` implemented), `defendet/core/normalise.py` (`value_hash` implemented), `defendet/core/lanes.py` (`lane_id_from_request` implemented), `defendet/events.py` (`emit`); Test `tests/test_shared_utils.py`.
 
-- [x] Write tests: `test_action_hash_ignores_key_order`, `test_action_hash_changes_with_value`, `test_lane_id_precedence` (table: `user` field > `X-Shield-User` > API key hash > `anonymous`), `test_different_api_keys_get_different_lanes`, `test_emit_never_raises_when_dashboard_down`.
+- [x] Write tests: `test_action_hash_ignores_key_order`, `test_action_hash_changes_with_value`, `test_lane_id_precedence` (table: `user` field > `X-Defendet-User` > API key hash > `anonymous`), `test_different_api_keys_get_different_lanes`, `test_emit_never_raises_when_dashboard_down`.
 - [x] Run → fail. Implement. Run → pass.
 
 ### Task 4: Owner stubs and plug health checks
 
-**Files:** Stubs with final signatures raising `NotImplementedError`: `shield/core/{stamps,origin,mandate,decide}.py`, rest of `normalise.py`, `receipts.make_receipt`, `lanes.LaneManager`, `shield/helpers/{client,mandate_writer,rebuilder,tool_mapper,explainer}.py`. FastAPI apps with `GET /healthz`: `shield/plugs/{llm_plug,tool_plug,model_plug}.py`, `shield/dashboard/app.py`. Test `tests/test_plugs_health.py`.
+**Files:** Stubs with final signatures raising `NotImplementedError`: `defendet/core/{stamps,origin,mandate,decide}.py`, rest of `normalise.py`, `receipts.make_receipt`, `lanes.LaneManager`, `defendet/helpers/{client,mandate_writer,rebuilder,tool_mapper,explainer}.py`. FastAPI apps with `GET /healthz`: `defendet/plugs/{llm_plug,tool_plug,model_plug}.py`, `defendet/dashboard/app.py`. Test `tests/test_plugs_health.py`.
 
 - [x] Write test `test_every_plug_answers_healthz` (table over the four apps, TestClient, 200 + `{"ok": true}`).
 - [x] Implement stubs. Run full suite `uv run pytest -q` → pass.
 
 ### Task 5: Context files and team plans
 
-**Files:** `CLAUDE.md`, `shield/core/CLAUDE.md`, `shield/plugs/CLAUDE.md`, `shield/helpers/CLAUDE.md`, `shield/box/CLAUDE.md`, `shield/dashboard/CLAUDE.md`, `demo_bank/CLAUDE.md`, `eval/CLAUDE.md`, `docs/CLAUDE.md`, `docs/plans/{faouzi,hedi,wali,eya}.md`, `PROGRESS.md`, `README.md`, `.gitignore`.
+**Files:** `CLAUDE.md`, `defendet/core/CLAUDE.md`, `defendet/plugs/CLAUDE.md`, `defendet/helpers/CLAUDE.md`, `defendet/box/CLAUDE.md`, `defendet/dashboard/CLAUDE.md`, `demo_bank/CLAUDE.md`, `eval/CLAUDE.md`, `docs/CLAUDE.md`, `docs/plans/{faouzi,hedi,wali,eya}.md`, `PROGRESS.md`, `README.md`, `.gitignore`.
 
 - [x] Write files. Verify each `CLAUDE.md` ≤ 200 lines: `wc -l CLAUDE.md */CLAUDE.md */*/CLAUDE.md`.
 - [x] Verify wording rules: `grep -rniE "detect|classif|quarantine|malicious text|incident|triage" --include=*.md --include=*.py --include=*.yaml . | grep -v docs/SPEC.md` returns only rule-listing lines.

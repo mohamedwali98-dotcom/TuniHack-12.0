@@ -1,11 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from shield.core.reason_codes import ReasonCode, render_explanation
-from shield.dashboard.app import app as dashboard_app
-from shield.plugs.llm_plug import app as llm_app
-from shield.plugs.model_plug import app as model_app
-from shield.plugs.tool_plug import app as tool_app
+from defendet.core.reason_codes import ReasonCode, render_explanation
+from defendet.dashboard.app import app as dashboard_app
+from defendet.plugs.llm_plug import app as llm_app
+from defendet.plugs.model_plug import app as model_app
+from defendet.plugs.tool_plug import app as tool_app
 
 
 @pytest.mark.parametrize("app, name", [(llm_app, "llm"), (tool_app, "tool"), (model_app, "model"), (dashboard_app, "dashboard")])

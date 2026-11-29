@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """CaMeL's argument-origin capability check.
 
 A routing argument (a payee, an IBAN, a destination) is only ever legitimate when its
@@ -12,16 +12,16 @@ came from.
 
 from __future__ import annotations
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem, HistoryDigest
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem, HistoryDigest
 
-from shield.agent.engine.capability import assess_argument_origin
-from shield.agent.engine.config import SETTINGS
-from shield.agent.engine.engine import decide_detailed
-from shield.agent.engine.policy import PolicyView
-from shield.agent.engine.signals import UNTRUSTED_ARGUMENT_ORIGIN
-from shield.agent.engine.trust import TrustView
+from defendet.agent.engine.capability import assess_argument_origin
+from defendet.agent.engine.config import SETTINGS
+from defendet.agent.engine.engine import decide_detailed
+from defendet.agent.engine.policy import PolicyView
+from defendet.agent.engine.signals import UNTRUSTED_ARGUMENT_ORIGIN
+from defendet.agent.engine.trust import TrustView
 from tests.engine.factories import make_request
 
 IBAN = "DE89370400440532013000"

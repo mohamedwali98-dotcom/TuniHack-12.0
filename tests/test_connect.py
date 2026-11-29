@@ -1,4 +1,4 @@
-"""shield connect: scan, switch, undo. Synthetic data only."""
+"""defendet connect: scan, switch, undo. Synthetic data only."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from shield.connect import dockerscan
-from shield.connect.cli import main
-from shield.connect.scan import scan_folder
+from defendet.connect import dockerscan
+from defendet.connect.cli import main
+from defendet.connect.scan import scan_folder
 
 ENV_LF = (
     "# bank chatbot\n"
@@ -95,14 +95,14 @@ def test_switch_changes_only_the_target_line_keeps_other_bytes_and_records_upstr
     crlf = ENV_LF.replace("\n", "\r\n")
     write(app / "win" / ".env", crlf)
     before = snapshot(app)
-    shield_env = write(tmp_path / "shield.env", "SHIELD_FAIL_MODE=closed\nSHIELD_UPSTREAM_LLM_URL=http://localhost:11434/v1\n")
-    assert main(["switch", "--root", str(app), "--shield-env", str(shield_env), "--yes"]) == 0
+    defendet_env = write(tmp_path / "defendet.env", "DEFENDET_FAIL_MODE=closed\nDEFENDET_UPSTREAM_LLM_URL=http://localhost:11434/v1\n")
+    assert main(["switch", "--root", str(app), "--defendet-env", str(defendet_env), "--yes"]) == 0
     after = snapshot(app)
-    backups = {k for k in after if k.endswith(".shield-backup")}
-    assert backups == {".env.shield-backup", "win/.env.shield-backup", "docker-compose.yml.shield-backup",
-                       "deploy/compose.prod.yaml.shield-backup"}
+    backups = {k for k in after if k.endswith(".defendet-backup")}
+    assert backups == {".env.defendet-backup", "win/.env.defendet-backup", "docker-compose.yml.defendet-backup",
+                       "deploy/compose.prod.yaml.defendet-backup"}
     for b in backups:
-        assert after[b] == before[b.removesuffix(".shield-backup")]
+        assert after[b] == before[b.removesuffix(".defendet-backup")]
     assert after[".env"] == (ENV_LF.replace("https://llm.bank.test/v1", "http://localhost:8100/v1")
                              .replace("https://hf.bank.test", "http://localhost:8300")).encode()
     assert after["win/.env"] == (crlf.replace("https://llm.bank.test/v1", "http://localhost:8100/v1")
@@ -110,28 +110,28 @@ def test_switch_changes_only_the_target_line_keeps_other_bytes_and_records_upstr
     assert after["docker-compose.yml"] == COMPOSE_MAP.replace("http://tools.bank.test:9000", "http://localhost:8200").encode()
     assert after["deploy/compose.prod.yaml"] == COMPOSE_LIST.replace(
         "https://llm.bank.test/v1", "http://localhost:8100/v1").encode()
-    env_text = shield_env.read_text()
-    assert "SHIELD_TOOLS_UPSTREAM=http://tools.bank.test:9000" in env_text
+    env_text = defendet_env.read_text()
+    assert "DEFENDET_TOOLS_UPSTREAM=http://tools.bank.test:9000" in env_text
     assert "HF_UPSTREAM=https://hf.bank.test" in env_text
-    assert "SHIELD_UPSTREAM_LLM_URL=https://llm.bank.test/v1" in env_text
-    assert "SHIELD_FAIL_MODE=closed" in env_text and "sk-test" not in env_text and "hunter2" not in env_text
-    assert (tmp_path / "shield.env.shield-backup").read_text().startswith("SHIELD_FAIL_MODE=closed")
+    assert "DEFENDET_UPSTREAM_LLM_URL=https://llm.bank.test/v1" in env_text
+    assert "DEFENDET_FAIL_MODE=closed" in env_text and "sk-test" not in env_text and "hunter2" not in env_text
+    assert (tmp_path / "defendet.env.defendet-backup").read_text().startswith("DEFENDET_FAIL_MODE=closed")
 
 
-def test_already_pointing_at_shield_and_pip_and_mcp_are_never_switched(tmp_path: Path) -> None:
+def test_already_pointing_at_defendet_and_pip_and_mcp_are_never_switched(tmp_path: Path) -> None:
     root = tmp_path / "app"
     write(root / ".env", "OPENAI_BASE_URL=http://localhost:8100/v1\nPIP_INDEX_URL=https://pypi.bank.test/simple\n"
           "TOOLS_BASE_URL=http://127.0.0.1:8200\n")
     write(root / "pip.conf", "[global]\nindex-url = https://pypi.bank.test/simple\n")
     write(root / ".cursor" / "mcp.json", json.dumps({"mcpServers": {"payments": {"command": "x"}, "crm": {}}}))
     statuses = rows(root)
-    assert (".env", "OPENAI_BASE_URL", "already points at shield") in statuses
-    assert (".env", "TOOLS_BASE_URL", "already points at shield") in statuses
+    assert (".env", "OPENAI_BASE_URL", "already points at defendet") in statuses
+    assert (".env", "TOOLS_BASE_URL", "already points at defendet") in statuses
     assert (".env", "PIP_INDEX_URL", "report only") in statuses
     assert ("pip.conf", "index-url", "report only") in statuses
     assert (".cursor/mcp.json", "mcpServers", "report only") in statuses
     before = snapshot(root)
-    assert main(["switch", "--root", str(root), "--shield-env", str(tmp_path / "s.env"), "--yes"]) == 0
+    assert main(["switch", "--root", str(root), "--defendet-env", str(tmp_path / "s.env"), "--yes"]) == 0
     assert snapshot(root) == before and not (tmp_path / "s.env").exists()
 
 
@@ -139,57 +139,57 @@ def test_conflicting_originals_are_not_switched_without_confirmation(tmp_path: P
     root = tmp_path / "app"
     write(root / "a" / ".env", "OPENAI_BASE_URL=https://one.bank.test/v1\n")
     write(root / "b" / ".env", "OPENAI_BASE_URL=https://two.bank.test/v1\n")
-    shield_env = tmp_path / "shield.env"
-    argv = ["switch", "--root", str(root), "--shield-env", str(shield_env)]
+    defendet_env = tmp_path / "defendet.env"
+    argv = ["switch", "--root", str(root), "--defendet-env", str(defendet_env)]
     # --yes never settles a conflict: the first system is switched, the second is left alone
     assert main([*argv, "--yes"]) == 0
     assert "localhost:8100" in (root / "a" / ".env").read_text()
     assert (root / "b" / ".env").read_text() == "OPENAI_BASE_URL=https://two.bank.test/v1\n"
     assert "Conflict" in capsys.readouterr().out
-    assert "SHIELD_UPSTREAM_LLM_URL=https://one.bank.test/v1" in shield_env.read_text()
-    # answering no keeps it skipped; answering yes switches it but the shield still forwards to the first address
+    assert "DEFENDET_UPSTREAM_LLM_URL=https://one.bank.test/v1" in defendet_env.read_text()
+    # answering no keeps it skipped; answering yes switches it but Defendet still forwards to the first address
     monkeypatch.setattr("builtins.input", lambda _prompt="": "n")
     main(argv)
     assert (root / "b" / ".env").read_text().endswith("two.bank.test/v1\n")
     monkeypatch.setattr("builtins.input", lambda _prompt="": "y")
     main(argv)
     assert "localhost:8100" in (root / "b" / ".env").read_text()
-    assert "SHIELD_UPSTREAM_LLM_URL=https://one.bank.test/v1" in shield_env.read_text()
+    assert "DEFENDET_UPSTREAM_LLM_URL=https://one.bank.test/v1" in defendet_env.read_text()
 
 
-def test_existing_different_shield_upstream_is_a_conflict(tmp_path: Path) -> None:
+def test_existing_different_defendet_upstream_is_a_conflict(tmp_path: Path) -> None:
     root = tmp_path / "app"
     write(root / ".env", "TOOLS_BASE_URL=http://tools.bank.test:9000\n")
-    shield_env = write(tmp_path / "shield.env", "SHIELD_TOOLS_UPSTREAM=http://other-tools.test:9000\n")
-    assert main(["switch", "--root", str(root), "--shield-env", str(shield_env), "--yes"]) == 0
+    defendet_env = write(tmp_path / "defendet.env", "DEFENDET_TOOLS_UPSTREAM=http://other-tools.test:9000\n")
+    assert main(["switch", "--root", str(root), "--defendet-env", str(defendet_env), "--yes"]) == 0
     assert (root / ".env").read_text() == "TOOLS_BASE_URL=http://tools.bank.test:9000\n"
-    assert shield_env.read_text() == "SHIELD_TOOLS_UPSTREAM=http://other-tools.test:9000\n"
+    assert defendet_env.read_text() == "DEFENDET_TOOLS_UPSTREAM=http://other-tools.test:9000\n"
 
 
 def test_undo_restores_exact_bytes_and_removes_backups(tmp_path: Path, app: Path) -> None:
     write(app / "win" / ".env", ENV_LF.replace("\n", "\r\n"))
-    shield_env = write(tmp_path / "shield.env", b"SHIELD_FAIL_MODE=closed\r\n")
-    before_app, before_env = snapshot(app), shield_env.read_bytes()
-    main(["switch", "--root", str(app), "--shield-env", str(shield_env), "--yes"])
-    assert snapshot(app) != before_app and shield_env.read_bytes() != before_env
-    assert main(["undo", "--root", str(app), "--shield-env", str(shield_env)]) == 0
+    defendet_env = write(tmp_path / "defendet.env", b"DEFENDET_FAIL_MODE=closed\r\n")
+    before_app, before_env = snapshot(app), defendet_env.read_bytes()
+    main(["switch", "--root", str(app), "--defendet-env", str(defendet_env), "--yes"])
+    assert snapshot(app) != before_app and defendet_env.read_bytes() != before_env
+    assert main(["undo", "--root", str(app), "--defendet-env", str(defendet_env)]) == 0
     assert snapshot(app) == before_app
-    assert shield_env.read_bytes() == before_env
-    assert not (tmp_path / "shield.env.shield-backup").exists()
+    assert defendet_env.read_bytes() == before_env
+    assert not (tmp_path / "defendet.env.defendet-backup").exists()
 
 
-def test_undo_removes_a_shield_env_the_switch_created(tmp_path: Path, app: Path) -> None:
+def test_undo_removes_a_defendet_env_the_switch_created(tmp_path: Path, app: Path) -> None:
     before = snapshot(tmp_path)
-    shield_env = tmp_path / "shield.env"
-    main(["switch", "--root", str(app), "--shield-env", str(shield_env), "--yes"])
-    assert shield_env.exists()
-    main(["undo", "--root", str(app), "--shield-env", str(shield_env)])
+    defendet_env = tmp_path / "defendet.env"
+    main(["switch", "--root", str(app), "--defendet-env", str(defendet_env), "--yes"])
+    assert defendet_env.exists()
+    main(["undo", "--root", str(app), "--defendet-env", str(defendet_env)])
     assert snapshot(tmp_path) == before
 
 
 def test_dry_run_writes_nothing(tmp_path: Path, app: Path, capsys) -> None:
     before = snapshot(tmp_path)
-    assert main(["switch", "--root", str(app), "--shield-env", str(tmp_path / "shield.env"), "--dry-run"]) == 0
+    assert main(["switch", "--root", str(app), "--defendet-env", str(tmp_path / "defendet.env"), "--dry-run"]) == 0
     assert snapshot(tmp_path) == before
     assert "would change" in capsys.readouterr().out
 
@@ -230,14 +230,14 @@ def guided_app(tmp_path: Path) -> tuple[Path, Path]:
           "services:\n  a:\n    environment:\n      - TOOLS_BASE_URL=http://tools.bank.test:9000\n"
           "      - HF_ENDPOINT=https://huggingface.co\n")
     write(root / ".mcp.json", json.dumps({"mcpServers": {"payments": {}, "crm": {}}}))
-    return root, tmp_path / "shield.env"
+    return root, tmp_path / "defendet.env"
 
 
 def test_guided_flow_connects_only_the_numbers_typed(tmp_path: Path, monkeypatch, capsys) -> None:
-    root, shield_env = guided_app(tmp_path)
+    root, defendet_env = guided_app(tmp_path)
     before = snapshot(root)
     shown = feed(monkeypatch, "", "1,3")  # Enter keeps the container address, then pick systems 1 and 3
-    assert main([str(root), "--shield-env", str(shield_env)]) == 0
+    assert main([str(root), "--defendet-env", str(defendet_env)]) == 0
     out = capsys.readouterr().out
     assert "Some of these run in containers" in shown[0] and "Connect which ones?" in shown[1]
     assert "1. Chatbot" in out and "2. Agent tools" in out and "3. Model downloads" in out
@@ -252,26 +252,26 @@ def test_guided_flow_connects_only_the_numbers_typed(tmp_path: Path, monkeypatch
     assert after["agent/docker-compose.yml"] == before["agent/docker-compose.yml"].replace(
         b"https://huggingface.co", b"http://host.docker.internal:8300")  # compose items use the container address
     assert b"tools.bank.test:9000" in after["agent/docker-compose.yml"]  # 2 was not picked
-    assert "HF_UPSTREAM=https://huggingface.co" in shield_env.read_text()
-    assert main([str(root), "--undo", "--shield-env", str(shield_env)]) == 0
-    assert snapshot(root) == before and not shield_env.exists()
+    assert "HF_UPSTREAM=https://huggingface.co" in defendet_env.read_text()
+    assert main([str(root), "--undo", "--defendet-env", str(defendet_env)]) == 0
+    assert snapshot(root) == before and not defendet_env.exists()
 
 
 def test_guided_enter_check_and_dry_run_write_nothing(tmp_path: Path, monkeypatch, capsys) -> None:
-    root, shield_env = guided_app(tmp_path)
+    root, defendet_env = guided_app(tmp_path)
     before = snapshot(tmp_path)
     feed(monkeypatch, "", "")  # container address, then Enter at "Connect which ones?"
-    assert main([str(root), "--shield-env", str(shield_env)]) == 0
+    assert main([str(root), "--defendet-env", str(defendet_env)]) == 0
     assert "Nothing changed." in capsys.readouterr().out
     assert snapshot(tmp_path) == before
     feed(monkeypatch, "10.0.0.5", "all")
-    assert main([str(root), "--shield-env", str(shield_env), "--dry-run"]) == 0
+    assert main([str(root), "--defendet-env", str(defendet_env), "--dry-run"]) == 0
     assert "Would connect" in capsys.readouterr().out
     assert snapshot(tmp_path) == before
     shown = feed(monkeypatch)
-    assert main([str(root), "--check", "--shield-env", str(shield_env)]) == 0
+    assert main([str(root), "--check", "--defendet-env", str(defendet_env)]) == 0
     out = capsys.readouterr().out
-    assert shown == [] and "What this cannot see" in out and "These can go through the shield:" in out
+    assert shown == [] and "What this cannot see" in out and "These can go through Defendet:" in out
     assert snapshot(tmp_path) == before
 
 
@@ -279,8 +279,8 @@ def test_guided_all_skips_a_conflicting_item_unless_confirmed(tmp_path: Path, mo
     root = tmp_path / "bank"
     write(root / "a" / ".env", "OPENAI_BASE_URL=https://one.bank.test/v1\n")
     write(root / "b" / ".env", "OPENAI_BASE_URL=https://two.bank.test/v1\n")
-    shield_env = tmp_path / "shield.env"
-    base = [str(root), "--shield-env", str(shield_env)]
+    defendet_env = tmp_path / "defendet.env"
+    base = [str(root), "--defendet-env", str(defendet_env)]
     feed(monkeypatch)
     assert main([*base, "--all"]) == 0  # the flag never connects a conflicting item
     assert "Left alone: Chatbot (b/.env)" in capsys.readouterr().out
@@ -293,7 +293,7 @@ def test_guided_all_skips_a_conflicting_item_unless_confirmed(tmp_path: Path, mo
     feed(monkeypatch, "all", "y")
     main(base)
     assert "localhost:8100" in (root / "b" / ".env").read_text()
-    assert "SHIELD_UPSTREAM_LLM_URL=https://one.bank.test/v1" in shield_env.read_text()
+    assert "DEFENDET_UPSTREAM_LLM_URL=https://one.bank.test/v1" in defendet_env.read_text()
 
 
 def test_nothing_found_is_one_line_plus_what_this_cannot_see(tmp_path: Path, capsys) -> None:

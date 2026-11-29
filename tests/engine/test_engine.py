@@ -1,15 +1,15 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 import json
 import random
 import statistics
 import time
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction, Decision
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction, Decision
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem
 
-from shield.agent.engine.config import SETTINGS
-from shield.agent.engine.engine import decide, decide_detailed
+from defendet.agent.engine.config import SETTINGS
+from defendet.agent.engine.engine import decide, decide_detailed
 from tests.engine.factories import make_request
 
 POLICY = {
@@ -85,7 +85,7 @@ def test_safer_alternative_is_not_computed_on_the_allow_path(monkeypatch):
     ladder, so its expensive redaction scan ran even on ALLOW -- the dominant cost in
     the measured worst-case latency finding. It must now be computed lazily, only in
     the branches that actually use it (leak, block, escalate)."""
-    import shield.agent.engine.engine as engine
+    import defendet.agent.engine.engine as engine
 
     calls: list[object] = []
     original = engine.safer_alternative

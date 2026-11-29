@@ -5,12 +5,12 @@ still never passes an attacker's instruction, contact detail or another customer
 customer. Plus the per-user lanes and budgets (LLM ops) and the live dashboard. You also run
 integration and the pitch.
 
-**Read first:** root `CLAUDE.md`, `docs/PRODUCT.md`, `shield/plugs/CLAUDE.md` (LLM plug),
-`shield/helpers/CLAUDE.md`, `shield/dashboard/CLAUDE.md`, `demo_bank/CLAUDE.md`,
+**Read first:** root `CLAUDE.md`, `docs/PRODUCT.md`, `defendet/plugs/CLAUDE.md` (LLM plug),
+`defendet/helpers/CLAUDE.md`, `defendet/dashboard/CLAUDE.md`, `demo_bank/CLAUDE.md`,
 `docs/SPEC.md` §6.6, §7.1, §7.5, §7.7–7.9.
 
-**Your files:** `shield/plugs/llm_plug.py`, `shield/core/lanes.py`,
-`shield/helpers/{client,rebuilder,explainer}.py` + `prompts/`, `shield/dashboard/`,
+**Your files:** `defendet/plugs/llm_plug.py`, `defendet/core/lanes.py`,
+`defendet/helpers/{client,rebuilder,explainer}.py` + `prompts/`, `defendet/dashboard/`,
 `demo_bank/agent.py`, `demo_bank/scenarios/rag_*`, `eval/axes/rag.py`, matching `tests/`.
 
 **Depends on:** Hedi's `make_stamp` / `match_text` / `trace_origin` / `extract_values` (fake them
@@ -28,7 +28,7 @@ until they land), Eya's `demo_bank/data/kb/` and documents, Wali's shared eval r
 - [ ] `tests/test_llm_plug.py`, upstream faked with `httpx.MockTransport`: request passes through
   and the answer comes back; `role=tool` messages (retrieval, documents) are stamped with the
   toolmap `result_origin` in the right lane; over-budget lane → 429 while another lane still gets 200.
-- [ ] Implement per `shield/plugs/CLAUDE.md`, `stream=false` upstream.
+- [ ] Implement per `defendet/plugs/CLAUDE.md`, `stream=false` upstream.
 
 ### C2. Lane manager (LLM ops) — target 23:30
 
@@ -50,14 +50,14 @@ or derived are removed from the answer and replaced by the explanation.
 ### C4. Demo chatbot + RAG scene — target 03:00
 
 - [ ] `demo_bank/agent.py`: OpenAI SDK loop; retrieval through `search_kb` / `read_document` tool
-  calls (so results arrive as `role=tool` messages the plug can stamp); `user=` and `X-Shield-User`.
-- [ ] `scenarios/rag_01_poisoned_doc.py`: shield off, the bot tells Amira to call the attacker's
-  number; shield on, the number is removed and the reason shown; a normal FAQ answer is untouched.
+  calls (so results arrive as `role=tool` messages the plug can stamp); `user=` and `X-Defendet-User`.
+- [ ] `scenarios/rag_01_poisoned_doc.py`: Defendet off, the bot tells Amira to call the attacker's
+  number; Defendet on, the number is removed and the reason shown; a normal FAQ answer is untouched.
 
 ### C5. Dashboard — target 03:00
 
 - [ ] `POST /events`, `GET /stream` (SSE), `static/index.html` with the panels in
-  `shield/dashboard/CLAUDE.md`, including RAG answers and MLOps holds. Check on screen with two lanes.
+  `defendet/dashboard/CLAUDE.md`, including RAG answers and MLOps holds. Check on screen with two lanes.
 
 ### C6. RAG evidence — target 05:30
 
@@ -71,10 +71,10 @@ or derived are removed from the answer and replaced by the explanation.
 - **R2 Shared-KB ingestion rule:** only admin-labelled content enters the shared KB; customer uploads stay in their lane.
 - **R3 Confidentiality:** another customer's IBAN, email or phone never appears in an answer (value hashes per lane).
 - **R4 Memory rule:** output after outside content is stamped DERIVED; `save_memory` arguments DERIVED for 30 days (day 1 plant, day 2 refused).
-- **R5 Document rebuilder (AI part):** outside documents rebuilt into typed fields before the model sees them (`shield/helpers/CLAUDE.md`).
+- **R5 Document rebuilder (AI part):** outside documents rebuilt into typed fields before the model sees them (`defendet/helpers/CLAUDE.md`).
 - **R6 Spotlighting:** mark retrieved chunks as data in the prompt (defence in depth, not the guarantee).
 - **R7 Pasted-block rule:** long pasted emails in the owner's message are stamped outside.
-- **O1–O3 LLM ops:** per-lane modes on the dashboard; fail closed with `SHIELD_DEGRADED`; overhead latency measured; streaming.
+- **O1–O3 LLM ops:** per-lane modes on the dashboard; fail closed with `DEFENDET_DEGRADED`; overhead latency measured; streaming.
 - **Explainer helper:** one sentence in the user's language (templates are enough if late).
 
 ## Research for this axis

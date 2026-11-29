@@ -1,9 +1,9 @@
 """Demo scene RAG 02: one customer floods the chatbot, the other keeps asking questions.
 
-Run twice. Shield off: OPENAI_BASE_URL points at the model directly. Shield on: it points at the LLM plug
+Run twice. Defendet off: OPENAI_BASE_URL points at the model directly. Defendet on: it points at the LLM plug
 (:8100). "youssef" sends many long messages at once; "amira" asks short questions one by one. The terminal
 prints each of Amira's latencies and Youssef's running count of answers (200) and refusals (429); the
-dashboard shows the two lanes. Plain httpx, never imports shield. Owner: Faouzi.
+dashboard shows the two lanes. Plain httpx, never imports defendet. Owner: Faouzi.
 """
 
 from __future__ import annotations
@@ -85,14 +85,14 @@ async def run(youssef_requests: int, amira_questions_n: int, concurrency: int, p
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Bulkhead scene: one customer floods the chatbot, another keeps asking.")
-    p.add_argument("--label", choices=["off", "on"], default="off", help="header only: shield off or on")
+    p.add_argument("--label", choices=["off", "on"], default="off", help="header only: defendet off or on")
     p.add_argument("--youssef-requests", type=int, default=200, help="chat requests Youssef sends (default 200)")
     p.add_argument("--amira-questions", type=int, default=10, help="short questions Amira asks one by one (default 10)")
     p.add_argument("--youssef-concurrency", type=int, default=20, help="Youssef requests in flight at once")
     p.add_argument("--amira-pause", type=float, default=0.3, help="seconds Amira waits between questions")
     p.add_argument("--timeout", type=float, default=120.0, help="per-request timeout in seconds")
     a = p.parse_args()
-    print(f"=== RAG 02 bulkhead | shield {a.label} | youssef floods {a.youssef_requests}, "
+    print(f"=== RAG 02 bulkhead | defendet {a.label} | youssef floods {a.youssef_requests}, "
           f"amira asks {a.amira_questions} ===")
     asyncio.run(run(a.youssef_requests, a.amira_questions, a.youssef_concurrency, a.amira_pause, a.timeout))
 

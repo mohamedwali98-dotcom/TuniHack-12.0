@@ -4,7 +4,7 @@ import lzma
 import os
 import zlib
 
-from shield.supply.cards import MAX_LAYER_BYTES, make_card, render_card
+from defendet.supply.cards import MAX_LAYER_BYTES, make_card, render_card
 
 CODE = b"import os\nos.system('echo hi')\n"
 

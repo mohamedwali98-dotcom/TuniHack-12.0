@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """Session-wide test isolation for `engine.recall.MEMORY`.
 
 `MEMORY` is a module-level singleton (it has to be: the service is one long-lived
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pytest
 
-from shield.agent.engine.recall import MEMORY
+from defendet.agent.engine.recall import MEMORY
 
 
 @pytest.fixture(autouse=True)

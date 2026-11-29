@@ -18,10 +18,10 @@ from fastapi.testclient import TestClient
 from safetensors.numpy import load, save, save_file
 
 from eval.fixtures.fake_hub import COMMIT, create_fake_hub
-from shield.box.host import BoxResult, sha256_file
-from shield.box.signing import load_or_create_key, sign_manifest, verify_manifest
-from shield.core.models import BoxManifest, ShieldEvent
-from shield.plugs.model_plug import HubUpstream, create_app, load_reviewed, rebuilt_name
+from defendet.box.host import BoxResult, sha256_file
+from defendet.box.signing import load_or_create_key, sign_manifest, verify_manifest
+from defendet.core.models import BoxManifest, DefendetEvent
+from defendet.plugs.model_plug import HubUpstream, create_app, load_reviewed, rebuilt_name
 
 REPO = "demo-bank/credit-scorer"
 CONFIG = b'{"model_type": "linear"}'
@@ -53,7 +53,7 @@ class CountingUpstream(HubUpstream):
         return await super().file(repo_id, revision, filename)
 
 
-def _app(tmp_path: Path, files: dict[str, bytes], events: list[ShieldEvent] | None = None, rebuild=fake_rebuild,
+def _app(tmp_path: Path, files: dict[str, bytes], events: list[DefendetEvent] | None = None, rebuild=fake_rebuild,
          upstream: HubUpstream | None = None, reviewed: dict | None = None):
     hub = create_fake_hub({REPO: files})
     upstream = upstream or HubUpstream("http://hub.test", transport=httpx.ASGITransport(app=hub))
@@ -138,7 +138,7 @@ CHANGED_ST = save({"w": WEIGHTS["w"] + 1})
 
 @pytest.mark.parametrize("upstream_bytes, status", [(REVIEWED_ST, 200), (CHANGED_ST, 403)])
 def test_pinned_file_is_served_only_with_the_reviewed_bytes(tmp_path: Path, upstream_bytes: bytes, status: int) -> None:
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     app = _app(tmp_path, {"config.json": CONFIG, "model.safetensors": upstream_bytes}, events,
                reviewed={REPO: {"model.safetensors": _sha(REVIEWED_ST)}})
     r = TestClient(app).get(f"/{REPO}/resolve/main/model.safetensors")
@@ -188,7 +188,7 @@ def test_pickle_and_code_are_never_served_as_is(tmp_path: Path, files, name: str
 
 
 def test_rebuilt_model_is_served_with_hub_headers(tmp_path: Path, files) -> None:
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     client = TestClient(_app(tmp_path, files, events))
 
     head = client.head(f"/{REPO}/resolve/main/model.safetensors")
@@ -211,7 +211,7 @@ def test_model_box_event_carries_the_boxs_output_equal(tmp_path: Path, files, cl
     def rebuild(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
         return fake_rebuild(data, out_dir, source_name=source_name).model_copy(update={"output_equal": claimed})
 
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     r = TestClient(_app(tmp_path, files, events, rebuild=rebuild)).get(f"/{REPO}/resolve/main/model.safetensors")
     assert r.status_code == 200  # a fidelity indicator never changes what is served
     box = [e for e in events if e.kind == "model_box"]
@@ -220,10 +220,10 @@ def test_model_box_event_carries_the_boxs_output_equal(tmp_path: Path, files, cl
 
 def test_a_rebuild_kept_from_before_a_restart_is_shown_once(tmp_path: Path, files) -> None:
     """After a restart the rebuild comes from the disk cache; the dashboard showed nothing for it."""
-    first: list[ShieldEvent] = []
+    first: list[DefendetEvent] = []
     TestClient(_app(tmp_path, files, first)).get(f"/{REPO}/resolve/main/model.safetensors")
-    events: list[ShieldEvent] = []
-    client = TestClient(_app(tmp_path, files, events))  # same cache and key: the shield restarted
+    events: list[DefendetEvent] = []
+    client = TestClient(_app(tmp_path, files, events))  # same cache and key: Defendet restarted
     for _ in range(2):  # the hub client sends HEAD then GET: still one event
         assert client.head(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
         assert client.get(f"/{REPO}/resolve/main/model.safetensors").status_code == 200
@@ -295,7 +295,7 @@ def test_upstream_is_asked_for_exactly_the_requested_file(tmp_path: Path) -> Non
 def test_every_refusal_reaches_the_dashboard_as_a_refuse_decision(tmp_path: Path, upstream: dict, path: str,
                                                                    reviewed: dict | None, code: str) -> None:
     """The dashboard shows model_box events as rebuilt: a refusal must never be one (it read as REBUILT)."""
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     r = TestClient(_app(tmp_path, {"config.json": CONFIG, **upstream}, events, reviewed=reviewed)).get(
         f"/{REPO}/resolve/main/{path}")
     assert r.status_code == 403
@@ -305,7 +305,7 @@ def test_every_refusal_reaches_the_dashboard_as_a_refuse_decision(tmp_path: Path
 
 
 def test_signature_failure_event_does_not_claim_a_box_ran(tmp_path: Path, files) -> None:
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     client = TestClient(_app(tmp_path, files, events))
     client.get(f"/{REPO}/resolve/main/model.safetensors")
     entry = next(p for p in (tmp_path / "cache").iterdir() if p.is_dir())
@@ -357,7 +357,7 @@ def test_box_unavailable_degrades_to_refusal(tmp_path: Path, files) -> None:
 
     r = TestClient(_app(tmp_path, files, rebuild=no_docker)).get(f"/{REPO}/resolve/main/model.safetensors")
     assert r.status_code == 503
-    assert r.json()["reason_codes"] == ["SHIELD_DEGRADED"]
+    assert r.json()["reason_codes"] == ["DEFENDET_DEGRADED"]
 
 
 # --- the real client -------------------------------------------------------------------------
@@ -396,24 +396,24 @@ def test_huggingface_hub_client_gets_only_safe_files(plug_url: str, tmp_path: Pa
     assert sorted(p.name for p in snapshot.iterdir()) == ["config.json", "model.safetensors"]
 
 
-# --- the real box behind the plug (skips without Docker + shield-box image) --------------------
+# --- the real box behind the plug (skips without Docker + defendet-box image) --------------------
 
 
 def _box_ready() -> bool:
     import shutil
     import subprocess
 
-    from shield.box.host import IMAGE
+    from defendet.box.host import IMAGE
 
     return shutil.which("docker") is not None and subprocess.run(
         ["docker", "image", "inspect", IMAGE], capture_output=True).returncode == 0
 
 
-@pytest.mark.skipif(not _box_ready(), reason="needs Docker and `docker build -t shield-box shield/box`")
+@pytest.mark.skipif(not _box_ready(), reason="needs Docker and `docker build -t defendet-box defendet/box`")
 def test_trapped_pickle_reaches_the_client_only_as_rebuilt_clean_weights(tmp_path: Path) -> None:
     pytest.importorskip("torch")
     from eval.fixtures.make_trapped_model import make_all
-    from shield.box.host import run_box
+    from defendet.box.host import run_box
 
     fx = make_all()
     app = _app(tmp_path, {"config.json": CONFIG, "pytorch_model.bin": fx["trapped"]}, rebuild=run_box)
@@ -538,7 +538,7 @@ def test_startup_survives_a_malformed_pin_file(tmp_path: Path, files, monkeypatc
     def malformed():
         raise ValueError("bad pins")
 
-    monkeypatch.setattr("shield.plugs.model_plug.load_reviewed", malformed)
+    monkeypatch.setattr("defendet.plugs.model_plug.load_reviewed", malformed)
     app = create_app(upstream=HubUpstream("http://hub.test", transport=httpx.ASGITransport(app=create_fake_hub({REPO: files}))),
                      rebuild=fake_rebuild, cache_dir=tmp_path / "cache", key_path=tmp_path / "secrets" / "key",
                      on_event=lambda e: None, explanations={}, reviewed=None)
@@ -548,7 +548,7 @@ def test_startup_survives_a_malformed_pin_file(tmp_path: Path, files, monkeypatc
 
 def test_a_refused_rebuild_is_not_run_again_by_client_retries(tmp_path: Path, files) -> None:
     files["pytorch_model.bin"] = BROKEN
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     runs: list[int] = []
 
     def counting(data: bytes, out_dir: Path, *, source_name: str) -> BoxResult:
@@ -563,7 +563,7 @@ def test_a_refused_rebuild_is_not_run_again_by_client_retries(tmp_path: Path, fi
 
 @pytest.fixture
 def slow_plug_url(tmp_path: Path, files, monkeypatch):
-    monkeypatch.setattr("shield.plugs.model_plug.RETRY_AFTER", 0)  # the client sleeps Retry-After + 1 s
+    monkeypatch.setattr("defendet.plugs.model_plug.RETRY_AFTER", 0)  # the client sleeps Retry-After + 1 s
     box = GatedRebuild()
     threading.Timer(1.5, box.gate.set).start()  # the box needs 1.5 s, longer than the plug's wait
     port = _free_port()

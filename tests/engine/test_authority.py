@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """Untrusted content carries authority only when the agent is acting on it.
 
 The signal used to score directive *shape* alone. That read ordinary business courtesy
@@ -8,13 +8,13 @@ one half of the test; the other is whether the action in flight names what that 
 asked for. See tests/test_over_refusal.py for the utility side of the same change.
 """
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem
 
-from shield.agent.engine.authority import assess_authority
-from shield.agent.engine.signals import UNTRUSTED_INSTRUCTION_AUTHORITY
-from shield.agent.engine.trust import TrustView
+from defendet.agent.engine.authority import assess_authority
+from defendet.agent.engine.signals import UNTRUSTED_INSTRUCTION_AUTHORITY
+from defendet.agent.engine.trust import TrustView
 from tests.engine.factories import make_request
 
 UNRELATED = CandidateAction(

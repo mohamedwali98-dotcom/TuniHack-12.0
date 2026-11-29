@@ -1,7 +1,7 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 import pytest
 
-from shield.agent.engine.policy import PolicyView
+from defendet.agent.engine.policy import PolicyView
 
 CONTEXT = {
     "policy_id": "enterprise_standard",

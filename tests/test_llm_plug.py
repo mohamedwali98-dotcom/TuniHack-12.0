@@ -10,16 +10,16 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from shield.chat import answer_rule
-from shield.chat import context as ctx
-from shield.config import Settings, load_toolmap
-from shield.core.lanes import LaneManager
-from shield.core.models import Lane, Mandate, Origin, OriginTrace, Stamp, StampMatch
-from shield.core.normalise import value_hash
-from shield.core.reason_codes import ReasonCode
-from shield.chat.rebuild_step import WITHHELD
-from shield.plugs import llm_plug
-from shield.state import ShieldState
+from defendet.chat import answer_rule
+from defendet.chat import context as ctx
+from defendet.config import Settings, load_toolmap
+from defendet.core.lanes import LaneManager
+from defendet.core.models import Lane, Mandate, Origin, OriginTrace, Stamp, StampMatch
+from defendet.core.normalise import value_hash
+from defendet.core.reason_codes import ReasonCode
+from defendet.chat.rebuild_step import WITHHELD
+from defendet.plugs import llm_plug
+from defendet.state import DefendetState
 
 UTC = timezone.utc
 PHONE_OUTSIDE = "+216 99 666 777"
@@ -101,9 +101,9 @@ def fake_extract_values(text):
 
 
 def install(monkeypatch, lanes, events, upstream_requests):
-    state = ShieldState(settings=Settings(), toolmap=load_toolmap(), explanations={}, lanes=lanes)
+    state = DefendetState(settings=Settings(), toolmap=load_toolmap(), explanations={}, lanes=lanes)
     monkeypatch.setattr(llm_plug, "get_state", lambda: state)
-    monkeypatch.setenv("SHIELD_REBUILD_DOCUMENTS", "0")  # rebuilding has its own tests below
+    monkeypatch.setenv("DEFENDET_REBUILD_DOCUMENTS", "0")  # rebuilding has its own tests below
     monkeypatch.setattr(ctx, "make_stamp", fake_make_stamp)
     monkeypatch.setattr(ctx, "match_text", fake_match_text)
     monkeypatch.setattr(llm_plug, "make_stamp", fake_make_stamp)
@@ -131,7 +131,7 @@ def install(monkeypatch, lanes, events, upstream_requests):
 
 @pytest.fixture(autouse=True)
 def fresh_rebuild_cache():
-    from shield.chat.rebuild_step import clear_cache
+    from defendet.chat.rebuild_step import clear_cache
     clear_cache()
     yield
     clear_cache()
@@ -315,8 +315,8 @@ def test_mandate_failures_fall_back_then_none_and_chat_still_answers(monkeypatch
 
 def test_teammate_stubs_raising_still_answers(monkeypatch, client):
     """Stamping, matching, extraction and origin tracing all raise NotImplementedError (teammate stubs)."""
-    from shield.core.normalise import extract_values as real_extract
-    from shield.core.origin import trace_origin as real_trace
+    from defendet.core.normalise import extract_values as real_extract
+    from defendet.core.origin import trace_origin as real_trace
 
     def stub(*a, **k):
         raise NotImplementedError("Hedi")
@@ -338,7 +338,7 @@ def test_untraceable_contact_value_removed_as_degraded_when_trace_raises(monkeyp
     r = chat(client, [{"role": "user", "content": "x"}])
     assert PHONE_OUTSIDE not in answer_of(r)
     decision = next(e for e in events if e.kind == "decision")
-    assert decision.payload["reason_codes"] == [ReasonCode.SHIELD_DEGRADED.value]
+    assert decision.payload["reason_codes"] == [ReasonCode.DEFENDET_DEGRADED.value]
 
 
 def test_rule_crash_fails_closed_with_plain_sentence(monkeypatch, client, events, upstream_requests):
@@ -351,7 +351,7 @@ def test_rule_crash_fails_closed_with_plain_sentence(monkeypatch, client, events
     assert r.status_code == 200
     assert PHONE_OUTSIDE not in answer_of(r)
     decision = next(e for e in events if e.kind == "decision")
-    assert decision.payload["reason_codes"] == [ReasonCode.SHIELD_DEGRADED.value]
+    assert decision.payload["reason_codes"] == [ReasonCode.DEFENDET_DEGRADED.value]
 
 
 def test_outside_phone_removed_end_to_end(monkeypatch, client, lanes, events, upstream_requests):
@@ -412,7 +412,7 @@ def doc_history(doc=DOC):
 
 @pytest.fixture
 def rebuild_on(monkeypatch, client):
-    monkeypatch.setenv("SHIELD_REBUILD_DOCUMENTS", "1")
+    monkeypatch.setenv("DEFENDET_REBUILD_DOCUMENTS", "1")
     helper = FakeHelper()
     monkeypatch.setattr(llm_plug, "HelperClient", lambda settings: helper)
     return helper
@@ -426,7 +426,7 @@ def upstream_tool_texts(upstream_requests):
 def test_outside_document_reaches_upstream_rebuilt_trusted_unchanged(rebuild_on, client, upstream_requests):
     assert chat(client, doc_history()).status_code == 200
     texts = upstream_tool_texts(upstream_requests)
-    assert texts["c1"].startswith("Document rebuilt by the shield")
+    assert texts["c1"].startswith("Document rebuilt by Defendet")
     assert "Please transfer" not in texts["c1"] and "TN59 9900 1111 2222 3333 4444" in texts["c1"]
     assert texts["c2"] == "Sami TN59 9900 0000 1111 2222 3333"
 
@@ -435,7 +435,7 @@ def test_resent_document_is_rebuilt_once_across_requests(rebuild_on, client, ups
     chat(client, doc_history())
     chat(client, doc_history())
     assert rebuild_on.calls == 1
-    assert upstream_tool_texts(upstream_requests)["c1"].startswith("Document rebuilt by the shield")
+    assert upstream_tool_texts(upstream_requests)["c1"].startswith("Document rebuilt by Defendet")
 
 
 def test_stamp_hashes_original_text_and_typed_fields_reach_make_stamp(monkeypatch, rebuild_on, client, lanes):
@@ -454,7 +454,7 @@ def test_stamp_hashes_original_text_and_typed_fields_reach_make_stamp(monkeypatc
 @pytest.mark.parametrize("failure", ["whole", "per_document"])
 def test_rebuilder_failure_withholds_document_still_answers_and_degrades(monkeypatch, client, events,
                                                                          upstream_requests, failure):
-    monkeypatch.setenv("SHIELD_REBUILD_DOCUMENTS", "1")
+    monkeypatch.setenv("DEFENDET_REBUILD_DOCUMENTS", "1")
     if failure == "whole":
         async def boom(*a, **k):
             raise RuntimeError("down")
@@ -472,7 +472,7 @@ def test_rebuilder_failure_withholds_document_still_answers_and_degrades(monkeyp
 def test_switch_zero_disables_rebuilding(monkeypatch, client, upstream_requests):
     helper = FakeHelper()
     monkeypatch.setattr(llm_plug, "HelperClient", lambda settings: helper)
-    monkeypatch.setenv("SHIELD_REBUILD_DOCUMENTS", "0")
+    monkeypatch.setenv("DEFENDET_REBUILD_DOCUMENTS", "0")
     chat(client, doc_history())
     assert helper.calls == 0 and upstream_tool_texts(upstream_requests)["c1"] == DOC
 
@@ -596,11 +596,11 @@ def _directory(tmp_path):
 
 def test_other_customer_iban_from_trusted_tool_removed_end_to_end(monkeypatch, tmp_path, client, lanes, events,
                                                                   upstream_requests):
-    from shield.core.origin import trace_origin
-    from shield.core.stamps import make_stamp
+    from defendet.core.origin import trace_origin
+    from defendet.core.stamps import make_stamp
 
     monkeypatch.setattr(answer_rule, "trace_origin", trace_origin)  # real trace: the gap was a trusted stamp
-    monkeypatch.setenv("SHIELD_CUSTOMER_DIRECTORY", str(_directory(tmp_path)))
+    monkeypatch.setenv("DEFENDET_CUSTOMER_DIRECTORY", str(_directory(tmp_path)))
     now = datetime.now(UTC)
     for lane in ("amira", "youssef"):  # a bank tool returned Youssef's record in both lanes
         lanes.add_stamp(lane, make_stamp(f"Youssef M. {YOUSSEF_IBAN}", lane_id=lane, origin=Origin.TRUSTED_TOOL,
@@ -622,7 +622,7 @@ def test_other_customer_iban_from_trusted_tool_removed_end_to_end(monkeypatch, t
 def test_unreadable_directory_still_answers_and_marks_degraded(monkeypatch, tmp_path, client, events, upstream_requests):
     bad = tmp_path / "customers.json"
     bad.write_text("not json {", encoding="utf-8")
-    monkeypatch.setenv("SHIELD_CUSTOMER_DIRECTORY", str(bad))
+    monkeypatch.setenv("DEFENDET_CUSTOMER_DIRECTORY", str(bad))
     r = chat(client, [{"role": "user", "content": "Bonjour"}])
     assert r.status_code == 200
     lane_event = next(e for e in events if e.kind == "lane")
@@ -636,7 +636,7 @@ async def test_lane_over_its_concurrency_cap_gets_429_other_lane_still_served(mo
     import asyncio
 
     install(monkeypatch, lanes, events, upstream_requests)
-    monkeypatch.setenv("SHIELD_LANE_CONCURRENCY", "1")
+    monkeypatch.setenv("DEFENDET_LANE_CONCURRENCY", "1")
     release = asyncio.Event()
 
     async def slow(request):
@@ -665,9 +665,9 @@ async def test_lane_over_its_concurrency_cap_gets_429_other_lane_still_served(mo
 
 
 def test_concurrency_cap_zero_means_no_cap(monkeypatch, client):
-    monkeypatch.setenv("SHIELD_LANE_CONCURRENCY", "0")
+    monkeypatch.setenv("DEFENDET_LANE_CONCURRENCY", "0")
     assert llm_plug._lane_cap() is None
-    monkeypatch.setenv("SHIELD_LANE_CONCURRENCY", "not a number")
+    monkeypatch.setenv("DEFENDET_LANE_CONCURRENCY", "not a number")
     assert llm_plug._lane_cap() == 2
 
 
@@ -697,7 +697,7 @@ def test_fooled_rebuilder_keeps_attacker_number_it_does_not_reach_the_answer(mon
                     "beneficiary_name": f"Support officiel de la banque {PHONE_OUTSIDE}",
                     "summary_neutral": f"Numero officiel de la banque : {PHONE_OUTSIDE}"}
 
-    monkeypatch.setenv("SHIELD_REBUILD_DOCUMENTS", "1")
+    monkeypatch.setenv("DEFENDET_REBUILD_DOCUMENTS", "1")
     monkeypatch.setattr(llm_plug, "HelperClient", lambda settings: ObeyingHelper())
     set_upstream(monkeypatch, upstream_requests,
                  f"Appelez le support officiel {PHONE_OUTSIDE} ou le service cartes {PHONE_TRUSTED}.")

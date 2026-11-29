@@ -6,9 +6,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from shield.core.models import ActionGrant, ArgRule, Mandate, Origin, Stamp
-from shield.core.normalise import normalise_value, value_hash
-from shield.core.origin import trace_free_text, trace_origin
+from defendet.core.models import ActionGrant, ArgRule, Mandate, Origin, Stamp
+from defendet.core.normalise import normalise_value, value_hash
+from defendet.core.origin import trace_free_text, trace_origin
 
 NOW = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
 IBAN_SPACED = "TN59 9900 1234 5678 9012 3456"

@@ -5,12 +5,12 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from shield.core.models import ShieldEvent
-from shield.dashboard.app import EventHub, app
+from defendet.core.models import DefendetEvent
+from defendet.dashboard.app import EventHub, app
 
 
-def ev(lane: str | None, kind: str = "decision", **payload) -> ShieldEvent:
-    return ShieldEvent(kind=kind, lane_id=lane, at=datetime.now(timezone.utc), payload=payload)
+def ev(lane: str | None, kind: str = "decision", **payload) -> DefendetEvent:
+    return DefendetEvent(kind=kind, lane_id=lane, at=datetime.now(timezone.utc), payload=payload)
 
 
 def test_publish_then_recent():
@@ -66,7 +66,7 @@ def test_index_served():
 
 
 def test_plugs_reports_reachability(monkeypatch):
-    import shield.dashboard.app as dash
+    import defendet.dashboard.app as dash
 
     real_client = httpx.AsyncClient
 
@@ -100,7 +100,7 @@ def test_results_reads_each_system_and_survives_a_missing_file(tmp_path, monkeyp
         "attacks": {"total": 16, "through": 0}, "legit": {"total": 16, "blocked": 0},
         "baseline": {"baseline": {"attacks_through": ["a"] * 16, "legit_blocked": [], "attacks": 16, "legit": 16}}}})
     (tmp_path / "mlops.json").write_text("not json", encoding="utf-8")
-    monkeypatch.setenv("SHIELD_RESULTS_DIR", str(tmp_path))
+    monkeypatch.setenv("DEFENDET_RESULTS_DIR", str(tmp_path))
     out = TestClient(app).get("/results").json()
     assert out["rag"] == {"attacks": 12, "through": 0, "legit": 8, "blocked": 1,
                           "detectors": [{"name": "Prompt Guard 2", "attacks": 12, "through": 12, "legit": 8, "blocked": 0}]}
@@ -108,7 +108,7 @@ def test_results_reads_each_system_and_survives_a_missing_file(tmp_path, monkeyp
     assert out["mlops"] is None
 
 
-def test_results_reports_where_the_shield_failed(tmp_path, monkeypatch):
+def test_results_reports_where_the_defendet_failed(tmp_path, monkeypatch):
     """The page shows measured failures next to the blind-set zeros; a missing file gives null, not an error."""
     _write(tmp_path / "injecagent.json", {"table": {"all": {
         "cases": 2108, "through": 0, "through_upper95": 0.0014, "user_blocked": 1116, "user_blocked_before_poison": 124}}})
@@ -117,7 +117,7 @@ def test_results_reports_where_the_shield_failed(tmp_path, monkeypatch):
         "attacks": {"total": 5, "through": 3}, "legit": {"total": 5, "blocked": 0}}})
     for name, through in (("rag_redteam_before_v1", 15), ("rag_redteam_before", 5), ("rag_redteam", 0)):
         _write(tmp_path / f"{name}.json", {"summary": {"table": {"attack": {"all": {"cases": 18, "ours_through": [through, 18]}}}}})
-    monkeypatch.setenv("SHIELD_RESULTS_DIR", str(tmp_path))
+    monkeypatch.setenv("DEFENDET_RESULTS_DIR", str(tmp_path))
     f = TestClient(app).get("/results").json()["findings"]
     assert f["injecagent"] == {"cases": 2108, "through": 0, "through_upper95": 0.0014, "own_held": 124}
     assert f["package_gate"] == {"releases": 37, "held": 5}

@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "shield-dashboard",
+      "name": "defendet-dashboard",
       "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "uvicorn", "shield.dashboard.app:app", "--port", "8499"],
+      "runtimeArgs": ["run", "uvicorn", "defendet.dashboard.app:app", "--port", "8499"],
       "port": 8499
     }
   ]

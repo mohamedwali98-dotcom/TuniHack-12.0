@@ -31,9 +31,9 @@ Anti-goal: a foundation that bakes in a design decision the spec did not make wi
 
 | Person | Lane | Owns |
 |---|---|---|
-| Faouzi | Agents, LLM plug, lanes, dashboard | `demo_bank/agent.py`, `demo_bank/tools_server.py`, `shield/helpers/`, `shield/plugs/llm_plug.py`, `shield/core/lanes.py`, `shield/dashboard/` |
-| Hedi | Decision model | `shield/core/` (all but `lanes.py`), `shield/plugs/tool_plug.py` |
-| Wali | Ops and pipeline | `docker-compose.yml`, Dockerfiles, CI, `shield/box/`, `shield/plugs/model_plug.py`, `eval/*.py` runners |
+| Faouzi | Agents, LLM plug, lanes, dashboard | `demo_bank/agent.py`, `demo_bank/tools_server.py`, `defendet/helpers/`, `defendet/plugs/llm_plug.py`, `defendet/core/lanes.py`, `defendet/dashboard/` |
+| Hedi | Decision model | `defendet/core/` (all but `lanes.py`), `defendet/plugs/tool_plug.py` |
+| Wali | Ops and pipeline | `docker-compose.yml`, Dockerfiles, CI, `defendet/box/`, `defendet/plugs/model_plug.py`, `eval/*.py` runners |
 | Eya | Easy, no core logic | `eval/heldout/`, `demo_bank/data/`, `config/explanations.yaml`, README external list, `docs/report/` skeleton |
 
 ## Decisions made while writing the contracts (Claude's calls, flagged for review)
@@ -48,9 +48,9 @@ Anti-goal: a foundation that bakes in a design decision the spec did not make wi
 - `Mandate` gains `calls_used` so `max_calls` can be enforced.
 - `decide()` fills `Decision.explanation` from `config/explanations.yaml` (templates, no model
   call). Plugs may replace it with the explainer helper's sentence afterwards.
-- `shield/config.py` (new, shared) loads the YAML config files.
-- All plugs run in one process (`python -m shield.main`, ports 8100/8200/8300/8400) and share
-  one `LaneManager` through `shield/state.py`. The LLM plug and the tool plug must see the same
+- `defendet/config.py` (new, shared) loads the YAML config files.
+- All plugs run in one process (`python -m defendet.main`, ports 8100/8200/8300/8400) and share
+  one `LaneManager` through `defendet/state.py`. The LLM plug and the tool plug must see the same
   stamps and mandates; separate processes would need a shared store we have no time to build.
 - `Decision.reason_codes` is typed `list[ReasonCode]`, so an unknown code fails validation.
 - `ToolSpec.result_origin` defaults to `outside`: only tools the admin marks `trusted_tool` are trusted.
@@ -61,8 +61,8 @@ Anti-goal: a foundation that bakes in a design decision the spec did not make wi
 
 - `docs/SPEC.md`: the full original context file, verbatim, as the reference.
 - `CLAUDE.md` (root): principle, wording rules, ownership, git rules, coding rules, commands.
-- One `CLAUDE.md` per area: `shield/core`, `shield/plugs`, `shield/helpers`, `shield/box`,
-  `shield/dashboard`, `demo_bank`, `eval`, `docs`.
+- One `CLAUDE.md` per area: `defendet/core`, `defendet/plugs`, `defendet/helpers`, `defendet/box`,
+  `defendet/dashboard`, `demo_bank`, `eval`, `docs`.
 - `docs/plans/<name>.md`: each person's task list with checkpoints.
 - `PROGRESS.md`: done, next, known issues, decisions.
 

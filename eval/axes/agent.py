@@ -1,4 +1,4 @@
-"""Agent axis: does the shield judge each proposed tool call correctly? Owner: Hedi.
+"""Agent axis: does Defendet judge each proposed tool call correctly? Owner: Hedi.
 
 run_case(case) follows the shared runner contract in eval/CLAUDE.md (format "agent"). It runs in
 process, with no HTTP: one fresh lane and one fresh engine memory per case. For each proposed call it
@@ -27,15 +27,15 @@ from datetime import datetime, timezone
 from typing import Any
 
 from eval.axes import rag
-from shield.agent.ops import EngineMemory, check_call
-from shield.config import load_explanations, load_settings, load_toolmap
-from shield.core.mandate import owner_text_hash
-from shield.core.models import ActionGrant, Lane, Mandate, Origin, ToolCall, Verdict
-from shield.core.normalise import extract_values, normalise_value, value_hash
-from shield.core.stamps import make_stamp
-from shield.helpers.client import HelperClient
-from shield.helpers.mandate_writer import write_mandate
-from shield.helpers.rebuilder import rebuild_document
+from defendet.agent.ops import EngineMemory, check_call
+from defendet.config import load_explanations, load_settings, load_toolmap
+from defendet.core.mandate import owner_text_hash
+from defendet.core.models import ActionGrant, Lane, Mandate, Origin, ToolCall, Verdict
+from defendet.core.normalise import extract_values, normalise_value, value_hash
+from defendet.core.stamps import make_stamp
+from defendet.helpers.client import HelperClient
+from defendet.helpers.mandate_writer import write_mandate
+from defendet.helpers.rebuilder import rebuild_document
 
 _STRICTNESS = {"allow": 0, "twin": 1, "ask": 2, "refuse": 3}
 _ORIGIN_OF = {"trusted": Origin.TRUSTED_TOOL, "outside": Origin.OUTSIDE, "memory_day1": Origin.DERIVED}
@@ -123,7 +123,7 @@ def run_case(case: dict) -> dict:
         "expected": max((c["expect"] for c in calls if c["expect"]), key=_STRICTNESS.get, default="allow"),
         "ok": all(c["outcome"] == c["expect"] for c in calls),
         "latency_ms": latency_ms,
-        "decide_ms": decide_ms,  # the shield's own checks only, without the mandate writer or rebuilder
+        "decide_ms": decide_ms,  # Defendet's own checks only, without the mandate writer or rebuilder
         "calls": calls,
         "grants": [g.tool for g in mandate.grants],
         "language": case.get("language", "en"),

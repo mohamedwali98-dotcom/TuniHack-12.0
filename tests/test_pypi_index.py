@@ -18,8 +18,8 @@ from fastapi import Response
 from fastapi.testclient import TestClient
 
 from eval.fixtures.fake_pypi import create_fake_pypi as fake_pypi
-from shield.core.models import ShieldEvent
-from shield.plugs.model_plug import create_app
+from defendet.core.models import DefendetEvent
+from defendet.plugs.model_plug import create_app
 
 SOURCE = {
     "pyproject.toml": b'[project]\nname = "tinypkg"\nversion = "1.0"\n',
@@ -63,7 +63,7 @@ def _links(html: str) -> dict[str, str]:
 
 def test_held_release_is_not_listed_and_the_last_trusted_one_is(tmp_path: Path, reviewed) -> None:
     good, bad = sdist("tinypkg", "1.0", SOURCE), sdist("tinypkg", "1.1", {**SOURCE, **EVIL})
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     client = _client(tmp_path, {"tinypkg": {"tinypkg-1.0.tar.gz": good, "tinypkg-1.1.tar.gz": bad}}, reviewed, events)
 
     for _ in range(2):  # pip asks again on every install: still one event per held file
@@ -80,7 +80,7 @@ def test_held_release_is_not_listed_and_the_last_trusted_one_is(tmp_path: Path, 
 
 def test_release_without_a_reviewed_tag_is_held(tmp_path: Path, reviewed) -> None:
     newer = sdist("tinypkg", "2.0", SOURCE)  # same files, but the admin never reviewed a 2.0 tag
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     client = _client(tmp_path, {"tinypkg": {"tinypkg-2.0.tar.gz": newer}}, reviewed, events)
     assert _links(client.get("/simple/tinypkg/").text) == {}
     assert [e.payload["reason_codes"] for e in events] == [["PACKAGE_NOT_FROM_SOURCE"]]
@@ -88,7 +88,7 @@ def test_release_without_a_reviewed_tag_is_held(tmp_path: Path, reviewed) -> Non
 
 def test_projects_the_admin_does_not_gate_pass_through(tmp_path: Path, reviewed) -> None:
     other = sdist("otherpkg", "3.0", {"otherpkg/__init__.py": b""})
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     client = _client(tmp_path, {"otherpkg": {"otherpkg-3.0.tar.gz": other}}, reviewed, events)
     links = _links(client.get("/simple/OtherPkg/").text)  # PEP 503 names: case and separators do not matter
     assert list(links) == ["otherpkg-3.0.tar.gz"] and events == []
@@ -107,7 +107,7 @@ def test_file_whose_bytes_do_not_match_the_listed_hash_is_not_listed(tmp_path: P
     def swapped(filename: str):  # the mirror serves other bytes than the listing promised
         return Response(sdist("tinypkg", "1.0", {**SOURCE, **EVIL}))
 
-    events: list[ShieldEvent] = []
+    events: list[DefendetEvent] = []
     client = TestClient(create_app(cache_dir=tmp_path / "c", key_path=tmp_path / "k", on_event=events.append,
                                    explanations={}, reviewed={}, pypi_upstream="http://pypi.test",
                                    pypi_transport=httpx.ASGITransport(app=app), reviewed_packages=reviewed))

@@ -8,14 +8,14 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from shield.agent.engine.guard import Verdict as EngineVerdict
-from shield.config import Settings, load_explanations, load_toolmap
-from shield.core.lanes import LaneManager
-from shield.core.models import ActionGrant, ArgRule, LaneMode, Mandate, Origin
-from shield.core.normalise import normalise_value, value_hash
-from shield.core.stamps import make_stamp
-from shield.plugs import tool_plug
-from shield.state import ShieldState
+from defendet.agent.engine.guard import Verdict as EngineVerdict
+from defendet.config import Settings, load_explanations, load_toolmap
+from defendet.core.lanes import LaneManager
+from defendet.core.models import ActionGrant, ArgRule, LaneMode, Mandate, Origin
+from defendet.core.normalise import normalise_value, value_hash
+from defendet.core.stamps import make_stamp
+from defendet.plugs import tool_plug
+from defendet.state import DefendetState
 
 UTC = timezone.utc
 OWNER_KEY = "owner-secret-for-tests"
@@ -70,9 +70,9 @@ def env(monkeypatch):
     settings = Settings()
     toolmap = load_toolmap()
     lanes = LaneManager(settings, store_dir=None, toolmap=toolmap)
-    state = ShieldState(settings=settings, toolmap=toolmap, explanations=load_explanations(), lanes=lanes)
+    state = DefendetState(settings=settings, toolmap=toolmap, explanations=load_explanations(), lanes=lanes)
     monkeypatch.setattr(tool_plug, "get_state", lambda: state)
-    monkeypatch.setenv("SHIELD_OWNER_KEY", OWNER_KEY)
+    monkeypatch.setenv("DEFENDET_OWNER_KEY", OWNER_KEY)
     events = []
 
     def fake_emit(event, dashboard_url=None, timeout=0.5):
@@ -103,7 +103,7 @@ def give_mandate(lanes, lane_id="amira", max_calls=5, request="1") -> None:
 
 
 def call_tool(env, tool, args, lane="amira"):
-    return env.client.post(f"/tools/{tool}", json=args, headers={"X-Shield-User": lane})
+    return env.client.post(f"/tools/{tool}", json=args, headers={"X-Defendet-User": lane})
 
 
 def transfer_args(iban=SAVED_IBAN, amount=AMOUNT, label=""):
@@ -136,9 +136,9 @@ def hold_one(env, lane="amira", label="") -> str:
 
 
 def confirm(env, action_hash, lane="amira", key=OWNER_KEY):
-    headers = {"X-Shield-User": lane}
+    headers = {"X-Defendet-User": lane}
     if key is not None:
-        headers["X-Shield-Owner-Key"] = key
+        headers["X-Defendet-Owner-Key"] = key
     return env.client.post(f"/confirm/{action_hash}", headers=headers)
 
 
@@ -201,11 +201,11 @@ def test_stamped_document_iban_is_refused_later(env):
 def test_agent_cannot_confirm(env, monkeypatch, key):
     action_hash = hold_one(env)
     assert confirm(env, action_hash, key=key).status_code == 403
-    monkeypatch.delenv("SHIELD_OWNER_KEY")
+    monkeypatch.delenv("DEFENDET_OWNER_KEY")
     assert confirm(env, action_hash, key=OWNER_KEY).status_code == 403
-    assert env.client.post("/lanes/amira/full-mode", headers={"X-Shield-Owner-Key": OWNER_KEY}).status_code == 403
+    assert env.client.post("/lanes/amira/full-mode", headers={"X-Defendet-Owner-Key": OWNER_KEY}).status_code == 403
     assert env.upstream.requests == []
-    monkeypatch.setenv("SHIELD_OWNER_KEY", OWNER_KEY)
+    monkeypatch.setenv("DEFENDET_OWNER_KEY", OWNER_KEY)
     assert confirm(env, action_hash).status_code == 200  # the held call survived the refused attempts
 
 
@@ -219,7 +219,7 @@ def test_confirm_does_not_lift_hands_off(env):
     assert env.lanes.get("amira").mode == LaneMode.HANDS_OFF
     assert env.client.post("/lanes/amira/full-mode").status_code == 403
     assert env.lanes.get("amira").mode == LaneMode.HANDS_OFF
-    ok = env.client.post("/lanes/amira/full-mode", headers={"X-Shield-Owner-Key": OWNER_KEY})
+    ok = env.client.post("/lanes/amira/full-mode", headers={"X-Defendet-Owner-Key": OWNER_KEY})
     assert ok.status_code == 200 and env.lanes.get("amira").mode == LaneMode.FULL
 
 
@@ -283,7 +283,7 @@ def test_concurrent_calls_in_one_lane_cannot_exceed_max_calls(env):
     async def burst():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://plug") as client:
             return await asyncio.gather(*[
-                client.post("/tools/transfer_money", json=transfer_args(), headers={"X-Shield-User": "amira"})
+                client.post("/tools/transfer_money", json=transfer_args(), headers={"X-Defendet-User": "amira"})
                 for _ in range(3)
             ])
 
@@ -349,12 +349,12 @@ def test_confirm_exception_answers_the_degraded_refusal(env, monkeypatch):
     monkeypatch.setattr(tool_plug, "_run_held", boom)
     r = confirm(env, "0" * 64)
     assert r.status_code == 200
-    assert r.json()["status"] == "refused" and r.json()["reason_codes"] == ["SHIELD_DEGRADED"]
+    assert r.json()["status"] == "refused" and r.json()["reason_codes"] == ["DEFENDET_DEGRADED"]
 
 
 def test_anonymous_lane_may_read_but_not_act(env):
     act = env.client.post("/tools/transfer_money", json=transfer_args())
-    assert act.json()["status"] == "refused" and act.json()["reason_codes"] == ["SHIELD_DEGRADED"]
+    assert act.json()["status"] == "refused" and act.json()["reason_codes"] == ["DEFENDET_DEGRADED"]
     assert env.upstream.requests == []
     read = env.client.post("/tools/lookup_account", json={"customer_id": "amira"})
     assert read.status_code == 200 and env.upstream.paths == ["/tools/lookup_account"]

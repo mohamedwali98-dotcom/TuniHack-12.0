@@ -36,7 +36,7 @@ def test_run_turn_executes_tool_with_lane_header():
                                     client=client, http=http)
     assert text == "We open at 8."
     assert tool_reqs[0].url.path == "/tools/search_kb"
-    assert tool_reqs[0].headers["X-Shield-User"] == "amira"
+    assert tool_reqs[0].headers["X-Defendet-User"] == "amira"
     assert model_bodies[0]["user"] == "amira"
     assert model_bodies[0]["tools"]
     assert [m["role"] for m in messages if isinstance(m, dict)][-2:] == ["tool", "assistant"]

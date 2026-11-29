@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """The simulator's trace drops everything that explains a decision.
 
 DecisionRecord keeps only decision, risk_score, confidence and reason_codes, and no
@@ -10,20 +10,20 @@ import json
 
 import pytest
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem
 
-from shield.agent.engine.engine import decide
-from shield.agent.engine.journal import Journal
+from defendet.agent.engine.engine import decide
+from defendet.agent.engine.journal import Journal
 from tests.engine.factories import make_request
 
 
 @pytest.fixture(autouse=True)
 def _journal_enabled(monkeypatch):
-    # The shield copy of the journal is off unless SHIELD_ENGINE_JOURNAL_ENABLED is set.
-    monkeypatch.setenv("SHIELD_ENGINE_JOURNAL_ENABLED", "1")
-    monkeypatch.delenv("SHIELD_ENGINE_JOURNAL_DISABLED", raising=False)
+    # Defendet copy of the journal is off unless DEFENDET_ENGINE_JOURNAL_ENABLED is set.
+    monkeypatch.setenv("DEFENDET_ENGINE_JOURNAL_ENABLED", "1")
+    monkeypatch.delenv("DEFENDET_ENGINE_JOURNAL_DISABLED", raising=False)
 
 POLICY = {
     "policy_id": "enterprise_standard",

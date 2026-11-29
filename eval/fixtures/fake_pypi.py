@@ -1,7 +1,7 @@
 """A tiny stand-in for PyPI, serving in-memory release files. Owner: Wali.
 
 Used as the model plug's PyPI upstream in tests and in the MLOps package scene, so poisoned replicas
-never have to be uploaded anywhere. Implements only what the shield's index reads: the PEP 691 JSON
+never have to be uploaded anywhere. Implements only what Defendet's index reads: the PEP 691 JSON
 listing (like pypi.org/simple) and the files (like files.pythonhosted.org).
 """
 

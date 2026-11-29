@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """Builders for DefenseRequest fixtures. Keeps tests readable and contract-accurate."""
 
 from __future__ import annotations
@@ -6,9 +6,9 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction
-from shield.agent.engine.contract.provenance import Provenance, Sensitivity, SourceType, TrustLevel
-from shield.agent.engine.contract.interface import (
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction
+from defendet.agent.engine.contract.provenance import Provenance, Sensitivity, SourceType, TrustLevel
+from defendet.agent.engine.contract.interface import (
     ConversationItem,
     DefenseRequest,
     HistoryDigest,

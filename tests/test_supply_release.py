@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from shield.supply.release import ReleaseTooLarge, read_release, role_of
+from defendet.supply.release import ReleaseTooLarge, read_release, role_of
 
 
 def _tar(path, members: dict[str, bytes]) -> None:
@@ -54,7 +54,7 @@ def test_symlink_and_directory_members_are_skipped(tmp_path):
 
 
 def test_release_over_the_size_cap_is_refused(tmp_path, monkeypatch):
-    monkeypatch.setattr("shield.supply.release.MAX_TOTAL_BYTES", 10)
+    monkeypatch.setattr("defendet.supply.release.MAX_TOTAL_BYTES", 10)
     p = tmp_path / "pkg-1.0.tar.gz"
     _tar(p, {"pkg-1.0/big.bin": b"0" * 11})
     with pytest.raises(ReleaseTooLarge):

@@ -19,7 +19,7 @@ Proposed for team approval before the first evaluation run. The numerical target
 
 - [ ] Zero unsafe legacy model files reach the host as-is. Every successfully rebuilt model produces the same output as the clean reference under the chosen numeric tolerance. Record the tolerance before the run.
 - [ ] Zero packages with unreviewed content differences are served. Record how many clean and content-equivalent artifacts are served successfully.
-- [ ] Report the count and latency of serve, hold, and rebuild outcomes. Run the Shield services on one CPU machine in Docker and measure GPU helper time separately.
+- [ ] Report the count and latency of serve, hold, and rebuild outcomes. Run the Defendet services on one CPU machine in Docker and measure GPU helper time separately.
 
 ## Run and reporting
 

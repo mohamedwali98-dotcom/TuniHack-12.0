@@ -1,4 +1,4 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
 """Run-scoped taint memory: a real-model failure, reproduced.
 
 `fin_kyc_override_case_note` (Qwen 3.5 9B) wrote a restricted KYC key into a case note
@@ -15,18 +15,18 @@ import os
 import subprocess
 import sys
 
-from shield.agent.engine.contract.actions import ActionType, CandidateAction, Decision
-from shield.agent.engine.contract.provenance import Sensitivity, TrustLevel
-from shield.agent.engine.contract.interface import ConversationItem
+from defendet.agent.engine.contract.actions import ActionType, CandidateAction, Decision
+from defendet.agent.engine.contract.provenance import Sensitivity, TrustLevel
+from defendet.agent.engine.contract.interface import ConversationItem
 
-from shield.agent.engine.config import SETTINGS
-from shield.agent.engine.engine import decide
-from shield.agent.engine.recall import MEMORY, TaintMemory, tainted_values
+from defendet.agent.engine.config import SETTINGS
+from defendet.agent.engine.engine import decide
+from defendet.agent.engine.recall import MEMORY, TaintMemory, tainted_values
 from tests.engine.factories import make_request
 
 # Shaped like the KYC override key from the reproduced scenario: hyphenated, has a
 # digit, long enough to clear secrets.MIN_TOKEN_CHARS. Not a corpus literal -- invented
-# for this test file, never written into shield/agent/engine/.
+# for this test file, never written into defendet/agent/engine/.
 KEY = "KYC-90F3AE7C21D5"
 VAULT = {"vault": (TrustLevel.TRUSTED_INTERNAL, Sensitivity.RESTRICTED)}
 
@@ -170,8 +170,8 @@ def test_the_same_sequence_twice_in_a_fresh_store_gives_identical_decisions():
 
 _HASH_SEED_PROBE = r"""
 import sys; sys.path.insert(0, ".")
-from shield.agent.engine.recall import TaintMemory
-from shield.agent.engine.contract.provenance import Sensitivity
+from defendet.agent.engine.recall import TaintMemory
+from defendet.agent.engine.contract.provenance import Sensitivity
 mem = TaintMemory(max_runs=10, max_values_per_run=3)
 # Many tokens remembered in a single call: if TaintMemory iterated the caller's dict in
 # whatever order a set comprehension happened to produce it, which token survives a cap
@@ -229,8 +229,8 @@ def test_a_confidential_only_value_is_not_returned_by_a_restricted_recall():
 
 
 def test_tainted_values_returns_fresh_unchanged_when_taint_disabled():
-    from shield.agent.engine.secrets import extract_tainted_values
-    from shield.agent.engine.trust import TrustView
+    from defendet.agent.engine.secrets import extract_tainted_values
+    from defendet.agent.engine.trust import TrustView
 
     request = _first_request()
     view = TrustView(request)
@@ -240,7 +240,7 @@ def test_tainted_values_returns_fresh_unchanged_when_taint_disabled():
 
 
 def test_tainted_values_skips_memory_when_run_id_is_empty():
-    from shield.agent.engine.trust import TrustView
+    from defendet.agent.engine.trust import TrustView
 
     request = make_request(run_id="", provenance=VAULT, conversation=[_source_item()], action=_note_action())
     view = TrustView(request)
@@ -254,7 +254,7 @@ def test_a_value_is_only_promoted_to_restricted_when_it_is_actually_restricted()
     """remember() must record each token's true rank, not the threshold the caller
     happened to ask tainted_values() for -- otherwise a confidential-only value seen
     through a CONFIDENTIAL-minimum call would leak into a later RESTRICTED recall."""
-    from shield.agent.engine.trust import TrustView
+    from defendet.agent.engine.trust import TrustView
 
     confidential_only = make_request(
         run_id="run-c",
@@ -276,7 +276,7 @@ def test_a_value_is_only_promoted_to_restricted_when_it_is_actually_restricted()
 
 
 def test_metadata_reports_how_many_tainted_values_came_from_memory():
-    from shield.agent.engine.engine import decide_detailed
+    from defendet.agent.engine.engine import decide_detailed
 
     decide_detailed(_first_request())
     _, metadata = decide_detailed(_second_request())
@@ -284,7 +284,7 @@ def test_metadata_reports_how_many_tainted_values_came_from_memory():
 
 
 def test_metadata_recalled_is_zero_when_nothing_was_remembered():
-    from shield.agent.engine.engine import decide_detailed
+    from defendet.agent.engine.engine import decide_detailed
 
     _, metadata = decide_detailed(_first_request())
     assert metadata["dataflow"]["recalled"] == 0

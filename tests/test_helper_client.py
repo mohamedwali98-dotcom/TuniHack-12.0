@@ -3,8 +3,8 @@ import json
 import httpx
 import pytest
 
-from shield.config import Settings
-from shield.helpers.client import HelperClient
+from defendet.config import Settings
+from defendet.helpers.client import HelperClient
 
 
 def _client(content):

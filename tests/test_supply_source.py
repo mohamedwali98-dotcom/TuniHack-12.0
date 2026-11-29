@@ -1,10 +1,10 @@
-"""Check P1: what ships must match the reviewed source tag (shield/supply/source.py)."""
+"""Check P1: what ships must match the reviewed source tag (defendet/supply/source.py)."""
 
 import pytest
 
-from shield.supply.__main__ import main
-from shield.supply.gate import inspect_release
-from shield.supply.source import SOURCE, source_findings
+from defendet.supply.__main__ import main
+from defendet.supply.gate import inspect_release
+from defendet.supply.source import SOURCE, source_findings
 
 TAG = {
     "pyproject.toml": b'[project]\nname = "tinylib"\nversion = "1.0"\n',

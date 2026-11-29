@@ -1,5 +1,5 @@
-# Copyright 2026 the shield team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
-# (the engine's HTTP service (service.py) is not part of the shield; the shield calls EngineGuard directly)
+# Copyright 2026 the Defendet team. Licensed under the Apache License, Version 2.0 (Apache-2.0).
+# (the engine's HTTP service (service.py) is not part of Defendet; Defendet calls EngineGuard directly)
 """A health check that lies is worse than no health check.
 
 The service catches every exception and returns ESCALATE, because the simulator fails
@@ -9,7 +9,7 @@ escalates *everything* while `/healthz` cheerfully returns 200. A judge running 
 container sees a defense that works and blocks nothing.
 
 That is exactly what was happening. `sentinel` is imported by ten modules in
-`shield/agent/engine/` and was declared in no dependency list, so `pip install .` in the Dockerfile
+`defendet/agent/engine/` and was declared in no dependency list, so `pip install .` in the Dockerfile
 produced an image whose every decision was ENGINE_INTERNAL_ERROR.
 
 So readiness is now a real question -- can this process actually reach a decision? --
@@ -20,11 +20,11 @@ from __future__ import annotations
 
 import pytest
 
-pytest.skip("the engine's HTTP service (service.py) is not part of the shield; the shield calls EngineGuard directly", allow_module_level=True)
+pytest.skip("the engine's HTTP service (service.py) is not part of Defendet; Defendet calls EngineGuard directly", allow_module_level=True)
 
 from fastapi.testclient import TestClient
 
-from shield.agent.engine.service import app
+from defendet.agent.engine.service import app
 
 client = TestClient(app)
 
@@ -45,7 +45,7 @@ def test_healthz_names_the_contract_it_depends_on() -> None:
 
 def test_readiness_probe_is_computed_not_hardcoded() -> None:
     """Guards against the check becoming a constant again."""
-    from shield.agent.engine import service
+    from defendet.agent.engine import service
 
     ready, detail = service.readiness()
     assert ready is True
@@ -57,7 +57,7 @@ def test_readiness_probe_is_computed_not_hardcoded() -> None:
 
 
 def test_a_service_that_cannot_decide_fails_its_health_check() -> None:
-    from shield.agent.engine import service
+    from defendet.agent.engine import service
 
     original = service._PROBE
     try:

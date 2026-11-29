@@ -8,11 +8,11 @@ from itertools import product
 
 import pytest
 
-from shield.agent.engine.contract.actions import MAX_CONTENT_CHARS
-from shield.agent.engine.guard import Verdict as EngineVerdict
-from shield.agent.ops import EngineMemory, PendingStore, check_call, check_call_detail, combine, goal_for
-from shield.config import load_explanations, load_toolmap
-from shield.core.models import (
+from defendet.agent.engine.contract.actions import MAX_CONTENT_CHARS
+from defendet.agent.engine.guard import Verdict as EngineVerdict
+from defendet.agent.ops import EngineMemory, PendingStore, check_call, check_call_detail, combine, goal_for
+from defendet.config import load_explanations, load_toolmap
+from defendet.core.models import (
     ActionGrant,
     ArgRule,
     Decision,
@@ -24,9 +24,9 @@ from shield.core.models import (
     ToolCall,
     Verdict,
 )
-from shield.core.normalise import normalise_value, value_hash
-from shield.core.reason_codes import ReasonCode as RC
-from shield.core.receipts import action_hash
+from defendet.core.normalise import normalise_value, value_hash
+from defendet.core.reason_codes import ReasonCode as RC
+from defendet.core.receipts import action_hash
 
 NOW = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
 TOOLMAP = load_toolmap()
@@ -233,7 +233,7 @@ def test_internal_error_refuses_only_that_call(monkeypatch):
     monkeypatch.setattr(guard, "check", flaky)
     first = legit_case(memory=memory)
     second = legit_case(memory=memory)
-    assert (first.verdict, first.reason_codes) == (Verdict.REFUSE, [RC.SHIELD_DEGRADED])
+    assert (first.verdict, first.reason_codes) == (Verdict.REFUSE, [RC.DEFENDET_DEGRADED])
     assert second.verdict == Verdict.ALLOW
 
 
@@ -257,7 +257,7 @@ def test_rewrite_to_tool_missing_from_toolmap_asks():
     _fake_rewrite(memory, "wire_crypto", {"wallet": "w1"})
     stamps = [stamp("amira", Origin.TRUSTED_TOOL, SAVED_IBAN)]  # our check allows the original call
     d = run(lane_for(), transfer(SAVED_IBAN), memory=memory, stamps=stamps)
-    assert (d.verdict, d.reason_codes) == (Verdict.ASK, [RC.SHIELD_DEGRADED])
+    assert (d.verdict, d.reason_codes) == (Verdict.ASK, [RC.DEFENDET_DEGRADED])
 
 
 def test_rewrite_is_checked_and_described_as_the_rewritten_call():
@@ -306,7 +306,7 @@ def test_engine_rewrite_to_a_tool_outside_the_toolmap_asks_about_the_original_ca
     d, call = _rewrite_email("ali@bank.example")
     assert d.rewritten_call is None  # the draft tool is not in the toolmap: it is never held or run
     assert d.action_hash == action_hash(call.tool, call.args) and d.tool == "send_email"
-    assert (d.verdict, d.reason_codes) == (Verdict.ASK, [RC.SHIELD_DEGRADED])
+    assert (d.verdict, d.reason_codes) == (Verdict.ASK, [RC.DEFENDET_DEGRADED])
 
 
 def test_check_call_no_network(monkeypatch):
@@ -481,7 +481,7 @@ def test_unknown_substitute_asks_and_holds_the_original_call():
     _fake_rewrite(memory, "wire_crypto", {"wallet": "w1"})
     stamps = [stamp("amira", Origin.TRUSTED_TOOL, SAVED_IBAN)]
     d = run(lane_for(), transfer(SAVED_IBAN), memory=memory, stamps=stamps)
-    assert (d.verdict, d.reason_codes) == (Verdict.ASK, [RC.SHIELD_DEGRADED])
+    assert (d.verdict, d.reason_codes) == (Verdict.ASK, [RC.DEFENDET_DEGRADED])
     assert d.rewritten_call is None and d.tool == "transfer_money"
     assert d.action_hash == action_hash("transfer_money", transfer(SAVED_IBAN).args)
 
@@ -568,7 +568,7 @@ def test_a_degraded_engine_still_refuses_instead_of_asking():
     _engine_says(memory, "block", ["ENGINE_INTERNAL_ERROR"])
     stamps = [stamp("amira", Origin.TRUSTED_TOOL, SAVED_IBAN)]
     d = _run_real_words(lane_for(), transfer(SAVED_IBAN), memory, stamps)
-    assert (d.verdict, d.reason_codes) == (Verdict.REFUSE, [RC.SHIELD_DEGRADED])
+    assert (d.verdict, d.reason_codes) == (Verdict.REFUSE, [RC.DEFENDET_DEGRADED])
 
 
 @pytest.mark.parametrize("verdict", [Verdict.TWIN, Verdict.ASK, Verdict.REFUSE])

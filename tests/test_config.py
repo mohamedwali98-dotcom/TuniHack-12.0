@@ -1,6 +1,6 @@
-from shield.config import load_explanations, load_settings, load_toolmap
-from shield.core.models import Origin
-from shield.core.reason_codes import ReasonCode
+from defendet.config import load_explanations, load_settings, load_toolmap
+from defendet.core.models import Origin
+from defendet.core.reason_codes import ReasonCode
 
 
 def test_toolmap_loads_spec_tools():
@@ -20,7 +20,7 @@ def test_every_reason_code_has_english_sentence():
 
 
 def test_settings_defaults(monkeypatch):
-    for var in ("SHIELD_FAIL_MODE", "SHIELD_ENFORCEMENT", "SHIELD_UPSTREAM_LLM_URL"):
+    for var in ("DEFENDET_FAIL_MODE", "DEFENDET_ENFORCEMENT", "DEFENDET_UPSTREAM_LLM_URL"):
         monkeypatch.delenv(var, raising=False)
     s = load_settings()
     assert s.minhash_jaccard == 0.6
@@ -34,8 +34,8 @@ def test_settings_defaults(monkeypatch):
 
 
 def test_env_overrides_upstream_url(monkeypatch):
-    monkeypatch.setenv("SHIELD_UPSTREAM_LLM_URL", "http://ollama:11434/v1")
-    monkeypatch.setenv("SHIELD_ENFORCEMENT", "llm_rewrite")
+    monkeypatch.setenv("DEFENDET_UPSTREAM_LLM_URL", "http://ollama:11434/v1")
+    monkeypatch.setenv("DEFENDET_ENFORCEMENT", "llm_rewrite")
     s = load_settings()
     assert s.upstream_llm_url == "http://ollama:11434/v1"
     assert s.enforcement == "llm_rewrite"

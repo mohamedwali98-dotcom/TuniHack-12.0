@@ -3,7 +3,7 @@
 `POST /tools/{name}` with a JSON body, JSON result. `POST /reset` reloads the seed data.
 Seed data is read from DEMO_BANK_DATA_DIR (default demo_bank/data) and never written back;
 runtime state goes to <data>/state/ and <data>/outbox/. Nothing is ever really sent.
-Normal app: this module must never import `shield`.
+Normal app: this module must never import `defendet`.
 """
 from __future__ import annotations
 
