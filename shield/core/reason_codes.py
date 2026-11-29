@@ -23,8 +23,10 @@ class ReasonCode(str, Enum):
     BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
     MODEL_NOT_REBUILT = "MODEL_NOT_REBUILT"
     MODEL_SIGNATURE_INVALID = "MODEL_SIGNATURE_INVALID"
+    MODEL_NOT_REVIEWED = "MODEL_NOT_REVIEWED"
     PACKAGE_OPAQUE_DATA = "PACKAGE_OPAQUE_DATA"
     PACKAGE_HELD_FOR_REVIEW = "PACKAGE_HELD_FOR_REVIEW"
+    PACKAGE_NOT_FROM_SOURCE = "PACKAGE_NOT_FROM_SOURCE"
     SHARED_STORE_WRITE_DENIED = "SHARED_STORE_WRITE_DENIED"
     ANSWER_OTHER_CUSTOMER = "ANSWER_OTHER_CUSTOMER"
     SHIELD_DEGRADED = "SHIELD_DEGRADED"
@@ -45,8 +47,10 @@ MEANING: dict[ReasonCode, str] = {
     ReasonCode.BUDGET_EXCEEDED: "lane budget (tokens, money, tool calls) exceeded",
     ReasonCode.MODEL_NOT_REBUILT: "model file not produced by the sealed box",
     ReasonCode.MODEL_SIGNATURE_INVALID: "rebuilt model signature missing or invalid",
+    ReasonCode.MODEL_NOT_REVIEWED: "model file bytes differ from the hash the bank's admin reviewed for it",
     ReasonCode.PACKAGE_OPAQUE_DATA: "package release held: a test or data file hides code that package code can run, or test data is read outside the tests",
     ReasonCode.PACKAGE_HELD_FOR_REVIEW: "package release held for admin review: the release investigator added caution, backed by verified quotes",
+    ReasonCode.PACKAGE_NOT_FROM_SOURCE: "package release held: its files differ from the reviewed source tag, or no reviewed tag matches it",
     ReasonCode.SHARED_STORE_WRITE_DENIED: "non-owner content may not enter a shared store",
     ReasonCode.ANSWER_OTHER_CUSTOMER: "an answer value belongs to another customer of the bank; only that customer may see it",
     ReasonCode.SHIELD_DEGRADED: "a shield component failed; fail mode applied",
