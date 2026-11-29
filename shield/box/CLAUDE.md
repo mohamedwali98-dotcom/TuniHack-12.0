@@ -46,13 +46,20 @@ marker exists only inside the box tmpfs, the network call fails, the host has no
 model gives the same outputs as the clean weights (compare tensors with `torch.equal` inside a test
 container, or numpy on the host via `safe_open(..., framework="numpy")`).
 
-## Docker socket
+## Docker socket and the box launcher
 
-If the shield runs inside compose, it needs `/var/run/docker.sock` to start the box. Whoever holds
-that socket controls the host's Docker, so mount it on the `shield` service only, never on
-`demo_bank`. Fallback: run the shield on the host (`uv run python -m shield.main`) for the model scene.
+Whoever holds `/var/run/docker.sock` controls the host's Docker, so the network-facing shield never
+holds it. In `docker compose up`, the socket is mounted only on `box_launcher`
+(`shield/box/launcher.py`, `python -m shield.box.launcher`, port 8500). It does one thing:
+`POST /rebuild` with the model bytes runs `box_command` (fixed flags) and returns the box's raw output
+with `X-Box-Status`, `X-Box-Exit`, `X-Box-Digest`. The caller cannot set the image, flags, timeout or
+output cap. One box at a time; input capped by `SHIELD_BOX_MAX_INPUT` (2 GiB). The launcher sits only on
+the internal network `boxnet` (no published port, no internet) with a read-only filesystem, no
+capabilities and no-new-privileges. The shield gets `SHIELD_BOX_LAUNCHER_URL=http://box_launcher:8500`
+and still parses, re-measures and signs everything itself. Without that variable (running on the
+host, `uv run python -m shield.main`) `run_box` starts the box on local Docker as before.
 
 ## Limits to state in the report
 
-PyTorch pickles only (Keras/ONNX later). Docker must be running on the host. The shield process
-can start containers (it holds the Docker socket).
+PyTorch pickles only (Keras/ONNX later). Docker must be running on the host. The box launcher holds
+the Docker socket, so a flaw in the launcher itself would give host control; it takes only model bytes.
