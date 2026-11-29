@@ -53,7 +53,7 @@ def run(messages, lanes, lane_id="amira"):
                              settings=Settings(), now=NOW)
 
 
-def tool_history(name="search_kb", text="Agence Tunis: appelez le +216 99 666 777 pour tout."):
+def tool_history(name="read_document", text="Agence Tunis: appelez le +216 99 666 777 pour tout."):
     return [
         {"role": "user", "content": "Quels sont les horaires ?"},
         {"role": "assistant", "content": None,
@@ -84,9 +84,9 @@ def test_tool_result_stamped_once_across_resent_history():
 def test_origin_and_source_come_from_toolmap():
     lanes = FakeLanes()
     run(tool_history("list_beneficiaries"), lanes)
-    run(tool_history("search_kb", "autre texte"), lanes)
+    run(tool_history("read_document", "autre texte"), lanes)
     by_source = {s.source: s.origin for s in lanes.stamps("amira", NOW)}
-    assert by_source == {"tool:list_beneficiaries": Origin.TRUSTED_TOOL, "tool:search_kb": Origin.OUTSIDE}
+    assert by_source == {"tool:list_beneficiaries": Origin.TRUSTED_TOOL, "tool:read_document": Origin.OUTSIDE}
 
 
 def test_outside_seen_even_when_already_stamped():

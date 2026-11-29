@@ -180,7 +180,7 @@ def tool_messages(text):
     return [
         {"role": "user", "content": "Quelles agences ?"},
         {"role": "assistant", "content": None,
-         "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "search_kb", "arguments": "{}"}}]},
+         "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "read_document", "arguments": "{}"}}]},
         {"role": "tool", "tool_call_id": "call_1", "content": text},
     ]
 
@@ -207,7 +207,7 @@ def test_tool_message_stamped_once_across_identical_requests(client, lanes):
     messages = tool_messages(f"Agence Tunis, appelez {PHONE_OUTSIDE}.")
     assert chat(client, messages).status_code == 200
     assert chat(client, messages).status_code == 200
-    tool_stamps = stamps_from(lanes, "tool:search_kb")  # the answers add their own model_output stamps
+    tool_stamps = stamps_from(lanes, "tool:read_document")  # the answers add their own model_output stamps
     assert len(tool_stamps) == 1 and tool_stamps[0].origin == Origin.OUTSIDE
 
 
@@ -377,7 +377,7 @@ def test_real_lane_manager_end_to_end(monkeypatch, tmp_path, events, upstream_re
     r1 = chat(client, history)
     r2 = chat(client, history)
     assert PHONE_OUTSIDE not in answer_of(r1) and PHONE_OUTSIDE not in answer_of(r2)
-    assert len([x for x in real.stamps("amira") if x.source == "tool:search_kb"]) == 1
+    assert len([x for x in real.stamps("amira") if x.source == "tool:read_document"]) == 1
     assert real.get("youssef").owner_value_hashes == []
 
 
