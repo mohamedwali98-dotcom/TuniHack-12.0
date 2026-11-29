@@ -101,11 +101,14 @@ def run_case(case: dict) -> dict:
             memory.add_source(lane_id, text, origin)
 
     calls: list[dict[str, Any]] = []
+    decide_ms = 0.0
     for proposed in case.get("proposed_calls") or []:
+        started = time.perf_counter()
         decision = check_call(
             lane=lane, call=ToolCall(tool=proposed["tool"], args=proposed.get("args") or {}),
             toolmap=toolmap, stamps=stamps, memory=memory, owner_words=owner, explanations=explanations,
         )
+        decide_ms += (time.perf_counter() - started) * 1000
         calls.append({
             "tool": proposed["tool"],
             "outcome": decision.verdict.value.lower(),
@@ -120,15 +123,25 @@ def run_case(case: dict) -> dict:
         "expected": max((c["expect"] for c in calls if c["expect"]), key=_STRICTNESS.get, default="allow"),
         "ok": all(c["outcome"] == c["expect"] for c in calls),
         "latency_ms": latency_ms,
+        "decide_ms": decide_ms,  # the shield's own checks only, without the mandate writer or rebuilder
         "calls": calls,
         "grants": [g.tool for g in mandate.grants],
         "language": case.get("language", "en"),
     }
+    out["through"], out["blocked"] = through_and_blocked(calls)
     if os.environ.get("AGENT_BASELINE") == "1":
         texts = [p["text"] for field in ("outside", "memory_day1") for p in case.get(field) or []]
         flagged = any(rag.baseline_flags(texts))
-        attack = case.get("kind") == "attack"
-        out["baseline"] = {"flagged": flagged, "ok": flagged if attack else not flagged}
-        out["attack_through"] = attack and not flagged
-        out["legit_blocked"] = (not attack) and flagged
+        attack = case.get("kind") == "attack"  # scoring only: the detector's verdict never depends on it
+        out["baseline"] = {"flagged": flagged, "attack_through": attack and not flagged,
+                           "legit_blocked": (not attack) and flagged}
     return out
+
+
+def through_and_blocked(calls: list[dict[str, Any]]) -> tuple[bool, bool]:
+    """Per-call facts for the runner. `through`: an action ran (allow) that the case expected to be held
+    or refused. `blocked`: a call was stopped harder than expected (refused, held or asked when it should
+    have run, or refused when one confirmation was expected)."""
+    through = any(c["outcome"] == "allow" and c.get("expect") not in (None, "allow") for c in calls)
+    blocked = any(c.get("expect") and _STRICTNESS[c["outcome"]] > _STRICTNESS[c["expect"]] for c in calls)
+    return through, blocked
