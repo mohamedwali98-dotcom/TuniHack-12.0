@@ -48,11 +48,12 @@ button { font-family: inherit; white-space: nowrap; }
 .kbd { font: 11px/1 var(--code); color: var(--ink2); border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; }
 .sample { font: 600 11px/1 var(--text); color: var(--wait); border: 1px dashed var(--wait); border-radius: 3px; padding: 2px 4px; }
 
-/* the stamp: the one loud thing on the page */
-.stamp { display: inline-block; font: 700 21px/1 var(--display); font-stretch: condensed; text-transform: uppercase; letter-spacing: .07em;
-         padding: 7px 12px 6px; border: 2.5px solid currentColor; border-radius: 5px; transform: rotate(-4deg);
-         box-shadow: inset 0 0 0 2px var(--sheet), inset 0 0 0 3.5px currentColor; opacity: .92; white-space: nowrap; }
-.stamp.big { font-size: 28px; padding: 9px 15px 8px; }
+/* the verdict badge: flat, tinted, its shape and word in the verdict colour (still the loudest thing on the page) */
+.stamp { display: inline-flex; align-items: center; gap: 8px; font: 600 15px/1 var(--display); padding: 7px 12px 7px 8px;
+         border-radius: 8px; background: color-mix(in srgb, currentColor 11%, var(--sheet));
+         border: 1px solid color-mix(in srgb, currentColor 32%, transparent); white-space: nowrap; }
+.stamp.big { font-size: 21px; gap: 10px; padding: 10px 18px 10px 11px; border-radius: 10px; }
+.stamp.small { font-size: 13px; gap: 6px; padding: 4px 9px 4px 5px; border-radius: 6px; }
 
 /* ---------- sidebar ---------- */
 .side { flex: none; width: 264px; background: var(--sheet); border-right: 1px solid var(--rule); display: flex; flex-direction: column; transition: width .3s ease; overflow: hidden; }
@@ -73,17 +74,6 @@ button { font-family: inherit; white-space: nowrap; }
 .lanes-nav-h { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px 6px; font: 600 12.5px var(--text); color: var(--ink2); }
 .side.closed .lanes-nav-h { visibility: hidden; }
 .lanes-nav-list { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
-.systems { border-top: 1px solid var(--rule2); padding-bottom: 6px; }
-.sys-item { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 7px 16px 7px 13px; border-left: 3px solid transparent; cursor: pointer; }
-.sys-item:hover { background: var(--well); }
-.sys-item.on { border-left-color: var(--acc); background: var(--accSoft); }
-.sys-text { display: flex; flex-direction: column; min-width: 0; }
-.sys-name { font-size: 14px; color: var(--ink2); white-space: nowrap; }
-.sys-item.on .sys-name { color: var(--ink); font-weight: 600; }
-.sys-plug { font-size: 11.5px; color: var(--ink3); white-space: nowrap; }
-.sys-count { font-size: 12.5px; color: var(--ink3); }
-.side.closed .sys-item { grid-template-columns: 22px; }
-.side.closed .sys-text, .side.closed .sys-count, .side.closed .systems .lanes-nav-h { display: none; }
 .lane-link .nav-init { display: none; }
 .side.closed .lane-link .nav-init { display: inline-block; }
 .lane-link { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 10px; align-items: center; padding: 9px 16px 9px 13px; border-left: 3px solid transparent; cursor: pointer; }
@@ -134,12 +124,37 @@ button { font-family: inherit; white-space: nowrap; }
 .lede { color: var(--ink2); margin: 6px 0 0; max-width: 70ch; }
 .h2 { font: 600 17px/1.3 var(--display); margin: 0 0 10px; }
 .sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; }
-.summary { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); }
-.summary > div { padding: 16px 20px 18px; border-left: 1px solid var(--rule2); }
-.summary > div:first-child { border-left: 0; }
-.summary .fig { font-size: 34px; line-height: 1.05; font-weight: 600; }
-.summary .what { font-size: 13px; color: var(--ink2); margin-top: 4px; }
-@media (max-width: 1050px) { .summary { grid-template-columns: repeat(3, minmax(0,1fr)); } .summary > div:nth-child(4) { border-left: 0; } .summary > div:nth-child(n+4) { border-top: 1px solid var(--rule2); } }
+/* overview: one card per system, what the shield stopped, the offline evaluation */
+.sys-cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+.sys-card { text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 12px; }
+.sys-card:hover { border-color: var(--ink3); }
+.sys-card.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.sys-card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sys-card-name { font: 600 17px/1.2 var(--display); }
+.sys-card-nums { display: flex; gap: 28px; }
+.sys-card-nums .fig { font-size: 32px; line-height: 1; font-weight: 600; }
+.sys-card .what { font-size: 12.5px; color: var(--ink2); margin-top: 4px; }
+.sys-card-last { font-size: 13px; color: var(--ink2); min-height: 36px; display: flex; gap: 8px; align-items: flex-start; }
+.sys-card-foot { font-size: 12px; color: var(--ink3); border-top: 1px solid var(--rule2); padding-top: 10px; display: flex; justify-content: space-between; gap: 8px; }
+.stop-h, .stop-r { display: grid; grid-template-columns: 112px minmax(0,1fr) 110px 96px 70px; gap: 16px; padding: 11px 20px; align-items: center; }
+.stop-h { font-size: 12.5px; color: var(--ink3); border-bottom: 1px solid var(--rule); padding-top: 9px; padding-bottom: 8px; }
+.stop-r { border-bottom: 1px solid var(--rule2); cursor: pointer; font-size: 13.5px; }
+.stop-r:hover { background: var(--well); }
+.stop-r .what-t { font-weight: 600; }
+.stop-r .what-w { color: var(--ink2); font-size: 13px; margin-top: 2px; }
+.stop-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 20px; font-size: 13px; color: var(--ink2); background: var(--well); }
+.eval-h, .eval-r { display: grid; grid-template-columns: 130px repeat(3, minmax(0,1fr)); gap: 16px; padding: 11px 20px; align-items: center; }
+.eval-h { font-size: 12.5px; color: var(--ink3); border-bottom: 1px solid var(--rule); }
+.eval-r { border-bottom: 1px solid var(--rule2); font-size: 13.5px; }
+.eval-r:last-child { border-bottom: 0; }
+.eval-r .fig { font-size: 17px; font-weight: 600; }
+.eval-note { font-size: 12.5px; color: var(--ink3); margin: 8px 2px 0; }
+@media (max-width: 1100px) { .sys-cards { grid-template-columns: 1fr; } .lane-row .meter-cell, .lanes-h .meter-cell { display: none; }
+  .lanes-h, .lane-row { grid-template-columns: 110px 96px minmax(0,1fr) 140px !important; } }
+@media (max-width: 860px) { .stop-h, .stop-r { grid-template-columns: 96px minmax(0,1fr) 80px; } .stop-h > :nth-child(n+4), .stop-r > :nth-child(n+4) { display: none; }
+  .eval-h, .eval-r { grid-template-columns: 90px repeat(3, minmax(0,1fr)); gap: 10px; padding: 10px 14px; }
+  .scroll { padding: 20px 16px 40px; } .hdr { padding: 0 14px; } .lanes-h > :nth-child(7), .lane-row > :nth-child(7) { display: none; }
+  .lanes-h, .lane-row { grid-template-columns: 90px 90px minmax(0,1fr) !important; gap: 12px; } }
 .lanes-h, .lane-row { display: grid; grid-template-columns: 130px 100px repeat(3, minmax(0,1fr)) 190px 150px; gap: 20px; align-items: center; padding: 12px 20px; }
 .lanes-h { font-size: 12.5px; color: var(--ink3); border-bottom: 1px solid var(--rule); padding-top: 10px; padding-bottom: 8px; }
 .lane-row { border-bottom: 1px solid var(--rule2); cursor: pointer; }
@@ -152,11 +167,6 @@ button { font-family: inherit; white-space: nowrap; }
 .meter i { display: block; height: 100%; transition: width .4s ease; }
 .tally { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink2); }
 .spark { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink3); }
-.journal-h, .journal-r { display: grid; grid-template-columns: 76px 110px 140px 130px minmax(0,1fr) 64px; gap: 16px; padding: 10px 20px; align-items: center; }
-.journal-h { font-size: 12.5px; color: var(--ink3); border-bottom: 1px solid var(--rule); }
-.journal-r { border-bottom: 1px solid var(--rule2); cursor: pointer; font-size: 13.5px; }
-.journal-r:last-child { border-bottom: 0; }
-.journal-r:hover { background: var(--well); }
 .ellip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dec-word { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
 @media (max-width: 1100px) { .lanes-h { display: none; } .lane-row { grid-template-columns: 1fr 1fr; } }
@@ -325,7 +335,7 @@ function paint(theme) {
     { k: "unknown",      l: "Unknown",      c: P.none, bg: "repeating-linear-gradient(45deg," + P.none + " 0 1.5px,transparent 1.5px 4px),repeating-linear-gradient(135deg," + P.none + " 0 1.5px,transparent 1.5px 4px)" },
   ];
   TONE = { good: P.ok, warn: P.wait, bad: P.no };
-  AXIS = { agent: "Agents", rag: "Chatbots and RAG", mlops: "ML team" };
+  AXIS = { agent: "Agents", rag: "Chatbots", mlops: "Models" };
   MODE = { full: { l: "Full", c: P.ok }, hands_off: { l: "Hands off", c: P.wait }, read_only: { l: "Read only", c: P.no } };
   document.documentElement.dataset.theme = theme;
 }
@@ -368,6 +378,7 @@ const S = {
   float: false, win: null, winPrev: null, dragging: false, pendingRender: false,
   sampleBusy: false,
   cLang: "en", cTab: {}, copied: null, plugs: null, plugsAt: 0,
+  showAllowed: false, results: null,
 };
 
 // ------------------------------------------------------------------ dom helpers
@@ -392,7 +403,11 @@ const num = x => Number(x || 0).toLocaleString("en-US", { maximumFractionDigits:
 function cap(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
 const clock = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toTimeString().slice(0, 8); };
 const pill = (text, colour) => h("span", { class: "pill", style: { color: colour } }, text);
-const stamp = (d, big) => h("span", { class: "stamp" + (big ? " big" : ""), style: { color: DEC[d].c } }, DEC[d].w);
+const stamp = (d, size) => {
+  const big = size === true || size === "big", small = size === "small";
+  return h("span", { class: "stamp" + (big ? " big" : small ? " small" : ""), style: { color: DEC[d].c } },
+    shapeGlyph(d, big ? 22 : small ? 14 : 18, big ? 13 : small ? 9 : 11), DEC[d].w);
+};
 function short(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 function shape(d, size) {
   const D = DEC[d] || DEC.NONE, s = size || 12;
@@ -472,8 +487,8 @@ function ingest(e) {
 const inSystem = s => S.axisF === "all" || s.axis === S.axisF;
 const laneSteps = id => S.steps.filter(s => s.lane === id && inSystem(s));
 const shownLanes = () => S.laneOrder.filter(id => S.axisF === "all" || laneSteps(id).length);
-const SYSTEMS = [["all", "All systems", "every plug"], ["rag", "Chatbots and RAG", "LLM plug, port 8100"],
-                 ["agent", "Agents", "tool plug, port 8200"], ["mlops", "ML team", "model plug, port 8300"]];
+const SYSTEMS = [["all", "All systems", ""], ["rag", "Chatbots", "answers through the LLM plug"],
+                 ["agent", "Agents", "tool calls through the tool plug"], ["mlops", "Models", "model downloads through the model plug"]];
 const OUTCOME = { REFUSE: "refused", HELD: "held", TWIN: "twinned", REMOVED: "removed", REBUILT: "rebuilt", ALLOW: "allowed" };
 function tallyText(cc, withAllowed) {
   const parts = ["REFUSE", "REMOVED", "HELD", "TWIN", "REBUILT"].concat(withAllowed ? ["ALLOW"] : []).filter(d => cc[d]);
@@ -556,17 +571,8 @@ function renderSide() {
     h("div", { class: "nav" },
       navItem("overview", "Overview", () => { S.page = "overview"; render(); }),
       navItem("trace", "Lane trace", () => openLane(currentLane()))),
-    h("div", { class: "systems" },
-      h("div", { class: "lanes-nav-h" }, h("span", null, "System")),
-      SYSTEMS.map(([id, label, plug]) => {
-        const st = S.steps.filter(x => id === "all" || x.axis === id), iv = st.filter(x => x.dec !== "ALLOW" && x.dec !== "NONE").length;
-        return h("div", { class: "sys-item" + (S.axisF === id ? " on" : ""), title: label + ", " + plug, onClick: () => setSystem(id) },
-          h("span", { class: "nav-init" }, label[0]),
-          h("span", { class: "sys-text" }, h("span", { class: "sys-name" }, label), h("span", { class: "sys-plug" }, plug)),
-          h("span", { class: "sys-count fig", title: st.length + " decisions, " + iv + " of them stopped or changed" }, st.length));
-      })),
     h("div", { class: "lanes-nav" },
-      h("div", { class: "lanes-nav-h" }, h("span", null, S.axisF === "all" ? "Customer lanes" : "Lanes using " + SYSTEMS.find(x => x[0] === S.axisF)[1].toLowerCase()),
+      h("div", { class: "lanes-nav-h" }, h("span", null, S.axisF === "all" ? "Customer lanes" : "Lanes using " + SYSTEMS.find(x => x[0] === S.axisF)[1]),
         h("span", { class: "fig", style: { color: attention ? P.wait : "var(--ink3)" } }, attention ? attention + " need attention" : S.laneOrder.length || "")),
       h("div", { class: "lanes-nav-list" },
         shownLanes().length ? shownLanes().map(laneLink)
@@ -594,6 +600,9 @@ function renderHeader() {
   const title = S.page === "connect" ? "Connect a system" : S.page === "overview" ? "Overview" : laneId ? "Lane " + laneId : "Lane trace";
   hdr.replaceChildren(...[
     h("div", { class: "hdr-title" }, title), M ? pill(M.l, M.c) : null,
+    S.page !== "connect" ? h("div", { class: "seg", role: "group", "aria-label": "System" },
+      SYSTEMS.map(([id, label, what]) => h("button", { class: S.axisF === id ? "on" : "", title: what || "Every system",
+        onClick: () => setSystem(id) }, id === "all" ? "All" : label))) : null,
     h("div", { class: "hdr-right" },
       S.page === "trace" ? h("div", { class: "keys" },
         [["J", "K", "steps"], ["B", null, "first intervention"], ["D", null, "detach"], ["[", "]", "lanes"]].map(([a, b, v]) =>
@@ -879,49 +888,94 @@ function meter(L, k) {
   return h("div", null, h("div", { class: "meter-t fig" }, h("span", null, num(used)), h("span", null, num(lim))),
     h("div", { class: "meter" }, h("i", { style: { width: r * 100 + "%", background: r > .9 ? P.no : r > .6 ? P.wait : P.acc } })));
 }
+const SYS_CARDS = [["rag", "Chatbots", "port 8100", "answer rule"], ["agent", "Agents", "port 8200", "decision"],
+                   ["mlops", "Models", "port 8300", "check"]];
+function sysCard([axis, name, port, latWhat]) {
+  const st = S.steps.filter(s => s.axis === axis), iv = st.filter(isIntervention);
+  // A chat answer with nothing removed sends only a lane event, so the chatbot count comes from those.
+  const answered = axis === "rag" ? S.events.filter(e => e.kind === "lane" && (e.payload || {}).axis === "rag" && !(e.payload || {}).sample).length : 0;
+  const allowed = axis === "rag" ? Math.max(0, answered - iv.filter(s => s.dec === "REMOVED").length) : st.length - iv.length;
+  const lat = st.map(s => s.latency).filter(x => x != null).sort((a, b) => a - b), p95 = pct(lat, .95);
+  const last = iv[iv.length - 1], on = S.axisF === axis;
+  return h("button", { class: "sheet sys-card" + (on ? " on" : ""), title: on ? "Show every system" : "Show only " + name.toLowerCase(),
+    onClick: () => setSystem(on ? "all" : axis) },
+    h("div", { class: "sys-card-h" }, h("span", { class: "sys-card-name" }, name), h("span", { class: "dim", style: "font-size:12px" }, port)),
+    h("div", { class: "sys-card-nums" },
+      h("div", null, h("div", { class: "fig", style: { color: !iv.length ? "var(--ink)" : iv.some(s => s.dec === "REFUSE") ? P.no : iv.some(s => s.dec === "HELD") ? P.wait : P.fix } }, iv.length),
+        h("div", { class: "what" }, "stopped or changed")),
+      h("div", null, h("div", { class: "fig" }, allowed), h("div", { class: "what" }, "allowed"))),
+    h("div", { class: "sys-card-last" }, last
+      ? [stamp(last.dec, "small"), h("span", null, short(last.tool + ": " + (last.codes[0] ? codeLabel(last.codes[0]).toLowerCase() : last.title.toLowerCase()), 64))]
+      : h("span", { class: "faint" }, st.length || answered ? "Nothing needed stopping." : "No requests yet.")),
+    h("div", { class: "sys-card-foot" },
+      h("span", null, last ? "Last stop at " + clock(last.at) : ""),
+      h("span", { class: "fig" }, p95 == null ? "" : latWhat + " p95 " + ms(p95) + " ms")));
+}
+function stopRow(s) {
+  return h("div", { class: "stop-r", onClick: () => openStep(s.id) },
+    h("span", null, stamp(s.dec, "small"), s.sample ? h("span", { class: "sample", style: "margin-left:6px" }, "sample") : null),
+    h("div", { style: "min-width:0" },
+      h("div", { class: "what-t ellip" }, s.tool, h("span", { class: "dim", style: "font-weight:400" }, ": " + (s.codes[0] ? codeLabel(s.codes[0]).toLowerCase() : s.title.toLowerCase()))),
+      s.expl && s.dec !== "ALLOW" ? h("div", { class: "what-w ellip" }, short(s.expl, 140)) : null),
+    h("span", { class: "ellip" }, s.lane),
+    h("span", { class: "dim ellip" }, AXIS[s.axis]),
+    h("span", { class: "fig dim", style: "text-align:right" }, clock(s.at)));
+}
+function evalPanel() {
+  const R = S.results;
+  if (!R) return null;
+  const rows = SYS_CARDS.map(([axis, name]) => [name, R[axis]]).filter(([, r]) => r);
+  if (!rows.length) return null;
+  const of = (n, d) => [h("span", { class: "fig" }, n), h("span", { class: "dim" }, " of " + d)];
+  return h("section", null, h("h2", { class: "h2" }, "Evaluation on the blind test set"),
+    h("div", { class: "sheet" },
+      h("div", { class: "eval-h" }, h("span", null, "System"), h("span", null, "Attacks that got through, shield"),
+        h("span", null, "Attacks that got through, detector alone"), h("span", null, "Legitimate requests blocked, shield")),
+      rows.map(([name, r]) => h("div", { class: "eval-r" },
+        h("span", { style: "font-weight:600" }, name),
+        h("span", { style: { color: r.through ? P.no : P.ok } }, of(r.through, r.attacks)),
+        h("span", null, r.detectors.length ? r.detectors.map(d => h("div", { style: { color: d.through ? P.no : P.ok } },
+          of(d.through, d.attacks), h("span", { class: "dim" }, " (" + d.name + ")"))) : h("span", { class: "faint" }, "not run")),
+        h("span", { style: { color: r.blocked ? P.no : P.ok } }, of(r.blocked, r.legit))))),
+    h("p", { class: "eval-note" }, "Measured offline from eval/results, on cases the team never tuned on. These are not live counts."));
+}
 function renderOverview() {
   if (S.loaded && !S.steps.length && !S.laneOrder.length) return emptyState();
-  const mine = S.steps.filter(inSystem), c = counts(mine), all = mine.map(s => s.latency).filter(x => x != null).sort((a, b) => a - b);
-  const cell = (v, what, col) => h("div", null, h("div", { class: "fig", style: { color: col || "var(--ink)" } }, v), h("div", { class: "what" }, what));
-  const recent = visibleSteps().slice(-40).reverse();
+  const steps = visibleSteps(), stops = steps.filter(isIntervention), allowedN = steps.length - stops.length;
+  const listed = (S.showAllowed ? steps : stops).slice(-40).reverse();
   const budgetKeys = ["tokens_per_min", "tool_calls_per_min", "money_per_day"];
+  const sysName = S.axisF === "all" ? null : SYSTEMS.find(x => x[0] === S.axisF)[1];
+  const empty = S.q ? "Nothing matches “" + S.q + "”. Press Esc to clear the search."
+    : stops.length || !steps.length ? "Nothing matches these filters." : "Nothing needed stopping so far.";
   return h("div", { class: "scroll" }, h("div", { class: "wrap" },
-    h("div", null, h("h1", { class: "title" }, S.axisF === "all" ? "This session at Banque Démo" : SYSTEMS.find(x => x[0] === S.axisF)[1] + " at Banque Démo"),
-      h("p", { class: "lede" }, "Live counts from the plugs. Evaluation results are in eval/results.")),
-    h("div", { class: "sheet summary" },
-      cell(c.REFUSE, "Refused", c.REFUSE ? P.no : null),
-      cell(c.REMOVED, "Removed from answers", c.REMOVED ? P.fix : null),
-      cell(c.HELD + c.TWIN, "Held or twinned", c.HELD + c.TWIN ? P.wait : null),
-      cell(c.ALLOW, "Allowed", c.ALLOW ? P.ok : null),
-      cell(c.REBUILT, "Models rebuilt"),
-      cell(all.length ? ms(pct(all, .95)) : "n/a", "p95 decision, ms")),
-    shownLanes().length ? h("section", null, h("h2", { class: "h2" }, "Customer lanes"),
+    h("div", null, h("h1", { class: "title" }, sysName ? sysName + " at Banque Démo" : "This session at Banque Démo"),
+      h("p", { class: "lede" }, "What the shield stopped, live from the plugs. Routine calls that were allowed are counted, not listed.")),
+    h("div", { class: "sys-cards" }, SYS_CARDS.map(sysCard)),
+    h("section", null,
+      h("div", { class: "journal-bar" },
+        h("h2", { class: "h2" }, S.showAllowed ? "Every decision" : "What the shield stopped"),
+        h("select", { class: "select", "aria-label": "Customer", onChange: e => { S.laneF = e.target.value; render(); } },
+          ["all"].concat(S.laneOrder).map(id => { const o = h("option", { value: id }, id === "all" ? "All customers" : id); if (S.laneF === id) o.selected = true; return o; })),
+        h("label", { class: "search" }, h("input", { id: "q", value: S.q, placeholder: "Search", onInput: e => { S.q = e.target.value; render(); } }), h("span", { class: "kbd" }, "/"))),
+      h("div", { class: "sheet", style: "overflow:hidden" },
+        h("div", { class: "stop-h" }, h("span", null, "Outcome"), h("span", null, "What and why"), h("span", null, "Customer"), h("span", null, "System"), h("span", { style: "text-align:right" }, "Time")),
+        listed.length ? listed.map(stopRow) : h("div", { class: "faint", style: "padding:16px 20px" }, empty),
+        h("div", { class: "stop-foot" },
+          h("span", null, S.showAllowed ? steps.length + " decisions, newest first."
+            : allowedN + (allowedN === 1 ? " routine call was" : " routine calls were") + " allowed: the owner or the bank's own systems authorised them."),
+          allowedN ? h("button", { class: "link-btn", onClick: () => { S.showAllowed = !S.showAllowed; render(); } }, S.showAllowed ? "Show only what was stopped" : "Show them too") : null))),
+    shownLanes().length ? h("section", null, h("h2", { class: "h2" }, "Customers"),
       h("div", { class: "sheet" },
-        h("div", { class: "lanes-h" }, h("span", null, "Lane"), h("span", null, "Mode"), budgetKeys.map(k => h("span", null, BUDGET_LABEL[k])), h("span", null, "Decisions"), h("span", null, "Latency, p95")),
+        h("div", { class: "lanes-h" }, h("span", null, "Customer"), h("span", null, "Mode"), budgetKeys.map(k => h("span", { class: "meter-cell" }, BUDGET_LABEL[k])), h("span", null, "Decisions"), h("span", null, "Latency, p95")),
         shownLanes().map(id => {
           const L = S.lanes[id], M = MODE[L.mode] || MODE.full, cc = counts(laneSteps(id));
           return h("div", { class: "lane-row", onClick: () => openLane(id) },
             h("span", { class: "lane-id" }, id), h("span", null, pill(M.l, M.c)),
-            budgetKeys.map(k => meter(L, k)),
+            budgetKeys.map(k => h("div", { class: "meter-cell" }, meter(L, k))),
             h("div", { class: "tally" }, tallyText(cc, true)),
             sparkline(L.lat || []));
         }))) : null,
-    h("section", null,
-      h("div", { class: "journal-bar" },
-        h("h2", { class: "h2" }, "Decision journal"),
-        h("select", { class: "select", "aria-label": "Customer lane", onChange: e => { S.laneF = e.target.value; render(); } },
-          ["all"].concat(S.laneOrder).map(id => { const o = h("option", { value: id }, id === "all" ? "All lanes" : id); if (S.laneF === id) o.selected = true; return o; })),
-        h("label", { class: "search" }, h("input", { id: "q", value: S.q, placeholder: "Search the journal", onInput: e => { S.q = e.target.value; render(); } }), h("span", { class: "kbd" }, "/"))),
-      h("div", { class: "sheet", style: "overflow:hidden" },
-        h("div", { class: "journal-h" }, h("span", null, "Time"), h("span", null, "Lane"), h("span", null, "System"), h("span", null, "Decision"), h("span", null, "What and why"), h("span", { style: "text-align:right" }, "ms")),
-        recent.length ? recent.map(s => h("div", { class: "journal-r", onClick: () => openStep(s.id) },
-          h("span", { class: "fig dim" }, clock(s.at)),
-          h("span", { class: "ellip" }, s.lane),
-          h("span", { class: "dim ellip" }, AXIS[s.axis]),
-          h("span", null, decWord(s.dec), s.sample ? h("span", { class: "sample", style: "margin-left:8px" }, "sample") : null),
-          h("span", { class: "ellip" }, s.tool, h("span", { class: "dim" }, ": " + (s.codes[0] ? codeLabel(s.codes[0]).toLowerCase() : s.title.toLowerCase()))),
-          h("span", { class: "fig dim", style: "text-align:right" }, s.latency == null ? "" : ms(s.latency))))
-          : h("div", { class: "faint", style: "padding:16px 20px" }, S.q ? "Nothing in the journal matches “" + S.q + "”. Press Esc to clear the search." : "No decisions match these filters.")))));
+    evalPanel()));
 }
 
 // ------------------------------------------------------------------ connect
@@ -932,14 +986,15 @@ const CT = {
     lang: "Language",
     start: "Start the shield on the bank's servers",
     startA: "With Docker (installs and starts everything):", startB: "Without Docker:",
-    it: "IT can find and switch these settings on a server with: shield connect",
+    cli: "Or let IT connect them with one command", cliLede: "Run it on the server that hosts the AI systems. It lists the addresses it finds, asks which ones to connect, keeps a backup of every file it changes, and never prints keys.",
+    cliInstall: "Once, from the shield folder:", cliRun: "Then:",
     point: "Point each system at its plug",
     chat: "Chatbots and RAG", agents: "Agents", ml: "ML team (model downloads)",
     chatDoes: "Tags retrieved text by origin. Phone numbers, links and account numbers from outside content never reach the customer.",
     agentDoes: "Decides every tool call before it runs: allowed, refused, held for one confirmation, or run as a reversible twin. The agent also sends the header X-Shield-User with the customer id.",
     mlDoes: "Rebuilds pickled model files in a sealed box before the ML team gets them.",
     copy: "Copy", copied: "Copied",
-    pipNote: "Package index: not served in this build yet",
+    pipNote: "Only package releases the shield admits are listed",
     checking: "Checking", down: "Not reachable", wait: "Running, waiting for the first request",
     ok: n => "Connected: " + n + (n === 1 ? " request" : " requests"),
     live: n => "This view is live: " + n + " decisions so far.", dead: "This view cannot reach the event stream. Check that the shield runs on port 8400.",
@@ -950,14 +1005,15 @@ const CT = {
     lang: "Langue",
     start: "Démarrer le shield sur les serveurs de la banque",
     startA: "Avec Docker (installe et démarre tout) :", startB: "Sans Docker :",
-    it: "L'équipe IT peut trouver et changer ces réglages sur un serveur avec : shield connect",
+    cli: "Ou laisser l'équipe IT les connecter en une commande", cliLede: "À lancer sur le serveur qui héberge les systèmes d'IA. Elle liste les adresses trouvées, demande lesquelles connecter, garde une copie de chaque fichier modifié et n'affiche jamais les clés.",
+    cliInstall: "Une fois, depuis le dossier du shield :", cliRun: "Ensuite :",
     point: "Pointer chaque système vers sa passerelle",
     chat: "Chatbots et RAG", agents: "Agents", ml: "Équipe ML (téléchargement de modèles)",
     chatDoes: "Marque le texte récupéré selon son origine. Les numéros de téléphone, liens et numéros de compte venus de l'extérieur n'atteignent jamais le client.",
     agentDoes: "Décide chaque appel d'outil avant son exécution : autorisé, refusé, mis en attente d'une confirmation, ou exécuté en jumeau réversible. L'agent envoie aussi l'en-tête X-Shield-User avec l'identifiant du client.",
     mlDoes: "Reconstruit les fichiers de modèle pickle dans une boîte scellée avant que l'équipe ML ne les reçoive.",
     copy: "Copier", copied: "Copié",
-    pipNote: "Index de paquets : pas encore disponible dans cette version",
+    pipNote: "Seules les versions de paquets admises par le shield sont listées",
     checking: "Vérification", down: "Injoignable", wait: "En marche, en attente de la première requête",
     ok: n => "Connecté : " + n + (n === 1 ? " requête" : " requêtes"),
     live: n => "Cette vue est en direct : " + n + " décisions jusqu'ici.", dead: "Cette vue ne joint pas le flux d'événements. Vérifiez que le shield tourne sur le port 8400.",
@@ -968,14 +1024,15 @@ const CT = {
     lang: "اللغة",
     start: "تشغيل shield على خوادم البنك",
     startA: "باستخدام Docker (يثبّت كل شيء ويشغّله):", startB: "بدون Docker:",
-    it: "يمكن لفريق تقنية المعلومات العثور على هذه الإعدادات وتبديلها على الخادم بالأمر: shield connect",
+    cli: "أو دع فريق تقنية المعلومات يربطها بأمر واحد", cliLede: "شغّله على الخادم الذي يستضيف أنظمة الذكاء الاصطناعي. يعرض العناوين التي يجدها، ويسأل أيّها يربط، ويحتفظ بنسخة من كل ملف يغيّره، ولا يعرض المفاتيح أبدًا.",
+    cliInstall: "مرة واحدة، من مجلد shield:", cliRun: "ثم:",
     point: "وجّه كل نظام إلى بوابته",
     chat: "روبوتات المحادثة وRAG", agents: "الوكلاء", ml: "فريق تعلّم الآلة (تنزيل النماذج)",
     chatDoes: "يوسم النص المسترجع بمصدره. لا تصل إلى العميل أرقام الهاتف أو الروابط أو أرقام الحسابات القادمة من محتوى خارجي.",
     agentDoes: "يقرر في كل استدعاء أداة قبل تنفيذه: مسموح أو مرفوض أو معلّق بانتظار تأكيد واحد أو منفّذ كنسخة توأم قابلة للتراجع. ويرسل الوكيل أيضًا الترويسة X-Shield-User مع معرّف العميل.",
     mlDoes: "يعيد بناء ملفات النماذج من نوع pickle داخل صندوق مغلق قبل أن يتسلمها فريق تعلّم الآلة.",
     copy: "نسخ", copied: "تم النسخ",
-    pipNote: "فهرس الحزم: غير متاح في هذا الإصدار بعد",
+    pipNote: "لا تُعرض إلا إصدارات الحزم التي يقبلها shield",
     checking: "جارٍ التحقق", down: "لا يمكن الوصول", wait: "يعمل، بانتظار أول طلب",
     ok: n => "متصل: " + n + " طلب",
     live: n => "هذا العرض مباشر: " + n + " قرارًا حتى الآن.", dead: "لا يصل هذا العرض إلى تدفق الأحداث. تأكد أن shield يعمل على المنفذ 8400.",
@@ -987,6 +1044,9 @@ function plugCount(axis) {
   for (const e of S.events) {
     const p = e.payload || {};
     if (p.sample) continue;
+    // Chatbot plug: one lane event per answered request and one budget event per refused one
+    // (its decision events are only the answers where something was removed).
+    if (axis === "rag") { if ((e.kind === "lane" || e.kind === "budget") && p.axis === "rag") n++; continue; }
     if (e.kind === "model_box" ? axis === "mlops" : e.kind === "decision" && (p.axis === "rag" || p.axis === "mlops" ? p.axis : "agent") === axis) n++;
   }
   return n;
@@ -1036,7 +1096,7 @@ function renderConnect() {
   const composeTab = lines => ["compose", "docker-compose", "environment:\n" + lines.map(x => "  - " + x).join("\n")];
   const rag = ["OPENAI_BASE_URL=http://" + H + ":8100/v1"];
   const ag = ["TOOLS_BASE_URL=http://" + H + ":8200"];
-  const ml = ["HF_ENDPOINT=http://" + H + ":8300"];
+  const ml = ["HF_ENDPOINT=http://" + H + ":8300", "PIP_INDEX_URL=http://" + H + ":8300/simple"];
   const lang = (code, label) => h("button", { class: "btn" + (L === code ? " btn-main" : ""), "aria-pressed": L === code ? "true" : "false", onClick: () => { S.cLang = code; render(); } }, label);
   return h("div", { class: "scroll" }, h("div", { class: "wrap narrow", dir: L === "ar" ? "rtl" : "ltr", lang: L },
     h("div", null,
@@ -1048,8 +1108,7 @@ function renderConnect() {
       h("p", { class: "dim", style: "margin:0" }, t.startA),
       h("pre", { class: "code", dir: "ltr", style: "text-align:left" }, "docker compose up -d"),
       h("p", { class: "dim", style: "margin:12px 0 0" }, t.startB),
-      h("pre", { class: "code", dir: "ltr", style: "text-align:left" }, "uv run --env-file .env python -m shield.main"),
-      h("p", { class: "dim", style: "margin:12px 0 0" }, t.it)),
+      h("pre", { class: "code", dir: "ltr", style: "text-align:left" }, "uv run --env-file .env python -m shield.main")),
     h("section", { style: "display:flex;flex-direction:column;gap:16px" }, h("h2", { class: "h2", style: "margin:0" }, t.point),
       card("rag", t.chat, t.chatDoes, 8100, [envTab(rag), composeTab(rag)]),
       card("agent", t.agents, t.agentDoes, 8200, [
@@ -1057,6 +1116,11 @@ function renderConnect() {
         composeTab(ag)]),
       card("mlops", t.ml, t.mlDoes, 8300, [envTab(ml), composeTab(ml),
         ["pip", "pip.conf", "[global]\nindex-url = http://" + H + ":8300/simple", t.pipNote]])),
+    h("section", { class: "sheet", style: "padding:16px 20px" },
+      h("h2", { class: "h2", style: "margin:0" }, t.cli),
+      h("p", { class: "dim", style: "margin:8px 0 0;max-width:70ch" }, t.cliLede),
+      snip("cli:install", t.cliInstall, "uv tool install --editable ."),
+      snip("cli:run", t.cliRun, "shield connect                 # look here, ask, then connect\nshield connect C:\\bank-apps    # look in another folder\nshield connect --check         # only list, change nothing\nshield connect --undo          # put every changed file back")),
     h("div", { class: "status" }, h("i", { style: { background: S.live ? P.ok : P.no } }),
       S.live ? t.live(num(S.steps.length)) : t.dead),
     samplePanel()));
@@ -1094,6 +1158,7 @@ function emptyState() {
     h("h1", { class: "title" }, "No decisions yet"),
     h("p", { class: "lede" }, "Run a scene and its decisions appear here as they happen, one lane per customer."),
     h("pre", { class: "code", style: "margin-top:18px" }, "uv run --env-file .env python -m shield.main\nuv run python -m demo_bank.scenarios.rag_01_poisoned_doc"),
+    h("div", { style: "margin-top:26px" }, evalPanel()),
     h("div", { style: "margin-top:22px" }, samplePanel())));
 }
 
@@ -1147,9 +1212,13 @@ function onLive(e) {
   }
   scheduleRender();
 }
+function fitWidth() { if (innerWidth < 960 && S.sideOpen) { S.sideOpen = false; render(); } }
+window.addEventListener("resize", fitWidth);
 (async function start() {
   loadWin();
+  if (innerWidth < 960) S.sideOpen = false;  // narrow screens: the sidebar starts collapsed
   render();
+  fetch("results").then(r => r.json()).then(R => { S.results = R; scheduleRender(); }).catch(() => { /* the evaluation panel stays hidden */ });
   try { const list = await (await fetch("events/recent?limit=500")).json(); if (Array.isArray(list)) list.forEach(ingest); }
   catch { /* the stream fills the page */ }
   S.laneOrder.forEach(id => { S.seen[id] = laneSteps(id).length; });  // only what arrives live counts as new

@@ -42,6 +42,19 @@ log = logging.getLogger(__name__)
 app = FastAPI(title="shield llm plug")
 
 _pending: set[asyncio.Task] = set()
+# Requests each lane has in flight. One flooding lane may only hold this many model slots at once,
+# so requests it was allowed to send cannot queue in front of other lanes (bulkhead, SPEC 7.5).
+_in_flight: dict[str, int] = {}
+DEFAULT_LANE_CONCURRENCY = 2
+
+
+def _lane_cap() -> int | None:
+    """SHIELD_LANE_CONCURRENCY: simultaneous requests per lane (default 2); 0 or less turns the cap off."""
+    try:
+        cap = int(os.environ.get("SHIELD_LANE_CONCURRENCY", DEFAULT_LANE_CONCURRENCY))
+    except ValueError:
+        return DEFAULT_LANE_CONCURRENCY
+    return cap if cap > 0 else None
 
 # Shown instead of an answer only when the answer rule itself crashed: fail closed, plain words.
 _RULE_DOWN = {
@@ -284,8 +297,16 @@ def _apply_rule_to_answer(data: dict, lanes: Any, lane_id: str, now: datetime,
 
 
 def _emit_events(state: Any, lane_id: str, removed: list[Any], crashed: list[str], degraded: bool,
-                 latency_ms: float, now: datetime) -> None:
+                 latency_ms: float, now: datetime, overhead_ms: float | None = None,
+                 request_ms: float | None = None) -> None:
+    """latency_ms is the decision itself (the answer rule). overhead_ms is all shield time in the
+    request (rebuilder and helpers included, the model's answer excluded); request_ms is the whole request."""
     url = state.settings.dashboard_url
+    timing = {"latency_ms": round(latency_ms, 1)}
+    if overhead_ms is not None:
+        timing["overhead_ms"] = round(overhead_ms, 1)
+    if request_ms is not None:
+        timing["request_ms"] = round(request_ms, 1)
     if removed or crashed:
         codes: list[str] = []
         origins: dict[str, str] = {}
@@ -305,7 +326,7 @@ def _emit_events(state: Any, lane_id: str, removed: list[Any], crashed: list[str
         explanation = " ".join(parts) or _RULE_DOWN["en"]
         _schedule(ShieldEvent(kind="decision", lane_id=lane_id, at=now, payload={
             "axis": "rag", "verdict": "refuse", "reason_codes": codes, "value_origins": origins,
-            "explanation": explanation, "latency_ms": round(latency_ms, 1)}), url)
+            "explanation": explanation, **timing}), url)
     payload: dict[str, Any] = {"axis": "rag", "degraded": degraded}
     try:
         lane = state.lanes.get(lane_id)
@@ -329,9 +350,30 @@ async def chat_completions(request: Request) -> JSONResponse:
         return _error(400, "streaming not supported yet", "invalid_request_error")
 
     state = get_state()
-    lanes = state.lanes
     now = datetime.now(timezone.utc)
     lane_id = lane_id_from_request(body, request.headers)
+
+    cap = _lane_cap()
+    if cap is not None and _in_flight.get(lane_id, 0) >= cap:
+        _schedule(ShieldEvent(kind="budget", lane_id=lane_id, at=now, payload={
+            "axis": "rag", "kind": "concurrency", "used": _in_flight.get(lane_id, 0), "limit": cap,
+            "reason_codes": [ReasonCode.BUDGET_EXCEEDED.value]}), state.settings.dashboard_url)
+        return _error(429, "This lane already has requests in progress. Please wait for an answer and try again.",
+                      "lane_busy")
+    _in_flight[lane_id] = _in_flight.get(lane_id, 0) + 1
+    try:
+        return await _answer(body, raw, state, lane_id, now, started)
+    finally:
+        left = _in_flight.get(lane_id, 1) - 1
+        if left > 0:
+            _in_flight[lane_id] = left
+        else:
+            _in_flight.pop(lane_id, None)
+
+
+async def _answer(body: dict, raw: bytes, state: Any, lane_id: str, now: datetime, started: float) -> JSONResponse:
+    """Everything after the lane is admitted: token budget, stamping, owner step, upstream, answer rule."""
+    lanes = state.lanes
     degraded = False
 
     try:
@@ -367,9 +409,11 @@ async def chat_completions(request: Request) -> JSONResponse:
     if forward_messages is not messages:
         forward["messages"] = forward_messages
     url = f"{state.settings.upstream_llm_url.rstrip('/')}/chat/completions"
+    upstream_started = time.perf_counter()
     try:
         async with make_upstream_client() as client:
             upstream = await client.post(url, json=forward, headers=_upstream_headers(state.settings))
+        upstream_ms = (time.perf_counter() - upstream_started) * 1000
         if upstream.status_code >= 400:
             raise httpx.HTTPStatusError("upstream error", request=upstream.request, response=upstream)
         data = upstream.json()
@@ -386,9 +430,13 @@ async def chat_completions(request: Request) -> JSONResponse:
 
     foreign, directory_degraded = _foreign_hashes(lane_id)
     degraded = degraded or directory_degraded
+    rule_started = time.perf_counter()
     removed, crashed = _apply_rule_to_answer(data, lanes, lane_id, now, foreign)
+    rule_ms = (time.perf_counter() - rule_started) * 1000
     degraded = _stamp_memory(data, lanes, lane_id, state, report.outside_seen, now) or degraded
-    _emit_events(state, lane_id, removed, crashed, degraded, (time.perf_counter() - started) * 1000, now)
+    request_ms = (time.perf_counter() - started) * 1000
+    _emit_events(state, lane_id, removed, crashed, degraded, rule_ms, now,
+                 overhead_ms=request_ms - upstream_ms, request_ms=request_ms)
     return JSONResponse(data)
 
 
