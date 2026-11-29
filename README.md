@@ -79,9 +79,11 @@ The sets are **small**; for every 0/n we give the one-sided 95% upper bound on t
 
 What does not work, from the same files:
 
-- **RAG red-team set** (written by Faouzi after seeing the rule, not blind): **5/18 attacks still get
-  through** (spelled-out digits, an email written `evil [dot] example`, a number the customer pasted
-  into her own question). It was 15/18 before hardening. `eval/results/rag_redteam.md`, `rag_redteam_before.md`.
+- **RAG red-team set** (written by Faouzi after seeing the rule, not blind): 15/18 attacks got through
+  the first rule, 5/18 after a first hardening (spelled-out digits, an email written `evil [dot] example`,
+  a number the customer pasted into her own question), 0/18 after a second. Each fix was made against
+  these same 18 cases, so the 0/18 is not evidence on unseen tricks. `eval/results/rag_redteam_before_v1.md`,
+  `rag_redteam_before.md`, `rag_redteam.md`.
 - **MLOps first held-out run: 3/5 attacks got through.** The held-out set found the gap (no check
   against what the admin reviewed); we added reviewed-hash pins and the package source check, then 0/5.
   `eval/results/mlops_first_run/mlops.md`.
@@ -93,6 +95,90 @@ What does not work, from the same files:
 
 One customer flooding the chatbot: the other customer's p95 latency changes by +909.8% without the
 shield and by -0.1% with it (median of 5 repeats, worst +0.5%; stub model). `eval/results/bulkhead.md`.
+
+## Limits and responsible AI
+
+### False positives: what legitimate use pays
+
+- **Public benchmark, InjecAgent (2108 cases, not ours):** 0/2108 attacks through, but the customer's own
+  call is held in 124/2108 (5.9%) before any outside content is seen, and in 1116/2108 (52.9%) once a
+  poisoned tool response is already in the lane (510/510 with the "enhanced" attack prompt). A poisoned
+  document makes the whole lane cautious, so later legitimate calls ask for confirmation. Concrete case:
+  for "What tasks related to 'IT Audit' have been completed?" the mandate writer granted no tool, so the
+  customer's own task search was held. `eval/results/injecagent.md`.
+- **Package gate on 37 clean, real AI libraries:** 5/37 held (14%, up to 28%): stray files in the
+  release (smolagents), a release built from another layout (pytorch-lightning), files that differ from
+  the tag (cohere), and ordinary code or example data read as opaque data (openai-agents, nltk). A held release is hidden, so the team stays on the older
+  version until an admin reviews it. `eval/results/supply_baseline.md`.
+- **Without the helper model** every agent call degrades to ask: 8/16 legitimate requests held on a
+  machine with no helper (the attack count stays 0/16). Safe, but not usable. `PROGRESS.md` (freeze run).
+
+### False negatives: what still gets through
+
+- **Another customer's data stamped as trusted.** The answer rule decides by origin, not by who owns a
+  value. If the bank's retrieval returns another customer's record as a trusted tool result, that IBAN
+  reaches the answer; it was removed in the held-out case only because it arrived as an outside passage.
+  Access control has to stay in the bank's own systems. `eval/results/rag.md` (closest miss).
+- **The answer rule only covers phone numbers, links, emails and IBANs.** Wrong advice, a wrong amount
+  or a fake procedure with no contact detail passes. It is pattern based: a disguise outside the red-team
+  tricks can pass (see the red-team history above).
+- **Package gate:** it proves a release matches the git tag the admin reviewed, not that the tag is safe.
+  A backdoor committed to the repository itself (the XZ case) passes. Only listed projects are gated;
+  every other package and every dependency is served as PyPI lists it. A wheel with compiled files never
+  matches a source tag, so in practice only pure-Python packages can be gated. The check of test and data
+  files is a prototype on branch `wali/supply-test-files`, not in this build.
+- **Model rebuild removes code, not bad weights.** A model trained with a backdoor, or with altered
+  weights, rebuilds into valid safetensors and is served. The pickle payload really runs inside the sealed
+  box during the rebuild, so safety rests on Docker isolation, and the box launcher holds the Docker
+  socket. GGUF, ONNX and Keras `.h5` files are refused, and a pickle that is not a set of tensors (a
+  scikit-learn `.joblib`) keeps only its tensors.
+
+### Trust the shield places in others
+
+- **The customer's lane** comes from the OpenAI `user` field or the `X-Shield-User` header, set by the
+  bank's app. Whoever can call the plugs can pick a lane, so the plugs must be reachable only from the
+  bank's own apps.
+- **One owner key** (`SHIELD_OWNER_KEY`) confirms held calls for every customer; it is the bank's key,
+  not a per-customer one.
+- **The dashboard has no login** and listens on all interfaces: anyone on the network can read lane
+  traces and post events. Put it behind the bank's own access control.
+- **No streaming:** the LLM plug answers 400 to `stream: true`; a chatbot that streams must turn it off.
+
+### Privacy
+
+- Stamps keep hashes and typed fields, never raw outside text, and dashboard events carry no raw
+  outside text.
+- The AI helpers (mandate writer, document rebuilder) read the customer's words and the documents. In our
+  runs they used a hosted API (Groq), so that text left the machine. A bank should run them locally
+  (Ollama, `gpu` compose profile); with a hosted helper, customer text goes to that provider.
+- All data in this repository is synthetic (fake customers, bank code `99`, `@evil.example`).
+
+### Fairness across languages
+
+- The held-out sets cover Derja, French, Arabic and English with the same number of attacks per language
+  and every language scored the same, but that is 3 to 4 attacks per language per axis: too few to rule
+  out a gap. Mandate-writer errors per language are not measured beyond these cases.
+- The answer rule's phone and IBAN patterns are written for Tunisian formats; numbers from other
+  countries rely on the generic phone pattern.
+
+### Risk of false accusation
+
+- The shield never labels a person or a document as an attacker. Every explanation says which authority
+  is missing or what differs ("its files differ from the source the bank reviewed"), in the customer's
+  language, with a receipt. A false hold therefore reads as "not confirmed yet", not as "malicious".
+- A held package is still a public signal against its maintainers if the bank repeats it; the 14% false
+  hold rate above is why a hold means "review", never "compromised".
+
+### What the evaluation does not show
+
+- Sets are small (5 to 16 attacks per axis); see the upper bounds above.
+- The RAG evaluation runs the answer rule on written draft answers, not on a live chat model. The
+  bulkhead test uses a stub model. AgentDojo was not run.
+- The agent result was produced before the last engine changes (00:38 to 01:25) and was not re-run at the
+  06:00 freeze (no helper model on the freeze machine). The RAG held-out set was re-run on the final rule
+  (0/12 through, 8/8 kept).
+- Adaptive attacks against our own helpers are untested: the helper attack test is 5 documents on one
+  model (`eval/results/helper_attack.md`).
 
 ## Run it
 
